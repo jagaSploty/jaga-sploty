@@ -42,7 +42,7 @@
                     </div>
                 </div>
                 <div class="hero-image-box">
-                    <img src="Foto_Systemowe/hero-sploty.jpg" alt="Jaga-Studio Splotów - 58-260 Bielawa, dolnośląskie">
+                    <img loading="lazy" src="Foto_Systemowe/hero-sploty.jpg" alt="Jaga-Studio Splotów - 58-260 Bielawa, dolnośląskie">
                 </div>
             </div>
             <div class="card-footer-info">
@@ -97,7 +97,7 @@
         <div class="container">
             <div class="map-header-grid">
                 <div class="map-zoom-box" onclick="this.classList.toggle('zoomed')" title="Najedź kursorem lub dotknij, aby powiększyć">
-                    <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce">
+                    <img loading="lazy" src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce">
                 </div>
                 <div style="text-align: left;">
                     <h2 style="font-family: 'Playfair Display', serif; font-size: 2.3rem; margin-bottom: 12px; color: var(--text-dark);">Lokalnie w Bielawie i wysyłkowo w całej Polsce</h2>
@@ -128,7 +128,7 @@
             <div style="background-color: #1A1614; border: 1px solid #C59B48; border-radius: 12px; padding: 28px; margin-bottom: 40px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.12);">
                 <h3 style="font-family: 'Playfair Display', serif; color: #C59B48; font-size: 1.5rem; margin-bottom: 8px;">Obszar dojazdu: Bielawa, Dzierżoniów, Pieszyce i okolice</h3>
                 <p style="color: #C8BFB6; font-size: 0.95rem; margin-bottom: 20px;">Wizyty stacjonarne w 58-260 Bielawa oraz dojazd do pobliskich miejscowości na Dolnym Śląsku.</p>
-                <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="max-width: 100%; max-height: 460px; border-radius: 8px; border: 1px solid rgba(197,155,72,0.4);">
+                <img loading="lazy" src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="max-width: 100%; max-height: 460px; border-radius: 8px; border: 1px solid rgba(197,155,72,0.4);">
             </div>
             <div class="bottom-return">
                 <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
@@ -147,7 +147,7 @@
 <div id="lightbox" class="lightbox" onclick="if(event.target===this)closeLightbox()">
   <button class="lb-btn lb-close" onclick="closeLightbox()">✕</button>
   <button class="lb-btn lb-prev" onclick="stepLightbox(-1)">‹</button>
-  <img id="lbImg" src="" alt="Powiększenie">
+  <img loading="lazy" id="lbImg" src="" alt="Powiększenie">
   <button class="lb-btn lb-next" onclick="stepLightbox(1)">›</button>
 </div>
 <section id="page-admin" class="page-view">
@@ -199,7 +199,7 @@
         <div class="container">
                         <div style="display: grid; grid-template-columns: 320px 1fr; gap: 36px; align-items: center; margin-bottom: 48px;">
                 <div style="border-radius: 12px; overflow: hidden; border: 2px solid #C59B48; box-shadow: 0 10px 26px rgba(36,28,24,0.15);">
-                    <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="width: 100%; height: auto; display: block;">
+                    <img loading="lazy" src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="width: 100%; height: auto; display: block;">
                 </div>
                 <div style="text-align: left;">
                     <h2 style="font-family: 'Playfair Display', serif; font-size: 2.3rem; margin-bottom: 12px;">Lokalnie w Bielawie i wysyłkowo w całej Polsce</h2>
@@ -339,7 +339,7 @@
     let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, clientIp = 'unknown';
 
     async function initCloud() {
-        try { const r = await fetch('https://ipify.org'); clientIp = (await r.json()).ip; } catch(e) {}
+        
         const { data: sess } = await sb.auth.getSession();
         const isAdmin = !!sess.session;
         const { data: ban } = await sb.from('blacklist').select('*').eq('ip_or_id', clientIp).maybeSingle();
@@ -439,7 +439,7 @@
 
     function renderAdminPhotos() {
         const box = document.getElementById('adminPhotoGrid'); if (!box) return;
-        box.innerHTML = allPhotos.map(p => '<div class="admin-photo-card"><img src="' + p.image_url + '"><div style="font-size:0.85rem;margin-bottom:8px;"><strong>' + p.album_name + '</strong> #' + p.photo_number + ' (♥ ' + p.likes + ')</div><div style="display:flex;gap:6px;"><button onclick="movePhoto(' + p.id + ',\'' + p.album_name + '\')" style="flex:1;padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(' + p.id + ',\'' + p.storage_path + '\')" style="flex:1;padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>').join('');
+        box.innerHTML = allPhotos.map(p => '<div class="admin-photo-card"><img loading="lazy" src="' + p.image_url + '"><div style="font-size:0.85rem;margin-bottom:8px;"><strong>' + p.album_name + '</strong> #' + p.photo_number + ' (♥ ' + p.likes + ')</div><div style="display:flex;gap:6px;"><button onclick="movePhoto(' + p.id + ',\'' + p.album_name + '\')" style="flex:1;padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(' + p.id + ',\'' + p.storage_path + '\')" style="flex:1;padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>').join('');
     }
 
     async function movePhoto(id, oldAlbum) {
@@ -482,7 +482,7 @@
 
     window.addEventListener('DOMContentLoaded', initCloud);
 </script>
-<script src="cloud.js"></script>
+<script src="cloud.js?v=2"></script>
 
 <script>
 function unlockAdminBtn() {
@@ -508,6 +508,8 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+
+
 
 
 
