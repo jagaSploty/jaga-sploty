@@ -4,7 +4,7 @@ const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null
 let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, clientIp = 'unknown';
 
 async function initCloud() {
-    try { const r = await fetch('https://ipify.org'); clientIp = (await r.json()).ip; } catch(e) {}
+    fetch('https://ipify.org').then(r=>r.json()).then(d=>{clientIp=d.ip;}).catch(()=>{});
     const { data: sess } = await sb.auth.getSession();
     const isAdmin = !!sess.session;
     const { data: ban } = await sb.from('blacklist').select('*').eq('ip_or_id', clientIp).maybeSingle();
@@ -146,4 +146,5 @@ async function setSiteLock(locked) {
 }
 
 window.addEventListener('DOMContentLoaded', initCloud);
+
 
