@@ -210,3 +210,4 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   #nav-album, #nav-admin { display: inline-block; padding: 6px 10px !important; font-size: 13px !important; border: 1px solid #d4af37 !important; border-radius: 6px !important; color: #d4af37 !important; }
   #nav-admin { display: none; }
 }
+#photoSearchInput { background-color: #ffffff !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; caret-color: #000000 !important; opacity: 1 !important; font-weight: 700 !important; font-size: 18px !important; }
