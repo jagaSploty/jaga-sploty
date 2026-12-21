@@ -1,0 +1,664 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta name="robots" content="noindex, nofollow">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">    const SB_URL = 'https://fycguvqnsqcolygidike.supabase.co';
+    const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
+    const sb = window.supabase.createClient(SB_URL, SB_KEY);
+    let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, clientIp = 'unknown';
+
+    async function initCloud() {
+        try { const r = await fetch('https://ipify.org'); clientIp = (await r.json()).ip; } catch(e) {}
+        const { data: sess } = await sb.auth.getSession();
+        const isAdmin = !!sess.session;
+        const { data: ban } = await sb.from('blacklist').select('*').eq('ip_or_id', clientIp).maybeSingle();
+        if (ban && !isAdmin) { document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fff;background:#141110;min-height:100vh;"><h2>Dostęp zablokowany przez system anty-spamowy.</h2></div>'; return; }
+        const { data: st } = await sb.from('site_settings').select('*').eq('id', 1).single();
+        if (st) {
+            const inp = document.getElementById('lockMsgInput'); if (inp) inp.value = st.lock_message;
+            if (st.is_locked && !isAdmin) {
+                document.getElementById('siteLockText').innerText = st.lock_message;
+                document.getElementById('siteLockOverlay').classList.add('active');
+            }
+        }
+        updateAdminUI(isAdmin);
+        await loadPhotos();
+    }
+
+    async function loadPhotos() {
+        const { data } = await sb.from('photos').select('*').order('album_name').order('photo_number', { ascending: true });
+        allPhotos = data || [];
+        renderAlbum();
+        renderAdminPhotos();
+    }
+
+    function renderAlbum() {
+        const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+        if (!tabs || !grid) return;
+        const albums = ['Wszystkie', ...new Set(allPhotos.map(p => p.album_name))];
+        tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a===currentAlbum?'active':'') + '" onclick="currentAlbum=\'' + a + '\';renderAlbum()">' + a + '</button>').join('');
+        const filtered = currentAlbum === 'Wszystkie' ? allPhotos : allPhotos.filter(p => p.album_name === currentAlbum);
+        lbList = filtered.map(p => p.image_url);
+        const likedIds = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+        grid.innerHTML = filtered.length ? filtered.map((p, i) => '<div class="album-item"><img src="' + p.image_url + '" loading="lazy" onclick="openLightbox(' + i + ')"><div class="album-meta"><span>' + p.album_name + ' #' + p.photo_number + '</span><button class="btn-like ' + (likedIds.includes(p.id)?'liked':'') + '" onclick="likePhoto(' + p.id + ')">♥ ' + p.likes + '</button></div></div>').join('') : '<p style="text-align:center;padding:30px;">Brak zdjęć w wybranym albumie.</p>';
+    }
+
+    async function likePhoto(id) {
+        let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+        if (liked.includes(id)) return alert('Już polubiłeś to zdjęcie!');
+        let clicks = JSON.parse(sessionStorage.getItem('jaga_clicks') || '[]').filter(t => Date.now() - t < 15000);
+        clicks.push(Date.now()); sessionStorage.setItem('jaga_clicks', JSON.stringify(clicks));
+        if (clicks.length > 10) {
+            await sb.from('blacklist').insert({ ip_or_id: clientIp, reason: 'Automatyczna blokada: spam kliknięć' });
+            location.reload(); return;
+        }
+        liked.push(id); localStorage.setItem('jaga_likes', JSON.stringify(liked));
+        await sb.rpc('like_photo', { p_id: id });
+        await loadPhotos();
+    }
+
+    function openLightbox(i) { if (!lbList.length) return; lbIdx = (i + lbList.length) % lbList.length; document.getElementById('lbImg').src = lbList[lbIdx]; document.getElementById('lightbox').classList.add('open'); }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+    function stepLightbox(d) { openLightbox(lbIdx + d); }
+
+    async function adminLogin() {
+        const email = document.getElementById('admEmail').value.trim(), password = document.getElementById('admPass').value;
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return alert('Błąd logowania: ' + error.message);
+        document.getElementById('siteLockOverlay').classList.remove('active');
+        updateAdminUI(true); loadBlacklist();
+    }
+    async function adminLogout() { await sb.auth.signOut(); updateAdminUI(false); }
+    function updateAdminUI(isAdmin) {
+        document.getElementById('adminLoginBox').style.display = isAdmin ? 'none' : 'block';
+        document.getElementById('adminPanelBox').style.display = isAdmin ? 'block' : 'none';
+        if (isAdmin) loadBlacklist();
+    }
+    function switchAdmTab(name) {
+        ['photos','blacklist','lock'].forEach(t => document.getElementById('admTab-'+t).style.display = (t===name?'block':'none'));
+        if (name === 'blacklist') loadBlacklist();
+    }
+
+    async function uploadAdminPhotos() {
+        const files = document.getElementById('newPhotoFiles').files;
+        if (!files.length) return alert('Wybierz najpierw zdjęcia!');
+        const album = document.getElementById('newAlbumName').value.trim() || 'Ogólny';
+        const existing = allPhotos.filter(p => p.album_name.toLowerCase() === album.toLowerCase());
+        let nextNum = 1;
+        if (existing.length > 0) {
+            nextNum = Math.max(...existing.map(p => p.photo_number)) + 1;
+            if (!confirm('Album "' + album + '" już istnieje (ma ' + existing.length + ' zdjęć). Czy dodać nowe zdjęcia z dalszą numeracją od nr ' + nextNum + '?')) return;
+        }
+        const btn = document.getElementById('btnUpload'); btn.disabled = true; btn.innerText = 'Wysyłanie...';
+        for (let f of files) {
+            const ext = f.name.split('.').pop() || 'jpg';
+            const path = Date.now() + '_' + nextNum + '.' + ext;
+            const { error: upErr } = await sb.storage.from('album-photos').upload(path, f);
+            if (!upErr) {
+                const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+                await sb.from('photos').insert({ album_name: album, photo_number: nextNum, image_url: pub.publicUrl, storage_path: path });
+                nextNum++;
+            }
+        }
+        document.getElementById('newPhotoFiles').value = '';
+        btn.disabled = false; btn.innerText = 'Wyślij zdjęcia do albumu';
+        await loadPhotos();
+        alert('Zdjęcia zostały dodane!');
+    }
+
+    function renderAdminPhotos() {
+        const box = document.getElementById('adminPhotoGrid'); if (!box) return;
+        box.innerHTML = allPhotos.map(p => '<div class="admin-photo-card"><img src="' + p.image_url + '"><div style="font-size:0.85rem;margin-bottom:8px;"><strong>' + p.album_name + '</strong> #' + p.photo_number + ' (♥ ' + p.likes + ')</div><div style="display:flex;gap:6px;"><button onclick="movePhoto(' + p.id + ',\'' + p.album_name + '\')" style="flex:1;padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(' + p.id + ',\'' + p.storage_path + '\')" style="flex:1;padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>').join('');
+    }
+
+    async function movePhoto(id, oldAlbum) {
+        const target = prompt('Podaj nazwę docelowego albumu:', oldAlbum);
+        if (!target || target.trim() === oldAlbum) return;
+        const clean = target.trim();
+        const existing = allPhotos.filter(p => p.album_name.toLowerCase() === clean.toLowerCase());
+        const nextNum = existing.length ? Math.max(...existing.map(p => p.photo_number)) + 1 : 1;
+        await sb.from('photos').update({ album_name: clean, photo_number: nextNum }).eq('id', id);
+        await loadPhotos();
+    }
+
+    async function deletePhoto(id, path) {
+        if (!confirm('Czy na pewno usunąć to zdjęcie?')) return;
+        await sb.storage.from('album-photos').remove([path]);
+        await sb.from('photos').delete().eq('id', id);
+        await loadPhotos();
+    }
+
+    async function loadBlacklist() {
+        const { data } = await sb.from('blacklist').select('*').order('created_at', { ascending: false });
+        const box = document.getElementById('blacklistContainer'); if (!box) return;
+        box.innerHTML = (data && data.length) ? data.map(b => '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid var(--border-gold);"><span><strong>' + b.ip_or_id + '</strong> — ' + (b.reason || 'Brak opisu') + '</span><button onclick="removeBan(' + b.id + ')" style="padding:5px 12px;background:var(--gold);border:none;border-radius:6px;cursor:pointer;">Usuń z listy</button></div>').join('') : '<p>Czarna lista jest pusta.</p>';
+    }
+
+    async function addBan() {
+        const ip = document.getElementById('banInput').value.trim(), reason = document.getElementById('banReason').value.trim();
+        if (!ip) return;
+        await sb.from('blacklist').insert({ ip_or_id: ip, reason });
+        document.getElementById('banInput').value = ''; document.getElementById('banReason').value = '';
+        loadBlacklist();
+    }
+    async function removeBan(id) { await sb.from('blacklist').delete().eq('id', id); loadBlacklist(); }
+
+    async function setSiteLock(locked) {
+        const msg = document.getElementById('lockMsgInput').value.trim();
+        await sb.from('site_settings').update({ is_locked: locked, lock_message: msg }).eq('id', 1);
+        alert(locked ? 'Strona została ZABLOKOWANA dla odwiedzających!' : 'Strona została ODBLOKOWANA.');
+    }
+
+    window.addEventListener('DOMContentLoaded', initCloud);
+</script>
+</head>
+<div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div><body>
+<header>
+    <div class="container nav-wrapper">
+        <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
+        <ul class="nav-links">
+            <li><a onclick="showPage('home')" id="nav-home" class="active-link">Wizytówka</a></li>
+            <li><a onclick="showPage('oferta')" id="nav-oferta">Oferta</a></li>
+            <li><a onclick="showPage('wspolpraca')" id="nav-wspolpraca">Lokalnie i Wysyłkowo</a></li>
+            <li><a onclick="showPage('album')" id="nav-album">Album</a></li><li><a onclick="showPage('kontakt')" id="nav-kontakt">Kontakt</a></li><li><a onclick="showPage('admin')" id="nav-admin" style="color:var(--gold);">Admin</a></li>
+        </ul>
+        <a onclick="showPage('home')" id="topBackBtn" class="btn-back">← Wróć na stronę główną</a>
+    </div>
+</header>
+<main id="page-home" class="page-view active">
+    <div class="home-card-wrapper">
+        <div class="business-card">
+            <div class="card-top-grid">
+                <div class="card-left-col">
+                    <div>
+                        <span class="badge">58-260 Bielawa, dolnośląskie • Wysyłka cała Polska</span>
+                        <h1>Jaga-Studio Splotów <span>Braiderstwo &amp; Rękodzieło</span></h1>
+                        <p>Profesjonalne zaplatanie włosów naturalnych i syntetycznych z dojazdem do klienta lub w moim domowym studiu w Bielawie (58-260, woj. dolnośląskie), a także ręcznie plecione warkocze na opaskach i treskach z wysyłką w całej Polsce.</p>
+                    </div>
+                    <div class="card-nav-buttons">
+                        <a onclick="showPage('oferta')" class="btn-card btn-card-gold"><span>Poznaj ofertę splotów</span><span>→</span></a>
+                        <a onclick="showPage('wspolpraca')" class="btn-card btn-card-outline"><span>Lokalnie czy wysyłkowo?</span><span>→</span></a>
+                        <a onclick="showPage('kontakt')" class="btn-card btn-card-outline"><span>Umów termin / Zamów</span><span>→</span></a>
+                        <a href="mailto:agnieszka.afro.loki@onet.pl?subject=Zapytanie%20-%20Jaga-Studio%20Splot%C3%B3w" class="btn-card btn-card-outline"><span>Napisz e-mail</span><span>✉</span></a>
+                    </div>
+                </div>
+                <div class="hero-image-box">
+                    <img src="Foto_Systemowe/hero-sploty.jpg" alt="Jaga-Studio Splotów - 58-260 Bielawa, dolnośląskie">
+                </div>
+            </div>
+            <div class="card-footer-info">
+                <span><strong>📍</strong> 58-260 Bielawa, dolnośląskie</span>
+                <span><strong>📞</strong> +48 664 771 539 (SMS / WhatsApp)</span>
+                <span><strong>✉</strong> <a href="mailto:agnieszka.afro.loki@onet.pl" style="color: var(--gold); text-decoration: none;">agnieszka.afro.loki@onet.pl</a></span>
+            </div>
+        </div>
+    </div>
+</main>
+<section id="page-oferta" class="page-view">
+    <div class="subpage-content">
+        <div class="container">
+            <div class="section-header">
+                <h2>Oferta Jaga-Studio Splotów</h2>
+                <p>Wybierz idealną fryzurę dla siebie – spotkajmy się w 58-260 Bielawa (woj. dolnośląskie) i okolicach lub zamów gotowy splot na opasce z wysyłką.</p>
+            </div>
+            <div class="services-grid">
+                <div class="service-card">
+                    <div>
+                        <div class="service-tag">Usługa lokalna • 58-260 Bielawa</div>
+                        <h3>Zaplatanie z dojazdem i u Jagi</h3>
+                        <p>Profesjonalne zaplatanie włosów w przyjaznej atmosferze. Możesz odwiedzić moje domowe studio w Bielawie (58-260, dolnośląskie) lub zamówić wizytę z dojazdem bezpośrednio do Twojego domu w Bielawie i okolicznych miejscowościach.</p>
+                    </div>
+                    <a onclick="showPage('kontakt')" class="card-link">Zapytaj o wolny termin →</a>
+                </div>
+                <div class="service-card">
+                    <div>
+                        <div class="service-tag">Wysyłka cała Polska</div>
+                        <h3>Warkocze na opaskach i treskach</h3>
+                        <p>Ręcznie zaplatane warkocze syntetyczne zamocowane na wygodnych opaskach, gumkach lub treskach. Idealne na szybkie metamorfozy, festiwale i na co dzień – wykonuję na indywidualne zamówienie i wysyłam pod wskazany adres.</p>
+                    </div>
+                    <a onclick="showPage('kontakt')" class="card-link">Zamów swój kolor →</a>
+                </div>
+                <div class="service-card">
+                    <div>
+                        <div class="service-tag">Stylizacja i zagęszczanie</div>
+                        <h3>Łączenie z włosami syntetycznymi</h3>
+                        <p>Estetyczne i trwałe wplatanie włosów syntetycznych w Twoje naturalne pasma. Pozwala uzyskać wymarzoną długość, objętość oraz ciekawe efekty kolorystyczne (ombre, pasemka) bez niszczenia naturalnych włosów.</p>
+                    </div>
+                    <a onclick="showPage('kontakt')" class="card-link">Skonsultuj fryzurę →</a>
+                </div>
+            </div>
+            <div class="bottom-return">
+                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
+            </div>
+        </div>
+    </div>
+</section>
+<section id="page-wspolpraca" class="page-view">
+    <div class="subpage-content" style="background-color: var(--bg-cream-alt);">
+        <div class="container">
+            <div class="map-header-grid">
+                <div class="map-zoom-box" onclick="this.classList.toggle('zoomed')" title="Najedź kursorem lub dotknij, aby powiększyć">
+                    <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce">
+                </div>
+                <div style="text-align: left;">
+                    <h2 style="font-family: 'Playfair Display', serif; font-size: 2.3rem; margin-bottom: 12px; color: var(--text-dark);">Lokalnie w Bielawie i wysyłkowo w całej Polsce</h2>
+                    <p style="color: var(--text-muted-dark); font-size: 1.05rem;">Dopasuj formę realizacji do swojego miejsca zamieszkania i trybu dnia.</p>
+                </div>
+            </div>
+            <div class="split-box">
+                <div class="mode-box">
+                    <h3>1. Wizyty lokalne (58-260 Bielawa, dolnośląskie i okolice)</h3>
+                    <ul class="mode-list">
+                        <li><strong>U Ciebie w domu:</strong> Przyjeżdżam z pełnym wyposażeniem i materiałami w umówionym terminie na terenie Bielawy (58-260) i okolic.</li>
+                        <li><strong>W domu u Jagi:</strong> Zapraszam do siebie do Bielawy na spokojną sesję zaplatania w domowej atmosferze.</li>
+                        <li><strong>Indywidualny dobór:</strong> Przed spotkaniem ustalamy długość, grubość splotu oraz odcień włosów syntetycznych.</li>
+                        <li><strong>Komfort i czas:</strong> Dokładnie omawiamy czas trwania zaplatania oraz pielęgnację po wykonaniu fryzury.</li>
+                    </ul>
+                </div>
+                <div class="mode-box">
+                    <h3>2. Zamówienia wysyłkowe (cała Polska)</h3>
+                    <ul class="mode-list">
+                        <li><strong>Dopasowanie koloru:</strong> Na podstawie zdjęcia Twoich włosów w świetle dziennym dobieram idealny odcień włosów syntetycznych.</li>
+                        <li><strong>Ręczne wykonanie:</strong> Każda opaska, gumka i treska jest zaplatana ręcznie specjalnie pod Twoje zamówienie.</li>
+                        <li><strong>Bezpieczna dostawa:</strong> Gotowy produkt starannie pakuję i wysyłam kurierem lub do paczkomatu prosto pod podany adres.</li>
+                        <li><strong>Wielokrotne użycie:</strong> Opaski i treski zakładasz w minutę i możesz nosić je wielokrotnie na różne okazje.</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div style="background-color: #1A1614; border: 1px solid #C59B48; border-radius: 12px; padding: 28px; margin-bottom: 40px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.12);">
+                <h3 style="font-family: 'Playfair Display', serif; color: #C59B48; font-size: 1.5rem; margin-bottom: 8px;">Obszar dojazdu: Bielawa, Dzierżoniów, Pieszyce i okolice</h3>
+                <p style="color: #C8BFB6; font-size: 0.95rem; margin-bottom: 20px;">Wizyty stacjonarne w 58-260 Bielawa oraz dojazd do pobliskich miejscowości na Dolnym Śląsku.</p>
+                <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="max-width: 100%; max-height: 460px; border-radius: 8px; border: 1px solid rgba(197,155,72,0.4);">
+            </div>
+            <div class="bottom-return">
+                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
+            </div>
+        </div>
+    </div>
+</section>
+<section id="page-album" class="page-view">
+  <div class="subpage-content"><div class="container">
+    <div class="section-header"><h2>Album Splotów i Realizacji</h2><p>Wybierz album, kliknij zdjęcie aby powiększyć na cały ekran i zostaw serduszko.</p></div>
+    <div id="albumTabs" class="album-tabs"></div>
+    <div id="albumGrid" class="album-grid"></div>
+    <div class="bottom-return"><a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej</a></div>
+  </div></div>
+</section>
+<div id="lightbox" class="lightbox" onclick="if(event.target===this)closeLightbox()">
+  <button class="lb-btn lb-close" onclick="closeLightbox()">✕</button>
+  <button class="lb-btn lb-prev" onclick="stepLightbox(-1)">‹</button>
+  <img id="lbImg" src="" alt="Powiększenie">
+  <button class="lb-btn lb-next" onclick="stepLightbox(1)">›</button>
+</div>
+<section id="page-admin" class="page-view">
+  <div class="subpage-dark"><div class="container">
+    <div class="section-header"><h2>Panel Administratora</h2><p style="color:var(--text-muted-light);">Zarządzanie albumami, polubieniami, czarną listą oraz blokadą strony.</p></div>
+    <form id="adminLoginBox" class="admin-box" style="max-width:440px;margin:0 auto;" onsubmit="event.preventDefault();adminLogin();">
+      <div class="form-group"><label>E-mail administratora</label><input type="email" id="admEmail" placeholder="Twój e-mail" required></div>
+      <div class="form-group"><label>Hasło</label><div style="position:relative;"><input type="password" id="admPass" placeholder="Twoje hasło" required style="padding-right:42px;"><button type="button" onclick="const i=document.getElementById('admPass');i.type=i.type==='password'?'text':'password';" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--gold);cursor:pointer;font-size:1.1rem;">👁</button></div></div>
+      <button type="submit" class="btn-submit" style="width:100%;">Zaloguj do panelu</button>
+    </form>
+    <div id="adminPanelBox" style="display:none;">
+      <div class="admin-tabs">
+        <button class="btn-card btn-card-gold" onclick="switchAdmTab('photos')">Zdjęcia i Albumy</button>
+        <button class="btn-card btn-card-outline" onclick="switchAdmTab('blacklist')">Czarna Lista / Anty-Spam</button>
+        <button class="btn-card btn-card-outline" onclick="switchAdmTab('lock')">Zablokuj stronę dla wszystkich</button>
+        <button class="btn-card btn-card-outline" onclick="adminLogout()">Wyloguj</button>
+      </div>
+      <div id="admTab-photos" class="admin-box">
+        <h3 style="color:var(--gold);margin-bottom:14px;">Dodaj nowe zdjęcia z telefonu lub dysku</h3>
+        <div class="form-group"><label>Nazwa albumu (zostaw puste dla "Ogólny" lub wpisz np. Blond)</label><input type="text" id="newAlbumName" placeholder="np. Blond"></div>
+        <div class="form-group"><label>Wybierz zdjęcia (dowolne nazwy — numeracja nada się sama)</label><input type="file" id="newPhotoFiles" multiple accept="image/*"></div>
+        <button onclick="uploadAdminPhotos()" id="btnUpload" class="btn-submit">Wyślij zdjęcia do albumu</button>
+        <hr style="border-color:var(--border-gold);margin:24px 0;">
+        <h3 style="color:var(--gold);margin-bottom:14px;">Moderacja zdjęć (przenoszenie i usuwanie)</h3>
+        <div id="adminPhotoGrid" class="admin-photo-grid"></div>
+      </div>
+      <div id="admTab-blacklist" class="admin-box" style="display:none;">
+        <h3 style="color:var(--gold);margin-bottom:12px;">Katalog zablokowanych adresów IP / Spam</h3>
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+          <input type="text" id="banInput" placeholder="Wpisz adres IP lub ID do zablokowania" style="flex:1;padding:10px;border-radius:8px;">
+          <input type="text" id="banReason" placeholder="Powód (np. Spam)" style="flex:1;padding:10px;border-radius:8px;">
+          <button onclick="addBan()" class="btn-submit">Zablokuj adres</button>
+        </div>
+        <div id="blacklistContainer"></div>
+      </div>
+      <div id="admTab-lock" class="admin-box" style="display:none;">
+        <h3 style="color:var(--gold);margin-bottom:12px;">Blokada całej strony dla odwiedzających (poza Adminem)</h3>
+        <div class="form-group"><label>Komunikat widoczny dla odwiedzających podczas blokady:</label><textarea id="lockMsgInput" rows="3"></textarea></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <button onclick="setSiteLock(true)" class="btn-submit" style="background:#b91c1c;color:#fff;">ZABLOKUJ STRONĘ DLA WSZYSTKICH</button>
+          <button onclick="setSiteLock(false)" class="btn-submit">ODBLOKUJ STRONĘ</button>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+<section id="page-kontakt" class="page-view">
+    <div class="subpage-dark">
+        <div class="container">
+                        <div style="display: grid; grid-template-columns: 320px 1fr; gap: 36px; align-items: center; margin-bottom: 48px;">
+                <div style="border-radius: 12px; overflow: hidden; border: 2px solid #C59B48; box-shadow: 0 10px 26px rgba(36,28,24,0.15);">
+                    <img src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="width: 100%; height: auto; display: block;">
+                </div>
+                <div style="text-align: left;">
+                    <h2 style="font-family: 'Playfair Display', serif; font-size: 2.3rem; margin-bottom: 12px;">Lokalnie w Bielawie i wysyłkowo w całej Polsce</h2>
+                    <p style="color: #5C524B; font-size: 1.05rem;">Dopasuj formę realizacji do swojego miejsca zamieszkania i trybu dnia.</p>
+                </div>
+            </div>
+            <div class="contact-grid">
+                <div class="contact-info-card">
+                    <div class="contact-item">
+                        <span class="contact-label">Telefon / SMS / WhatsApp</span>
+                        <a href="tel:+48664771539" class="contact-value">+48 664 771 539</a>
+                        <span class="contact-note">Proszę o wcześniejszy kontakt poprzez SMS lub WhatsApp (podczas zaplatania nie zawsze mogę odebrać telefon).</span>
+                        </div>
+                    <div class="contact-item">
+                        <span class="contact-label">Adres e-mail</span>
+                        <a href="mailto:agnieszka.afro.loki@onet.pl" class="contact-value">agnieszka.afro.loki@onet.pl</a>
+                        <span class="contact-note">Możesz też wysłać zdjęcia swoich włosów na e-mail w celu doboru koloru splotu.</span>
+                    </div>
+                    <div class="contact-item">
+                        <span class="contact-label">Lokalizacja i obszar działania</span>
+                        <span class="contact-value">58-260 Bielawa, woj. dolnośląskie</span>
+                        <span class="contact-note">Wizyty stacjonarne w Bielawie oraz dojazd do okolicznych miejscowości. Opaski i treski – wysyłka na terenie całej Polski.</span>
+                    </div>
+                </div>
+                <div class="contact-form">
+                    <form id="bookingForm">
+                        <div class="form-group">
+                            <label for="name">Twoje imię</label>
+                            <input type="text" id="name" placeholder="np. Karolina" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="serviceType">Czego dotyczy zapytanie?</label>
+                            <select id="serviceType">
+                                <option value="Wizyta w domu u Jagi (58-260 Bielawa)">Wizyta w domu u Jagi (58-260 Bielawa)</option>
+                                <option value="Dojazd do domu klienta (Bielawa i okolice)">Dojazd do domu klienta (Bielawa i okolice)</option>
+                                <option value="Zamówienie wysyłkowe (opaska / treska)">Zamówienie wysyłkowe (warkocze na opasce / tresce)</option>
+                                <option value="Inne pytanie / wycena">Inne pytanie / wycena</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="message">Opisz krótko swój pomysł (rodzaj splotu, kolor, miejscowość)</label>
+                            <textarea id="message" rows="4" placeholder="Napisz, co Cię interesuje..." required></textarea>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><button type="submit" class="btn-submit">Wyślij przez WhatsApp</button><button type="button" onclick="sendEmail()" class="btn-submit" style="background:transparent;border:1px solid var(--gold);color:var(--gold);">Wyślij e-mail</button><button type="button" onclick="sendSMS()" class="btn-submit" style="background:transparent;border:1px solid var(--gold);color:var(--gold);">Wyślij SMS</button><a href="https://facebook.com/profile.php?id=61587696755257" target="_blank" class="btn-submit" style="background:#1877F2;color:#FFF;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;">Facebook Jaga-Studio</a></div>
+                    </form>
+                </div>
+            </div>
+            <div class="bottom-return">
+                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
+            </div>
+        </div>
+    </div>
+</section>
+<footer>
+    <p>&copy; 2026 Jaga-Studio Splotów • 58-260 Bielawa, dolnośląskie • E-mail: agnieszka.afro.loki@onet.pl</p>
+</footer>
+<div id="exitToast" style="display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1A1614; color:#F9F6F0; border:1px solid #C59B48; padding:12px 22px; border-radius:50px; font-size:0.9rem; z-index:9999; box-shadow:0 10px 25px rgba(0,0,0,0.6); white-space:nowrap;">Naciśnij ponownie Wstecz, aby wyjść ze strony</div>
+
+<script>
+    let currentPage = 'home';
+    let lastBackPress = 0;
+
+    function renderPage(pageId) {
+        currentPage = pageId;
+        document.querySelectorAll('.page-view').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active-link'));
+        const target = document.getElementById('page-' + pageId);
+        if (target) target.classList.add('active');
+        const activeNav = document.getElementById('nav-' + pageId);
+        if (activeNav) activeNav.classList.add('active-link');
+        const topBackBtn = document.getElementById('topBackBtn');
+        if (topBackBtn) topBackBtn.style.display = (pageId === 'home') ? 'none' : 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showPage(pageId) {
+        if (pageId === currentPage) return;
+        renderPage(pageId);
+        if (pageId !== 'home') {
+            history.pushState({ page: pageId }, '', '#' + pageId);
+        } else {
+            history.pushState({ page: 'home' }, '', '#');
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        history.replaceState({ page: 'home' }, '', window.location.pathname);
+        history.pushState({ page: 'home-guard' }, '', '#');
+    });
+
+    window.addEventListener('popstate', function(e) {
+        if (currentPage !== 'home') {
+            renderPage('home');
+            history.pushState({ page: 'home-guard' }, '', '#');
+        } else {
+            const now = Date.now();
+            if (now - lastBackPress < 2000) {
+                history.back();
+            } else {
+                lastBackPress = now;
+                const toast = document.getElementById('exitToast');
+                toast.style.display = 'block';
+                setTimeout(() => { toast.style.display = 'none'; }, 2000);
+                history.pushState({ page: 'home-guard' }, '', '#');
+            }
+        }
+    });
+
+        function getFormData() {
+        const f = document.getElementById('bookingForm');
+        if (!f.reportValidity()) return null;
+        return {
+            name: document.getElementById('name').value.trim(),
+            service: document.getElementById('serviceType').value,
+            message: document.getElementById('message').value.trim()
+        };
+    }
+    document.getElementById('bookingForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const d = getFormData(); if (!d) return;
+        const text = `Cześć Jaga-Studio! Mam na imię ${d.name}.\nTemat: ${d.service}\nWiadomość: ${d.message}`;
+        window.open(`https://wa.me/48664771539?text=${encodeURIComponent(text)}`, '_blank');
+    });
+    function sendEmail() {
+        const d = getFormData(); if (!d) return;
+        const subject = `${d.service} - ${d.name}`;
+        const body = `Dzień dobry,\n\nImię: ${d.name}\nTemat: ${d.service}\n\nWiadomość:\n${d.message}`;
+        window.location.href = `mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    }
+    function sendSMS() {
+        const d = getFormData(); if (!d) return;
+        const text = `Cześć Jaga-Studio! Mam na imię ${d.name}. Temat: ${d.service}. Wiadomość: ${d.message}`;
+        window.location.href = `sms:+48664771539?body=${encodeURIComponent(text)}`;
+    }    const SB_URL = 'https://fycguvqnsqcolygidike.supabase.co';
+    const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
+    const sb = window.supabase.createClient(SB_URL, SB_KEY);
+    let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, clientIp = 'unknown';
+
+    async function initCloud() {
+        try { const r = await fetch('https://ipify.org'); clientIp = (await r.json()).ip; } catch(e) {}
+        const { data: sess } = await sb.auth.getSession();
+        const isAdmin = !!sess.session;
+        const { data: ban } = await sb.from('blacklist').select('*').eq('ip_or_id', clientIp).maybeSingle();
+        if (ban && !isAdmin) { document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#fff;background:#141110;min-height:100vh;"><h2>Dostęp zablokowany przez system anty-spamowy.</h2></div>'; return; }
+        const { data: st } = await sb.from('site_settings').select('*').eq('id', 1).single();
+        if (st) {
+            const inp = document.getElementById('lockMsgInput'); if (inp) inp.value = st.lock_message;
+            if (st.is_locked && !isAdmin) {
+                document.getElementById('siteLockText').innerText = st.lock_message;
+                document.getElementById('siteLockOverlay').classList.add('active');
+            }
+        }
+        updateAdminUI(isAdmin);
+        await loadPhotos();
+    }
+
+    async function loadPhotos() {
+        const { data } = await sb.from('photos').select('*').order('album_name').order('photo_number', { ascending: true });
+        allPhotos = data || [];
+        renderAlbum();
+        renderAdminPhotos();
+    }
+
+    function renderAlbum() {
+        const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+        if (!tabs || !grid) return;
+        const albums = ['Wszystkie', ...new Set(allPhotos.map(p => p.album_name))];
+        tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a===currentAlbum?'active':'') + '" onclick="currentAlbum=\'' + a + '\';renderAlbum()">' + a + '</button>').join('');
+        const filtered = currentAlbum === 'Wszystkie' ? allPhotos : allPhotos.filter(p => p.album_name === currentAlbum);
+        lbList = filtered.map(p => p.image_url);
+        const likedIds = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+        grid.innerHTML = filtered.length ? filtered.map((p, i) => '<div class="album-item"><img src="' + p.image_url + '" loading="lazy" onclick="openLightbox(' + i + ')"><div class="album-meta"><span>' + p.album_name + ' #' + p.photo_number + '</span><button class="btn-like ' + (likedIds.includes(p.id)?'liked':'') + '" onclick="likePhoto(' + p.id + ')">♥ ' + p.likes + '</button></div></div>').join('') : '<p style="text-align:center;padding:30px;">Brak zdjęć w wybranym albumie.</p>';
+    }
+
+    async function likePhoto(id) {
+        let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+        if (liked.includes(id)) return alert('Już polubiłeś to zdjęcie!');
+        let clicks = JSON.parse(sessionStorage.getItem('jaga_clicks') || '[]').filter(t => Date.now() - t < 15000);
+        clicks.push(Date.now()); sessionStorage.setItem('jaga_clicks', JSON.stringify(clicks));
+        if (clicks.length > 10) {
+            await sb.from('blacklist').insert({ ip_or_id: clientIp, reason: 'Automatyczna blokada: spam kliknięć' });
+            location.reload(); return;
+        }
+        liked.push(id); localStorage.setItem('jaga_likes', JSON.stringify(liked));
+        await sb.rpc('like_photo', { p_id: id });
+        await loadPhotos();
+    }
+
+    function openLightbox(i) { if (!lbList.length) return; lbIdx = (i + lbList.length) % lbList.length; document.getElementById('lbImg').src = lbList[lbIdx]; document.getElementById('lightbox').classList.add('open'); }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+    function stepLightbox(d) { openLightbox(lbIdx + d); }
+
+    async function adminLogin() {
+        const email = document.getElementById('admEmail').value.trim(), password = document.getElementById('admPass').value;
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return alert('Błąd logowania: ' + error.message);
+        document.getElementById('siteLockOverlay').classList.remove('active');
+        updateAdminUI(true); loadBlacklist();
+    }
+    async function adminLogout() { await sb.auth.signOut(); updateAdminUI(false); }
+    function updateAdminUI(isAdmin) {
+        document.getElementById('adminLoginBox').style.display = isAdmin ? 'none' : 'block';
+        document.getElementById('adminPanelBox').style.display = isAdmin ? 'block' : 'none';
+        if (isAdmin) loadBlacklist();
+    }
+    function switchAdmTab(name) {
+        ['photos','blacklist','lock'].forEach(t => document.getElementById('admTab-'+t).style.display = (t===name?'block':'none'));
+        if (name === 'blacklist') loadBlacklist();
+    }
+
+    async function uploadAdminPhotos() {
+        const files = document.getElementById('newPhotoFiles').files;
+        if (!files.length) return alert('Wybierz najpierw zdjęcia!');
+        const album = document.getElementById('newAlbumName').value.trim() || 'Ogólny';
+        const existing = allPhotos.filter(p => p.album_name.toLowerCase() === album.toLowerCase());
+        let nextNum = 1;
+        if (existing.length > 0) {
+            nextNum = Math.max(...existing.map(p => p.photo_number)) + 1;
+            if (!confirm('Album "' + album + '" już istnieje (ma ' + existing.length + ' zdjęć). Czy dodać nowe zdjęcia z dalszą numeracją od nr ' + nextNum + '?')) return;
+        }
+        const btn = document.getElementById('btnUpload'); btn.disabled = true; btn.innerText = 'Wysyłanie...';
+        for (let f of files) {
+            const ext = f.name.split('.').pop() || 'jpg';
+            const path = Date.now() + '_' + nextNum + '.' + ext;
+            const { error: upErr } = await sb.storage.from('album-photos').upload(path, f);
+            if (!upErr) {
+                const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+                await sb.from('photos').insert({ album_name: album, photo_number: nextNum, image_url: pub.publicUrl, storage_path: path });
+                nextNum++;
+            }
+        }
+        document.getElementById('newPhotoFiles').value = '';
+        btn.disabled = false; btn.innerText = 'Wyślij zdjęcia do albumu';
+        await loadPhotos();
+        alert('Zdjęcia zostały dodane!');
+    }
+
+    function renderAdminPhotos() {
+        const box = document.getElementById('adminPhotoGrid'); if (!box) return;
+        box.innerHTML = allPhotos.map(p => '<div class="admin-photo-card"><img src="' + p.image_url + '"><div style="font-size:0.85rem;margin-bottom:8px;"><strong>' + p.album_name + '</strong> #' + p.photo_number + ' (♥ ' + p.likes + ')</div><div style="display:flex;gap:6px;"><button onclick="movePhoto(' + p.id + ',\'' + p.album_name + '\')" style="flex:1;padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(' + p.id + ',\'' + p.storage_path + '\')" style="flex:1;padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>').join('');
+    }
+
+    async function movePhoto(id, oldAlbum) {
+        const target = prompt('Podaj nazwę docelowego albumu:', oldAlbum);
+        if (!target || target.trim() === oldAlbum) return;
+        const clean = target.trim();
+        const existing = allPhotos.filter(p => p.album_name.toLowerCase() === clean.toLowerCase());
+        const nextNum = existing.length ? Math.max(...existing.map(p => p.photo_number)) + 1 : 1;
+        await sb.from('photos').update({ album_name: clean, photo_number: nextNum }).eq('id', id);
+        await loadPhotos();
+    }
+
+    async function deletePhoto(id, path) {
+        if (!confirm('Czy na pewno usunąć to zdjęcie?')) return;
+        await sb.storage.from('album-photos').remove([path]);
+        await sb.from('photos').delete().eq('id', id);
+        await loadPhotos();
+    }
+
+    async function loadBlacklist() {
+        const { data } = await sb.from('blacklist').select('*').order('created_at', { ascending: false });
+        const box = document.getElementById('blacklistContainer'); if (!box) return;
+        box.innerHTML = (data && data.length) ? data.map(b => '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid var(--border-gold);"><span><strong>' + b.ip_or_id + '</strong> — ' + (b.reason || 'Brak opisu') + '</span><button onclick="removeBan(' + b.id + ')" style="padding:5px 12px;background:var(--gold);border:none;border-radius:6px;cursor:pointer;">Usuń z listy</button></div>').join('') : '<p>Czarna lista jest pusta.</p>';
+    }
+
+    async function addBan() {
+        const ip = document.getElementById('banInput').value.trim(), reason = document.getElementById('banReason').value.trim();
+        if (!ip) return;
+        await sb.from('blacklist').insert({ ip_or_id: ip, reason });
+        document.getElementById('banInput').value = ''; document.getElementById('banReason').value = '';
+        loadBlacklist();
+    }
+    async function removeBan(id) { await sb.from('blacklist').delete().eq('id', id); loadBlacklist(); }
+
+    async function setSiteLock(locked) {
+        const msg = document.getElementById('lockMsgInput').value.trim();
+        await sb.from('site_settings').update({ is_locked: locked, lock_message: msg }).eq('id', 1);
+        alert(locked ? 'Strona została ZABLOKOWANA dla odwiedzających!' : 'Strona została ODBLOKOWANA.');
+    }
+
+    window.addEventListener('DOMContentLoaded', initCloud);
+</script>
+<script src="cloud.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
