@@ -186,4 +186,5 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 
 
 
-@media (max-width: 768px) { header nav, .nav-links, .menu { display: none !important; } #album, #admin { display: block !important; visibility: visible !important; opacity: 1 !important; } }
+
+#nav-admin { display: none; } @media (max-width: 768px) { header { height: auto !important; padding: 12px 10px !important; } .nav-wrapper { flex-direction: row !important; justify-content: space-between !important; align-items: center !important; } .nav-links { display: flex !important; width: auto !important; margin: 0 !important; } .nav-links li { display: none !important; } .nav-links li:has(#nav-admin) { display: block !important; } #nav-admin { padding: 6px 12px !important; font-size: 13px !important; border: 1px solid rgba(212,175,55,0.6); border-radius: 6px; } }
