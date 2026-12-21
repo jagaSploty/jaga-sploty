@@ -1,4 +1,5 @@
-﻿:root {
+﻿/* Fast Load */
+:root {
     --bg-dark: #1A1614;
     --bg-dark-card: #241F1C;
     --bg-cream: #F9F6F0;
@@ -197,3 +198,4 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   .nav-links li { display: none !important; }
   #nav-admin { padding: 6px 12px !important; font-size: 13px !important; border: 1px solid rgba(212,175,55,0.6); border-radius: 6px; }
 }
+
