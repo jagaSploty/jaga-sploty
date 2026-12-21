@@ -98,3 +98,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
   updateAdminUI(isA); await loadPhotos();
 });
+
