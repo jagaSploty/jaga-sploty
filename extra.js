@@ -130,3 +130,17 @@ window.addEventListener('load', () => {
     setTimeout(refreshAlbumManager, 800);
   }
 });
+if (typeof showPage === 'function' && !window._jagaBackHooked) {
+  window._jagaBackHooked = true;
+  const origShowPage = window.showPage;
+  window.showPage = function(pageId) {
+    origShowPage(pageId);
+    if (pageId !== 'home' && location.hash !== '#' + pageId) {
+      history.pushState({ page: pageId }, '', '#' + pageId);
+    }
+  };
+  window.addEventListener('popstate', () => {
+    const h = location.hash.replace('#', '');
+    origShowPage(h && document.getElementById('page-' + h) ? h : 'home');
+  });
+}
