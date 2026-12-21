@@ -1,4 +1,4 @@
-﻿const SB_URL = 'https://fycguvqnsqcolygidike.supabase.co';
+﻿const SB_URL = 'https://supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24;
@@ -12,10 +12,13 @@ window.toggleNewAlbumInput = function() {
   const s = document.getElementById('albumSelect'), i = document.getElementById('newAlbumName');
   if (s && i) { i.style.display = (s.value === '__NEW__') ? 'block' : 'none'; if (s.value === '__NEW__') i.focus(); }
 };
-function updateAlbumDropdown() {
+function updateAlbumDropdown(selName) {
   const s = document.getElementById('albumSelect'); if (!s) return;
-  const a = [...new Set(['Ogólny', ...allPhotos.map(p => p.album_name)])].sort();
-  s.innerHTML = a.map(x => `<option value="${x}">${x}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
+  const saved = JSON.parse(localStorage.getItem('jaga_saved_albums') || '[]');
+  const albums = [...new Set(['Ogólny', ...saved, ...allPhotos.map(p => p.album_name)])].filter(Boolean).sort();
+  localStorage.setItem('jaga_saved_albums', JSON.stringify(albums));
+  s.innerHTML = albums.map(x => `<option value="${x}">${x}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
+  if (selName && albums.includes(selName)) s.value = selName;
   toggleNewAlbumInput();
 }
 window.updateAdminUI = function(isAdmin) {
@@ -25,20 +28,18 @@ window.updateAdminUI = function(isAdmin) {
   if (isAdmin) loadBlacklist();
 };
 window.adminLogin = async function() {
-  const email = document.getElementById('admEmail')?.value.trim();
-  const password = document.getElementById('admPass')?.value;
+  const email = document.getElementById('admEmail')?.value.trim(), password = document.getElementById('admPass')?.value;
   if (!email || !password) return alert('Wpisz e-mail i hasło!');
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return alert('Błąd logowania: ' + error.message);
   document.getElementById('siteLockOverlay')?.classList.remove('active');
-  updateAdminUI(true);
-  await loadPhotos();
+  updateAdminUI(true); await loadPhotos();
 };
 window.adminLogout = async function() { await sb.auth.signOut(); updateAdminUI(false); };
 window.switchAdmTab = function(n) { ['photos','blacklist','lock'].forEach(t => { const e = document.getElementById('admTab-'+t); if (e) e.style.display = (t===n?'block':'none'); }); };
-window.loadPhotos = async function() {
+window.loadPhotos = async function(keep) {
   const { data } = await sb.from('photos').select('*').order('likes', { ascending: false }).order('photo_number', { ascending: false });
-  allPhotos = data || []; updateAlbumDropdown(); renderAlbum(); renderAdminPhotos();
+  allPhotos = data || []; updateAlbumDropdown(keep); renderAlbum(); renderAdminPhotos();
 };
 window.renderAlbum = function() {
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid'); if (!tabs || !grid) return;
@@ -68,14 +69,21 @@ window.uploadAdminPhotos = async function() {
   const desc = (document.getElementById('newPhotoDesc')?.value || '').trim();
   const used = new Set(allPhotos.map(p => Number(p.photo_number)));
   const btn = document.getElementById('btnUpload'); btn.disabled = true; btn.innerText = 'Wysyłanie...';
+  let added = 0;
   for (let f of files) {
     let n = 1; while (used.has(n)) n++; used.add(n);
     const path = Date.now() + '_' + n + '.' + (f.name.split('.').pop() || 'jpg');
     const { error: e } = await sb.storage.from('album-photos').upload(path, f);
-    if (!e) { const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').insert({ album_name: alb, photo_number: n, image_url: pub.publicUrl, storage_path: path, description: desc }); }
+    if (e) { alert('Błąd pliku: ' + e.message); continue; }
+    const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+    const { error: dbe } = await sb.from('photos').insert({ album_name: alb, photo_number: n, image_url: pub.publicUrl, storage_path: path, description: desc });
+    if (dbe) { alert('Błąd bazy: ' + dbe.message); continue; }
+    added++;
   }
   document.getElementById('newPhotoFiles').value = ''; if (document.getElementById('newAlbumName')) document.getElementById('newAlbumName').value = ''; if (document.getElementById('newPhotoDesc')) document.getElementById('newPhotoDesc').value = '';
-  btn.disabled = false; btn.innerText = 'Wyślij zdjęcia do albumu'; await loadPhotos(); alert('Dodano zdjęcia!');
+  btn.disabled = false; btn.innerText = 'Wyślij zdjęcia do albumu';
+  await loadPhotos(alb);
+  if (added > 0) alert('Dodano zdjęć: ' + added + ' do albumu: ' + alb);
 };
 window.renderAdminPhotos = function() {
   const box = document.getElementById('adminPhotoGrid'); if (!box) return;
@@ -84,35 +92,24 @@ window.renderAdminPhotos = function() {
 };
 window.editPhotoDesc = async function(id) { const p = allPhotos.find(x => x.id === id); const d = prompt('Legenda dla Nr '+(p?.photo_number||'')+':', p?.description||''); if (d!==null) { await sb.from('photos').update({description:d.trim()}).eq('id',id); await loadPhotos(); } };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
-window.movePhoto = async function(id, oldA) { const ex=[...new Set(allPhotos.map(p=>p.album_name))].join(', '); const t=prompt('Przenieś do ('+ex+') lub wpisz nowy:',oldA); if(t&&t.trim()!==oldA){ await sb.from('photos').update({album_name:t.trim()}).eq('id',id); await loadPhotos(); } };
+window.movePhoto = async function(id, oldA) { const ex=[...new Set(allPhotos.map(p=>p.album_name))].join(', '); const t=prompt('Przenieś do ('+ex+') lub wpisz nowy:',oldA); if(t&&t.trim()!==oldA){ await sb.from('photos').update({album_name:t.trim()}).eq('id',id); await loadPhotos(t.trim()); } };
 window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); await sb.from('photos').delete().eq('id',id); await loadPhotos(); } };
 window.loadBlacklist = async function() { const box=document.getElementById('blacklistContainer'); if(!box)return; const {data}=await sb.from('blacklist').select('*'); box.innerHTML=(data&&data.length)?data.map(b=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #333;"><span>${b.ip_or_id}</span><button onclick="removeBan(${b.id})" style="background:#b91c1c;color:#fff;border:none;padding:4px 8px;">Usuń</button></div>`).join(''):'Brak wpisów.'; };
 window.addManualBan = async function() { const ip=document.getElementById('banInput')?.value.trim(); if(ip){ await sb.from('blacklist').insert({ip_or_id:ip,reason:'Admin'}); document.getElementById('banInput').value=''; loadBlacklist(); } };
 window.removeBan = async function(id) { await sb.from('blacklist').delete().eq('id',id); loadBlacklist(); };
 window.setSiteLock = async function(l) { const m=document.getElementById('lockMsgInput')?.value||'Przerwa.'; await sb.from('site_settings').update({is_locked:l,lock_message:m}).eq('id',1); alert(l?'Zablokowano':'Odblokowano'); };
-document.addEventListener('DOMContentLoaded', async () => {
+async function startApp() {
   if(location.hash==='#admin'||localStorage.getItem('jaga_adm_dev')==='1'){ unlockAdminBtn(); if(location.hash==='#admin'&&typeof showPage==='function')showPage('admin'); }
   ['admEmail','admPass'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adminLogin();}}));
+  const tabsEl=document.getElementById('albumTabs');
+  if(tabsEl&&!document.getElementById('photoSearchInput')){ tabsEl.insertAdjacentHTML('beforebegin','<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="🔍 Wpisz numer zdjęcia (np. 15)..." style="width:100%;padding:12px 16px;border-radius:10px;border:2px solid #d4af37;background:#ffffff !important;color:#000000 !important;-webkit-text-fill-color:#000000 !important;font-weight:700;font-size:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.12);"></div>'); }
+  const oldAlbInp=document.getElementById('newAlbumName');
+  if(oldAlbInp&&!document.getElementById('albumSelect')){ oldAlbInp.insertAdjacentHTML('beforebegin','<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>'); oldAlbInp.placeholder='Wpisz nazwę nowego albumu, np. Afroloki'; oldAlbInp.style.display='none'; }
+  const fileInp=document.getElementById('newPhotoFiles');
+  if(fileInp&&!document.getElementById('newPhotoDesc')){ fileInp.parentElement.insertAdjacentHTML('beforebegin','<div class="form-group"><label>Krótka legenda / opis zdjęcia (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>'); }
   const {data:sess}=await sb.auth.getSession(); const isA=!!sess.session;
   const {data:st}=await sb.from('site_settings').select('*').eq('id',1).maybeSingle();
   if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
   updateAdminUI(isA); await loadPhotos();
-    const tabsEl = document.getElementById('albumTabs');
-  if (tabsEl && !document.getElementById('photoSearchInput')) {
-    tabsEl.insertAdjacentHTML('beforebegin', '<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="🔍 Wpisz numer zdjęcia (np. 15)..." style="width:100%;padding:12px 16px;border-radius:10px;border:2px solid #d4af37;background:#fff;color:#000000 !important;background:#ffffff !important;font-weight:700;font-size:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.12);"></div>');
-  }
-  const oldAlbInp = document.getElementById('newAlbumName');
-  if (oldAlbInp && !document.getElementById('albumSelect')) {
-    oldAlbInp.insertAdjacentHTML('beforebegin', '<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>');
-    oldAlbInp.placeholder = 'Wpisz nazwę nowego albumu, np. Afroloki';
-    oldAlbInp.style.display = 'none';
-    updateAlbumDropdown();
-  }
-  const fileInp = document.getElementById('newPhotoFiles');
-  if (fileInp && !document.getElementById('newPhotoDesc')) {
-    fileInp.parentElement.insertAdjacentHTML('beforebegin', '<div class="form-group"><label>Krótka legenda / opis zdjęcia (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>');
-  }
-
-});
-
-
+}
+startApp();
