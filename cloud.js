@@ -46,11 +46,7 @@ window.renderAlbum = function() {
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   const albums = ['Wszystkie', '♥ Ulubione', ...new Set(allPhotos.map(p => p.album_name))];
   tabs.innerHTML = albums.map(a => `<button class="album-tab ${a===currentAlbum?'active':''}" onclick="currentAlbum='${a.replace(/'/g,"\\'")}';visibleCount=24;renderAlbum()">${a}</button>`).join('');
-  const q = (document.getElementById('photoSearchInput')?.value || '').trim();
-  let flt = allPhotos;
-  if (q !== '') const cleanQ = q.replace(/[^0-9]/g, ''); flt = cleanQ ? allPhotos.filter(p => String(p.photo_number).trim() === cleanQ) : allPhotos;
-  else if (currentAlbum === '♥ Ulubione') flt = allPhotos.filter(p => liked.includes(p.id));
-  else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
+  const q = (document.getElementById('photoSearchInput')?.value || '').replace(/[^0-9]/g, ''); let flt = allPhotos; if (q !== '') flt = allPhotos.filter(p => String(p.photo_number).trim() === q); else if (currentAlbum === '♥ Ulubione') flt = allPhotos.filter(p => liked.includes(p.id)); else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
   const shw = flt.slice(0, visibleCount); lbList = flt.map(p => p.image_url);
   let out = shw.length ? shw.map((p, i) => `<div class="album-item"><img src="${p.image_url}" loading="lazy" onclick="openLightbox(${i})"><div class="album-meta"><span><strong>Nr ${p.photo_number}</strong> • ${p.album_name}</span><button class="btn-like ${liked.includes(p.id)?'liked':''}" onclick="likePhoto(${p.id})">♥ ${p.likes}</button></div>${p.description ? `<div style="padding:0 12px 12px;font-size:0.85rem;color:#ccc;">${p.description}</div>` : ''}</div>`).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;">Brak zdjęć.</p>';
   if (flt.length > visibleCount) out += `<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaż więcej (${shw.length} z ${flt.length})</button></div>`;
@@ -99,10 +95,25 @@ window.addManualBan = async function() { const ip=document.getElementById('banIn
 window.removeBan = async function(id) { await sb.from('blacklist').delete().eq('id',id); loadBlacklist(); };
 window.setSiteLock = async function(l) { const m=document.getElementById('lockMsgInput')?.value||'Przerwa.'; await sb.from('site_settings').update({is_locked:l,lock_message:m}).eq('id',1); alert(l?'Zablokowano':'Odblokowano'); };
 async function startApp() {
+  let tapCount = 0, tapTimer = null;
+  const logoEl = document.querySelector('.logo');
+  if (logoEl) {
+    logoEl.style.cursor = 'pointer';
+    logoEl.addEventListener('click', (e) => {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 2000);
+      if (tapCount >= 5) {
+        tapCount = 0;
+        unlockAdminBtn();
+        if (typeof showPage === 'function') showPage('admin');
+      }
+    });
+  }
   if(location.hash==='#admin'||localStorage.getItem('jaga_adm_dev')==='1'){ unlockAdminBtn(); if(location.hash==='#admin'&&typeof showPage==='function')showPage('admin'); }
   ['admEmail','admPass'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adminLogin();}}));
   const tabsEl=document.getElementById('albumTabs');
-  if(tabsEl&&!document.getElementById('photoSearchInput')){ tabsEl.insertAdjacentHTML('beforebegin','<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="Wpisz numer zdjecia (np. 1)..." style="width:100%;height:48px;padding:10px 16px;border-radius:10px;border:2px solid #d4af37;background:#ffffff !important;color:#111111 !important;-webkit-text-fill-color:#111111 !important;opacity:1 !important;font-weight:700;font-size:18px;box-sizing:border-box;"></div>'); }
+  if(tabsEl&&!document.getElementById('photoSearchInput')){ tabsEl.insertAdjacentHTML('beforebegin','<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" type="text" inputmode="numeric" oninput="visibleCount=24;renderAlbum()" placeholder="Wpisz numer zdjecia (np. 1)..." style="width:100%;height:48px;padding:10px 16px;border-radius:10px;border:2px solid #d4af37;background:#ffffff !important;color:#000000 !important;-webkit-text-fill-color:#000000 !important;opacity:1 !important;font-weight:700;font-size:18px;box-sizing:border-box;"></div>'); }
   const oldAlbInp=document.getElementById('newAlbumName');
   if(oldAlbInp&&!document.getElementById('albumSelect')){ oldAlbInp.insertAdjacentHTML('beforebegin','<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>'); oldAlbInp.placeholder='Wpisz nazwę nowego albumu, np. Afroloki'; oldAlbInp.style.display='none'; }
   const fileInp=document.getElementById('newPhotoFiles');
