@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateAdminUI(isA); await loadPhotos();
     const tabsEl = document.getElementById('albumTabs');
   if (tabsEl && !document.getElementById('photoSearchInput')) {
-    tabsEl.insertAdjacentHTML('beforebegin', '<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="🔍 Wpisz numer zdjęcia (np. 15)..." style="width:100%;padding:12px 16px;border-radius:10px;border:2px solid #d4af37;background:#fff;color:#141110;font-size:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.12);"></div>');
+    tabsEl.insertAdjacentHTML('beforebegin', '<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="🔍 Wpisz numer zdjęcia (np. 15)..." style="width:100%;padding:12px 16px;border-radius:10px;border:2px solid #d4af37;background:#fff;color:#000000 !important;background:#ffffff !important;font-weight:700;font-size:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.12);"></div>');
   }
   const oldAlbInp = document.getElementById('newAlbumName');
   if (oldAlbInp && !document.getElementById('albumSelect')) {
