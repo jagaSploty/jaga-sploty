@@ -144,3 +144,39 @@ if (typeof showPage === 'function' && !window._jagaBackHooked) {
     origShowPage(h && document.getElementById('page-' + h) ? h : 'home');
   });
 }
+window.openLightbox = function(i) {
+  if (!lbList || !lbList.length) return;
+  const startIdx = (i + lbList.length) % lbList.length;
+  let box = document.getElementById('jagaZoomBox');
+  if (!box) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="jagaZoomBox" style="display:none;position:fixed;inset:0;background:#141110;z-index:99999;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:60px 12px 40px 12px;"><button onclick="closeJagaFeed()" style="position:fixed;top:12px;right:14px;background:#d4af37;color:#141110;border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:15px;z-index:100001;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;">✕ Zamknij</button><div id="jagaFeedList" style="max-width:650px;margin:0 auto;display:flex;flex-direction:column;gap:24px;"></div></div>');
+    box = document.getElementById('jagaZoomBox');
+  }
+  const feed = document.getElementById('jagaFeedList');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  feed.innerHTML = lbList.map((url, idx) => {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
+    const isLiked = ph && liked.includes(ph.id);
+    return `<div id="feed-item-${idx}" style="background:#1e1916;border:1px solid rgba(212,175,55,0.4);border-radius:12px;overflow:hidden;"><div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(212,175,55,0.2);"><strong style="color:#d4af37;font-size:15px;">${ph ? 'Nr ' + ph.photo_number + ' • ' + ph.album_name : ''}</strong>${ph ? `<button onclick="likePhotoFromFeed(${ph.id}, this)" style="background:${isLiked?'#b91c1c':'rgba(212,175,55,0.15)'};color:${isLiked?'#fff':'#d4af37'};border:1px solid #d4af37;border-radius:20px;padding:4px 12px;font-weight:700;cursor:pointer;">♥ ${ph.likes}</button>` : ''}</div><img src="${url}" style="width:100%;max-height:78vh;object-fit:contain;display:block;background:#0e0c0b;">${ph && ph.description ? `<div style="padding:12px 14px;color:#eee;font-size:14px;line-height:1.4;">${ph.description}</div>` : ''}</div>`;
+  }).join('');
+  box.style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => {
+    const target = document.getElementById('feed-item-' + startIdx);
+    if (target) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }, 30);
+};
+window.closeJagaFeed = function() {
+  const box = document.getElementById('jagaZoomBox');
+  if (box) box.style.display = 'none';
+  document.body.style.overflow = '';
+};
+window.likePhotoFromFeed = async function(id, btn) {
+  await likePhoto(id);
+  const ph = allPhotos.find(x => x.id === id);
+  if (ph && btn) {
+    btn.style.background = '#b91c1c';
+    btn.style.color = '#fff';
+    btn.innerText = '♥ ' + ph.likes;
+  }
+};
