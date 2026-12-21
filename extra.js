@@ -180,21 +180,33 @@ window.likePhotoFromFeed = async function(id, btn) {
     btn.innerText = '♥ ' + ph.likes;
   }
 };
-// Zabezpieczenie przed usunięciem folderu Ogólne
+
+// Blokada usuwania i zmiany nazwy folderu Ogólne
 (function() {
-  const chronOgolne = () => {
-    document.querySelectorAll('button, a, span, div').forEach(el => {
-      if (el.children.length === 0 && /usuń/i.test(el.textContent) && el.textContent.trim().length < 25) {
-        const kontener = el.closest('li, tr, div[class*="album"], div[class*="folder"], .card, .item') || el.parentElement;
-        if (kontener && /(ogólne|ogolne)/i.test(kontener.textContent)) {
-          el.style.display = 'none';
-          el.disabled = true;
-        }
+  const blokuj = () => {
+    document.querySelectorAll('li, tr, div, section, article').forEach(el => {
+      const txt = (el.innerText || '').trim();
+      if (/^ogólne(\b|\s|$)/i.test(txt) && txt.length < 150) {
+        el.querySelectorAll('button, a, [role="button"], svg, i, span').forEach(btn => {
+          const opis = ((btn.innerText || '') + ' ' + (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '') + ' ' + (btn.className || '')).toLowerCase();
+          if (/(usu|del|trash|kosz|edytuj|edit|zmie|rename|pen|ołów|olow)/i.test(opis)) {
+            btn.style.setProperty('display', 'none', 'important');
+            btn.disabled = true;
+          }
+        });
       }
     });
   };
-  const obs = new MutationObserver(chronOgolne);
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  else window.addEventListener('DOMContentLoaded', () => obs.observe(document.body, { childList: true, subtree: true }));
-  setInterval(chronOgolne, 800);
+  const origConfirm = window.confirm;
+  window.confirm = function(msg) {
+    if (msg && /(ogólne|ogolne)/i.test(msg)) { alert('Folder "Ogólne" jest systemowy i nie można go usunąć ani zmienić.'); return false; }
+    return origConfirm.apply(this, arguments);
+  };
+  const origPrompt = window.prompt;
+  window.prompt = function(msg, def) {
+    if ((msg && /(ogólne|ogolne)/i.test(msg)) || (def && /^ogólne$/i.test(def.trim()))) { alert('Nie można zmienić nazwy folderu "Ogólne".'); return null; }
+    return origPrompt.apply(this, arguments);
+  };
+  setInterval(blokuj, 400);
+  window.addEventListener('DOMContentLoaded', blokuj);
 })();
