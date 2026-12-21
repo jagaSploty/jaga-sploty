@@ -180,3 +180,21 @@ window.likePhotoFromFeed = async function(id, btn) {
     btn.innerText = '♥ ' + ph.likes;
   }
 };
+// Zabezpieczenie przed usunięciem folderu Ogólne
+(function() {
+  const chronOgolne = () => {
+    document.querySelectorAll('button, a, span, div').forEach(el => {
+      if (el.children.length === 0 && /usuń/i.test(el.textContent) && el.textContent.trim().length < 25) {
+        const kontener = el.closest('li, tr, div[class*="album"], div[class*="folder"], .card, .item') || el.parentElement;
+        if (kontener && /(ogólne|ogolne)/i.test(kontener.textContent)) {
+          el.style.display = 'none';
+          el.disabled = true;
+        }
+      }
+    });
+  };
+  const obs = new MutationObserver(chronOgolne);
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  else window.addEventListener('DOMContentLoaded', () => obs.observe(document.body, { childList: true, subtree: true }));
+  setInterval(chronOgolne, 800);
+})();
