@@ -1,7 +1,7 @@
 ﻿const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
-let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = "";
+let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
 
 window.unlockAdminBtn = function() {
   localStorage.setItem('jaga_adm_dev', '1');
@@ -19,20 +19,25 @@ function updateAlbumDropdown(sel) {
   if (sel && albums.includes(sel)) s.value = sel;
   toggleNewAlbumInput();
 }
+window.executePhotoSearch = function() {
+  const inp = document.getElementById('photoSearchInput');
+  activeSearchQuery = (inp?.value || '').replace(/\D/g, '');
+  visibleCount = 24; renderAlbum();
+};
 window.updateSearchClearBtn = function() {
   const inp = document.getElementById('photoSearchInput'), btn = document.getElementById('clearSearchBtn');
   if (!inp || !btn) return;
   const has = inp.value.trim().length > 0;
   btn.disabled = !has;
-  btn.style.background = has ? '#d4af37' : '#2a2522';
-  btn.style.color = has ? '#141110' : '#777';
-  btn.style.borderColor = has ? '#d4af37' : '#555';
+  btn.style.background = has ? '#b91c1c' : '#2a2522';
+  btn.style.color = has ? '#ffffff' : '#777777';
+  btn.style.borderColor = has ? '#b91c1c' : '#555555';
   btn.style.cursor = has ? 'pointer' : 'not-allowed';
 };
 window.clearPhotoSearch = function() {
   const inp = document.getElementById('photoSearchInput');
   if (inp) { inp.value = ''; inp.focus(); }
-  updateSearchClearBtn(); visibleCount = 24, activeSearchQuery = ""; renderAlbum();
+  activeSearchQuery = ''; updateSearchClearBtn(); visibleCount = 24; renderAlbum();
 };
 window.updateAdminUI = function(isA) {
   const l = document.getElementById('adminLoginBox'), p = document.getElementById('adminPanelBox');
@@ -117,7 +122,9 @@ async function startApp() {
   if(location.hash==='#admin'||localStorage.getItem('jaga_adm_dev')==='1'){ unlockAdminBtn(); if(location.hash==='#admin'&&typeof showPage==='function')showPage('admin'); }
   ['admEmail','admPass'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adminLogin();}}));
   const tabsEl=document.getElementById('albumTabs');
-  if(tabsEl&&!document.getElementById('photoSearchInput')){ tabsEl.insertAdjacentHTML('beforebegin','<div style="max-width:520px;margin:25px auto 15px auto;position:relative;z-index:20;display:flex;gap:8px;align-items:center;"><input type="text" inputmode="numeric" id="photoSearchInput" autocomplete="off" onwheel="this.blur()" onkeydown="if(event.key==='Enter'){event.preventDefault();executePhotoSearch();}" oninput="this.value=this.value.replace(/\\D/g,'');updateSearchClearBtn()" placeholder="Wpisz numer zdjęcia..." style="flex:1;min-width:120px;height:48px;padding:10px 14px;border-radius:10px;border:2px solid #d4af37;background:#ffffff !important;color:#000000 !important;-webkit-text-fill-color:#000000 !important;font-weight:700;font-size:18px;box-sizing:border-box;"><button type="button" onclick="executePhotoSearch()" style="height:48px;padding:0 18px;border-radius:10px;border:none;background:#d4af37;color:#141110;font-weight:700;font-size:15px;cursor:pointer;">Szukaj</button><button type="button" id="clearSearchBtn" disabled onclick="clearPhotoSearch()" style="height:48px;padding:0 16px;border-radius:10px;border:1px solid #555;background:#2a2522;color:#777;font-weight:700;font-size:14px;cursor:not-allowed;">Wyczyść</button></div>'); }
+  if(tabsEl&&!document.getElementById('photoSearchInput')){
+    tabsEl.insertAdjacentHTML('beforebegin', `<div style="max-width:520px;margin:25px auto 15px auto;position:relative;z-index:20;display:flex;gap:8px;align-items:center;"><input type="text" inputmode="numeric" id="photoSearchInput" autocomplete="off" onwheel="this.blur()" onkeydown="if(event.key==='Enter'){event.preventDefault();executePhotoSearch();}" oninput="this.value=this.value.replace(/\\D/g,'');updateSearchClearBtn()" placeholder="Wpisz numer zdjęcia..." style="flex:1;min-width:120px;height:48px;padding:10px 14px;border-radius:10px;border:2px solid #d4af37;background:#ffffff !important;color:#000000 !important;-webkit-text-fill-color:#000000 !important;font-weight:700;font-size:18px;box-sizing:border-box;"><button type="button" onclick="executePhotoSearch()" style="height:48px;padding:0 18px;border-radius:10px;border:none;background:#d4af37;color:#141110;font-weight:700;font-size:15px;cursor:pointer;">Szukaj</button><button type="button" id="clearSearchBtn" disabled onclick="clearPhotoSearch()" style="height:48px;padding:0 16px;border-radius:10px;border:1px solid #555;background:#2a2522;color:#777;font-weight:700;font-size:14px;cursor:not-allowed;">Wyczyść</button></div>`);
+  }
   const oldAlbInp=document.getElementById('newAlbumName');
   if(oldAlbInp&&!document.getElementById('albumSelect')){ oldAlbInp.insertAdjacentHTML('beforebegin','<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>'); oldAlbInp.placeholder='Wpisz nazwę nowego albumu, np. Afro-Loki'; oldAlbInp.style.display='none'; }
   const fileInp=document.getElementById('newPhotoFiles');
