@@ -77,3 +77,56 @@ window.addEventListener('load', async () => {
     }
   }
 });
+
+window.refreshAlbumManager = function() {
+  const sel = document.getElementById('manageAlbumSelect');
+  if (!sel || typeof allPhotos === 'undefined') return;
+  const albums = [...new Set(allPhotos.map(x => x.album_name))].filter(Boolean).sort();
+  sel.innerHTML = albums.length
+    ? albums.map(a => `<option value="${a}">${a} (${allPhotos.filter(x => x.album_name === a).length} zdj.)</option>`).join('')
+    : '<option value="">Brak albumów</option>';
+};
+window.renameWholeAlbum = async function() {
+  const sel = document.getElementById('manageAlbumSelect');
+  const oldName = sel?.value;
+  if (!oldName) return alert('Wybierz najpierw album z listy!');
+  const newName = prompt('Wpisz nową nazwę dla albumu "' + oldName + '":', oldName);
+  if (!newName || newName.trim() === '' || newName.trim() === oldName) return;
+  const clean = newName.trim();
+  const { error } = await sb.from('photos').update({ album_name: clean }).eq('album_name', oldName);
+  if (error) return alert('Błąd zmiany nazwy albumu: ' + error.message);
+  if (typeof currentAlbum !== 'undefined' && currentAlbum === oldName) currentAlbum = clean;
+  await loadPhotos(clean);
+  refreshAlbumManager();
+  alert('Nazwa albumu została zmieniona na: ' + clean);
+};
+window.deleteWholeAlbum = async function() {
+  const sel = document.getElementById('manageAlbumSelect');
+  const albName = sel?.value;
+  if (!albName) return alert('Wybierz najpierw album z listy!');
+  const items = allPhotos.filter(x => x.album_name === albName);
+  if (!confirm('UWAGA! Czy na pewno usunąć cały album "' + albName + '" razem ze wszystkimi zdjęciami (' + items.length + ' szt.)?')) return;
+  if (!confirm('Potwierdź ostatecznie: tej operacji nie można cofnąć! Usunąć?')) return;
+  const paths = items.map(x => x.storage_path).filter(Boolean);
+  if (paths.length) await sb.storage.from('album-photos').remove(paths);
+  const { error } = await sb.from('photos').delete().eq('album_name', albName);
+  if (error) return alert('Błąd usuwania albumu: ' + error.message);
+  if (typeof currentAlbum !== 'undefined' && currentAlbum === albName) currentAlbum = 'Wszystkie';
+  await loadPhotos();
+  refreshAlbumManager();
+  alert('Cały album "' + albName + '" oraz wszystkie jego zdjęcia zostały usunięte.');
+};
+const origLoadPhotos = window.loadPhotos;
+if (typeof origLoadPhotos === 'function') {
+  window.loadPhotos = async function(keep) {
+    await origLoadPhotos(keep);
+    refreshAlbumManager();
+  };
+}
+window.addEventListener('load', () => {
+  const upFolderBtn = document.getElementById('btnUploadFolder') || document.getElementById('btnUpload');
+  if (upFolderBtn && !document.getElementById('manageAlbumBox')) {
+    upFolderBtn.insertAdjacentHTML('afterend', '<div id="manageAlbumBox" style="margin-top:24px;padding:16px;border:1px solid rgba(212,175,55,0.4);border-radius:10px;background:rgba(255,255,255,0.03);"><h4 style="margin:0 0 10px 0;color:#d4af37;">Zarządzanie całymi albumami (Edycja / Usuwanie)</h4><select id="manageAlbumSelect" style="width:100%;padding:10px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:10px;"></select><div style="display:flex;gap:8px;"><button type="button" onclick="renameWholeAlbum()" style="flex:1;padding:10px;border-radius:8px;border:none;background:#d4af37;color:#141110;font-weight:700;cursor:pointer;">✏️ Zmień nazwę albumu</button><button type="button" onclick="deleteWholeAlbum()" style="flex:1;padding:10px;border-radius:8px;border:none;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer;">🗑️ Usuń cały album</button></div></div>');
+    setTimeout(refreshAlbumManager, 800);
+  }
+});
