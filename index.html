@@ -521,6 +521,7 @@ function updateAlbumDropdown() {
   toggleNewAlbumInput();
 }
 window.addEventListener('load', () => {
+
   if (typeof sb === 'undefined') return;
   loadPhotos = async function() {
     const { data } = await sb.from('photos').select('*').order('likes', { ascending: false }).order('photo_number', { ascending: false });
