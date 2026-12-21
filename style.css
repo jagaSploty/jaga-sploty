@@ -194,5 +194,19 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 
 
 
+
 #nav-admin { display: none; }
-@media (max-width: 768px) { header { position: relative !important; height: auto !important; padding: 12px 10px !important; } .nav-wrapper { display: flex !important; flex-direction: row !important; justify-content: space-between !important; align-items: center !important; } .nav-links { display: flex !important; width: auto !important; margin: 0 !important; padding: 0 !important; list-style: none !important; } .nav-links li { display: none !important; } #nav-admin { padding: 6px 12px !important; font-size: 13px !important; border: 1px solid #d4af37 !important; border-radius: 6px !important; } }
+.album-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important; gap: 16px !important; align-items: start !important; }
+.album-item { position: relative !important; border-radius: 10px !important; overflow: hidden !important; background: #1e1916 !important; border: 1px solid rgba(212,175,55,0.35) !important; }
+.album-item img { width: 100% !important; height: 220px !important; object-fit: cover !important; display: block !important; cursor: zoom-in !important; }
+.photo-badge-corner { position: absolute !important; top: 8px !important; left: 8px !important; background: rgba(20,17,16,0.88) !important; color: #d4af37 !important; border: 1px solid #d4af37 !important; padding: 3px 9px !important; border-radius: 6px !important; font-size: 12px !important; font-weight: 700 !important; z-index: 5 !important; pointer-events: none !important; }
+@media (max-width: 768px) {
+  header { position: sticky !important; top: 0 !important; z-index: 999 !important; height: auto !important; padding: 10px 12px !important; }
+  .nav-wrapper { display: flex !important; flex-direction: row !important; justify-content: space-between !important; align-items: center !important; gap: 8px !important; }
+  .logo { font-size: 1.05rem !important; white-space: nowrap !important; }
+  .nav-links { display: flex !important; width: auto !important; margin: 0 !important; padding: 0 !important; gap: 6px !important; list-style: none !important; }
+  .nav-links li { display: none !important; }
+  .nav-links li:has(#nav-album) { display: block !important; }
+  #nav-album, #nav-admin { display: inline-block; padding: 6px 10px !important; font-size: 13px !important; border: 1px solid #d4af37 !important; border-radius: 6px !important; color: #d4af37 !important; }
+  #nav-admin { display: none; }
+}
