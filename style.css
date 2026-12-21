@@ -182,3 +182,5 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 .admin-photo-card img { width: 100%; height: 170px; object-fit: cover; border-radius: 6px; margin-bottom: 8px; }
 .lock-overlay { display: none; position: fixed; inset: 0; background: #141110; color: var(--text-light); z-index: 20000; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
 .lock-overlay.active { display: flex; }
+
+@media (max-width: 768px) { header nav, .nav-links, .menu { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 8px !important; margin-top: 8px !important; } header nav a, .nav-links a, .menu a { display: inline-block !important; padding: 6px 10px !important; font-size: 13px !important; border: 1px solid rgba(212,175,55,0.45); border-radius: 6px; } }
