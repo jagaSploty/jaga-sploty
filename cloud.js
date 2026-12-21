@@ -1,4 +1,4 @@
-﻿const SB_URL = 'https://supabase.co';
+﻿const SB_URL = 'https://fycguvqnsqcolygidike.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24;
@@ -14,7 +14,7 @@ window.toggleNewAlbumInput = function() {
 };
 function updateAlbumDropdown(selName) {
   const s = document.getElementById('albumSelect'); if (!s) return;
-  const saved = JSON.parse(localStorage.getItem('jaga_saved_albums') || '[]');
+  const saved = [];
   const albums = [...new Set(['Ogólny', ...saved, ...allPhotos.map(p => p.album_name)])].filter(Boolean).sort();
   localStorage.setItem('jaga_saved_albums', JSON.stringify(albums));
   s.innerHTML = albums.map(x => `<option value="${x}">${x}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
@@ -113,3 +113,4 @@ async function startApp() {
   updateAdminUI(isA); await loadPhotos();
 }
 startApp();
+
