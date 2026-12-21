@@ -20,6 +20,7 @@
         <a onclick="showPage('home')" id="topBackBtn" class="btn-back">← Wróć na stronę główną</a>
     </div>
 </header>
+<div id="mobileQuickBar" style="display:flex;justify-content:center;gap:10px;padding:10px;background:#1a1512;border-bottom:1px solid rgba(212,175,55,0.3);"><button onclick="showPage('home')" style="background:none;border:1px solid #d4af37;color:#d4af37;padding:6px 14px;border-radius:6px;font-weight:600;">Wizytówka</button><button onclick="showPage('album')" style="background:#d4af37;border:1px solid #d4af37;color:#141110;padding:6px 14px;border-radius:6px;font-weight:700;">Album Splotów</button><button id="mobAdminBtn" onclick="showPage('admin')" style="display:none;background:none;border:1px solid #d4af37;color:#d4af37;padding:6px 14px;border-radius:6px;font-weight:600;">Admin</button></div>
 <main id="page-home" class="page-view active">
     <div class="home-card-wrapper">
         <div class="business-card">
@@ -357,6 +358,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=500"></script>
+<script src="cloud.js?v=600"></script>
 </body>
 </html>
