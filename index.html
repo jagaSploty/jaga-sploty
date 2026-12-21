@@ -493,15 +493,9 @@ window.addEventListener('DOMContentLoaded', () => {
     unlockAdminBtn();
     if (location.hash === '#admin' && typeof showPage === 'function') showPage('admin');
   }
-  let lc = 0;
-  const logo = document.querySelector('.logo');
-  if (logo) logo.addEventListener('click', () => {
-    lc++;
-    if (lc >= 5) { unlockAdminBtn(); alert('Przycisk Admin odblokowany na tym urządzeniu!'); }
-  });
-});
-</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="cloud.js?v=35"></script></body>
+  <script src="https://jsdelivr.net"></script>
+<script src="cloud.js?v=40"></script>
+
 </html>
 
 
