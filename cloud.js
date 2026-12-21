@@ -116,6 +116,53 @@ window.loadBlacklist = async function() { const box=document.getElementById('bla
 window.addManualBan = async function() { const ip=document.getElementById('banInput')?.value.trim(); if(ip){ await sb.from('blacklist').insert({ip_or_id:ip,reason:'Admin'}); document.getElementById('banInput').value=''; loadBlacklist(); } };
 window.removeBan = async function(id) { await sb.from('blacklist').delete().eq('id',id); loadBlacklist(); };
 window.setSiteLock = async function(l) { const m=document.getElementById('lockMsgInput')?.value||'Przerwa.'; await sb.from('site_settings').update({is_locked:l,lock_message:m}).eq('id',1); alert(l?'Zablokowano':'Odblokowano'); };
+window.applyContactData = function(phone, email) {
+  if (!phone && !email) return;
+  const cleanPhone = (phone || '').replace(/\s+/g, '');
+  document.querySelectorAll('a[href^="tel:"]').forEach(a => { a.href = 'tel:' + cleanPhone; a.innerText = phone; });
+  document.querySelectorAll('a[href^="sms:"]').forEach(a => { a.href = 'sms:' + cleanPhone; });
+  document.querySelectorAll('a[href^="mailto:"]').forEach(a => { a.href = 'mailto:' + email; a.innerText = email; });
+  window.activeStudioPhone = cleanPhone;
+};
+window.saveContactSettings = async function() {
+  const phone = document.getElementById('admPhoneInput')?.value.trim();
+  const email = document.getElementById('admEmailInput')?.value.trim();
+  if (!phone || !email) return alert('Wpisz numer telefonu oraz adres e-mail!');
+  const { error } = await sb.from('site_settings').update({ contact_phone: phone, contact_email: email }).eq('id', 1);
+  if (error) return alert('Błąd zapisu danych: ' + error.message);
+  applyContactData(phone, email);
+  alert('Dane kontaktowe zostały zaktualizowane na całej stronie!');
+};
+window.uploadFolderPhotos = async function(inputEl) {
+  const allFiles = Array.from(inputEl.files || []).filter(f => f.type.startsWith('image/'));
+  if (!allFiles.length) return alert('W wybranym folderze nie znaleziono żadnych zdjęć!');
+  const s = document.getElementById('albumSelect');
+  let alb = (s && s.value === '__NEW__') ? document.getElementById('newAlbumName').value.trim() : (s ? s.value : 'Ogólny');
+  if (!alb) { inputEl.value = ''; return alert('Wpisz najpierw nazwę nowego albumu!'); }
+  if (!confirm('Znaleziono ' + allFiles.length + ' zdjęć w folderze. Wysłać wszystkie do albumu "' + alb + '"?')) { inputEl.value = ''; return; }
+  const desc = (document.getElementById('newPhotoDesc')?.value || '').trim();
+  const used = new Set(allPhotos.map(p => Number(p.photo_number)));
+  const btn = document.getElementById('btnUploadFolder');
+  if (btn) { btn.disabled = true; btn.innerText = 'Wysyłanie folderu (0/' + allFiles.length + ')...'; }
+  let added = 0;
+  for (let f of allFiles) {
+    let n = 1; while (used.has(n)) n++; used.add(n);
+    const path = Date.now() + '_' + n + '.' + (f.name.split('.').pop() || 'jpg');
+    const { error: e } = await sb.storage.from('album-photos').upload(path, f);
+    if (!e) {
+      const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+      const { error: dbe } = await sb.from('photos').insert({ album_name: alb, photo_number: n, image_url: pub.publicUrl, storage_path: path, description: desc });
+      if (!dbe) added++;
+    }
+    if (btn) btn.innerText = 'Wysyłanie folderu (' + added + '/' + allFiles.length + ')...';
+  }
+  inputEl.value = '';
+  if (document.getElementById('newAlbumName')) document.getElementById('newAlbumName').value = '';
+  if (document.getElementById('newPhotoDesc')) document.getElementById('newPhotoDesc').value = '';
+  if (btn) { btn.disabled = false; btn.innerText = '📁 Wybierz cały folder ze zdjęciami'; }
+  await loadPhotos(alb);
+  alert('Zakończono! Dodano z folderu: ' + added + ' zdjęć do albumu: ' + alb);
+};
 async function startApp() {
   let tap=0,tm=null; const lg=document.querySelector('.logo');
   if(lg){ lg.style.cursor='pointer'; lg.addEventListener('click',()=>{ tap++; clearTimeout(tm); tm=setTimeout(()=>tap=0,2000); if(tap>=5){ tap=0; unlockAdminBtn(); if(typeof showPage==='function')showPage('admin'); } }); }
@@ -131,7 +178,7 @@ async function startApp() {
   if(fileInp&&!document.getElementById('newPhotoDesc')){ fileInp.parentElement.insertAdjacentHTML('beforebegin','<div class="form-group"><label>Krótka legenda / opis zdjęcia (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>'); }
   const {data:sess}=await sb.auth.getSession(); const isA=!!sess.session;
   const {data:st}=await sb.from('site_settings').select('*').eq('id',1).maybeSingle();
-  if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
+  if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; const ph=document.getElementById('admPhoneInput'); if(ph && st.contact_phone)ph.value=st.contact_phone; const em=document.getElementById('admEmailInput'); if(em && st.contact_email)em.value=st.contact_email; applyContactData(st.contact_phone, st.contact_email); if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
   updateAdminUI(isA); await loadPhotos();
 }
 startApp();
