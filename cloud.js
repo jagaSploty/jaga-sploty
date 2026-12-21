@@ -97,6 +97,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   const {data:st}=await sb.from('site_settings').select('*').eq('id',1).maybeSingle();
   if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
   updateAdminUI(isA); await loadPhotos();
+    const tabsEl = document.getElementById('albumTabs');
+  if (tabsEl && !document.getElementById('photoSearchInput')) {
+    tabsEl.insertAdjacentHTML('beforebegin', '<div style="max-width:420px;margin:25px auto 15px auto;position:relative;z-index:20;"><input type="number" id="photoSearchInput" oninput="visibleCount=24;renderAlbum()" placeholder="🔍 Wpisz numer zdjęcia (np. 15)..." style="width:100%;padding:12px 16px;border-radius:10px;border:2px solid #d4af37;background:#fff;color:#141110;font-size:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.12);"></div>');
+  }
+  const oldAlbInp = document.getElementById('newAlbumName');
+  if (oldAlbInp && !document.getElementById('albumSelect')) {
+    oldAlbInp.insertAdjacentHTML('beforebegin', '<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>');
+    oldAlbInp.placeholder = 'Wpisz nazwę nowego albumu, np. Afroloki';
+    oldAlbInp.style.display = 'none';
+    updateAlbumDropdown();
+  }
+  const fileInp = document.getElementById('newPhotoFiles');
+  if (fileInp && !document.getElementById('newPhotoDesc')) {
+    fileInp.parentElement.insertAdjacentHTML('beforebegin', '<div class="form-group"><label>Krótka legenda / opis zdjęcia (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>');
+  }
+
 });
 
 
