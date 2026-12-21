@@ -8,9 +8,8 @@
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
     <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=4">
-<script src="https://jsdelivr.net"></script>
-</head>
+    <link rel="stylesheet" href="style.css?v=6">
+<script src="https://jsdelivr.net"></script></head>
 <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div><body>
 <header>
     <div class="container nav-wrapper">
@@ -485,8 +484,28 @@
 </script>
 <script src="cloud.js"></script>
 
-<script>function unlockAdminBtn(){localStorage.setItem('jaga_adm_dev','1');const b=document.getElementById('nav-admin');if(b)b.style.display='inline-block';} if(location.hash==='#admin'||localStorage.getItem('jaga_adm_dev')==='1'){unlockAdminBtn();if(location.hash==='#admin'&&typeof showPage==='function')showPage('admin');} let lc=0;document.querySelector('.logo')?.addEventListener('click',()=>{lc++;if(lc>=5){unlockAdminBtn();alert('Tryb Admina odblokowany na tym urządzeniu!');}});</script></body>
+<script>
+function unlockAdminBtn() {
+  localStorage.setItem('jaga_adm_dev', '1');
+  const b = document.getElementById('nav-admin');
+  if (b) b.style.display = 'inline-block';
+}
+window.addEventListener('DOMContentLoaded', () => {
+  if (location.hash === '#admin' || localStorage.getItem('jaga_adm_dev') === '1') {
+    unlockAdminBtn();
+    if (location.hash === '#admin' && typeof showPage === 'function') showPage('admin');
+  }
+  let lc = 0;
+  const logo = document.querySelector('.logo');
+  if (logo) logo.addEventListener('click', () => {
+    lc++;
+    if (lc >= 5) { unlockAdminBtn(); alert('Tryb Admina odblokowany na tym urządzeniu!'); }
+  });
+});
+</script>
+</body>
 </html>
+
 
 
 
