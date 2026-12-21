@@ -1,4 +1,4 @@
-﻿const SB_URL = 'https://supabase.co';
+﻿const SB_URL = 'https://fycguvqnsqcolygidike.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24;
@@ -98,4 +98,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
   updateAdminUI(isA); await loadPhotos();
 });
+
 
