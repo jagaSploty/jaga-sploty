@@ -15,7 +15,8 @@
             <li><a onclick="showPage('home')" id="nav-home" class="active-link">Wizytówka</a></li>
             <li><a onclick="showPage('oferta')" id="nav-oferta">Oferta</a></li>
             <li><a onclick="showPage('wspolpraca')" id="nav-wspolpraca">Lokalnie i Wysyłkowo</a></li>
-            <li><a onclick="showPage('album')" id="nav-album">Album</a></li><li><a onclick="showPage('kontakt')" id="nav-kontakt">Kontakt</a></li><li><a onclick="showPage('admin')" id="nav-admin" style="color:var(--gold);">Admin</a></li>
+            <li><a onclick="showPage('album')" id="nav-album">Album</a></li>
+<li><a id="nav-opinie" onclick="showPage('opinie')">Opinie</a></li><li><a onclick="showPage('kontakt')" id="nav-kontakt">Kontakt</a></li><li><a onclick="showPage('admin')" id="nav-admin" style="color:var(--gold);">Admin</a></li>
         </ul>
         <a onclick="showPage('home')" id="topBackBtn" class="btn-back">← Wróć na stronę główną</a>
     </div>
@@ -50,6 +51,7 @@
             </div>
         </div>
     </div>
+<section id="page-opinie" class="page-view"><div class="subpage-content"><div class="container"><div class="section-header"><h2>Opinie Klientek</h2><p>Podziel się swoją opinią o wizycie w Jaga-Studio Splotów w Bielawie.</p></div><div id="opinieMount"></div><div class="bottom-return"><a class="btn-return-bottom" onclick="showPage('home')">← Powrót do wizytówki</a></div></div></div></section>
 </main>
 <section id="page-oferta" class="page-view">
     <div class="subpage-content">
@@ -251,6 +253,7 @@
         </div>
     </div>
 </section>
+<section id="page-opinie" class="page-view"><div class="subpage-content"><div class="container"><div class="section-header"><h2>Opinie Klientek</h2><p>Podziel się swoją opinią o wizycie w Jaga-Studio Splotów w Bielawie.</p></div><div id="opinieMount"></div><div class="bottom-return"><a class="btn-return-bottom" onclick="showPage('home')">← Powrót do wizytówki</a></div></div></div></section>
 <footer>
     <p>&copy; 2026 Jaga-Studio Splotów • 58-260 Bielawa, dolnośląskie • E-mail: agnieszka.afro.loki@onet.pl</p>
 </footer>
@@ -359,9 +362,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=1300"></script>
-<script src="extra.js?v=20261222121416"></script>
+<script src="extra.js?v=20261222122512"></script>
 </body>
 </html>
+
+
 
 
 

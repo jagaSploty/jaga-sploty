@@ -620,3 +620,91 @@ document.addEventListener('click', (e) => {
     b.style.color = active ? '#1A1614' : '#F9F6F0';
   });
 });
+
+window.getVisitorIP = async function() {
+  try {
+    const r = await fetch('https://ipify.org');
+    const j = await r.json();
+    return j.ip || 'nieznane';
+  } catch (e) { return 'nieznane'; }
+};
+
+window.loadReviews = async function() {
+  const mount = document.getElementById('opinieMount');
+  if (!mount || typeof sb === 'undefined') return;
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!sess.session;
+  const { data: revs } = await sb.from('reviews').select('*').eq('is_spam', false).order('created_at', { ascending: false });
+  const list = revs || [];
+  const formHtml = '<div style="background:#241F1C;border:1px solid #C59B48;border-radius:12px;padding:24px;margin-bottom:32px;color:#F9F6F0;"><h3 style="font-family:var(--font-serif);color:#C59B48;margin-bottom:14px;">Dodaj swoją opinię</h3><div style="display:grid;grid-template-columns:1fr 180px;gap:12px;margin-bottom:12px;"><input type="text" id="revAuthor" placeholder="Twoje imię" maxlength="50" style="padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;"><select id="revRating" style="padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#facc15;font-weight:700;"><option value="5">★★★★★ (5/5)</option><option value="4">★★★★☆ (4/5)</option><option value="3">★★★☆☆ (3/5)</option><option value="2">★★☆☆☆ (2/5)</option><option value="1">★☆☆☆☆ (1/5)</option></select></div><textarea id="revText" rows="3" placeholder="Napisz kilka słów o swojej fryzurze i wizycie..." maxlength="800" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:12px;font-family:inherit;"></textarea><button type="button" id="btnSendReview" onclick="submitReview()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">Opublikuj opinię</button></div>';
+  const cardsHtml = list.length ? list.map(r => {
+    const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(Math.max(0, 5 - (r.rating || 5)));
+    const dt = new Date(r.created_at).toLocaleDateString('pl-PL');
+    const admBar = isAdm ? '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.15);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#aaa;"><span>IP: ' + (r.author_ip || 'brak') + '</span><button type="button" onclick="markReviewSpam(' + r.id + ',\'' + (r.author_ip || '').replace(/'/g, '') + '\')" style="background:#b91c1c;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer;">🚫 Spam i blokuj IP</button></div>' : '';
+    return '<div style="background:#fff;border:1px solid rgba(197,155,72,0.4);border-left:4px solid #C59B48;border-radius:10px;padding:18px 20px;margin-bottom:16px;box-shadow:0 4px 14px rgba(0,0,0,0.05);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><strong style="font-size:1.05rem;color:#241C18;">' + r.author_name.replace(/</g, '&lt;') + '</strong><span style="color:#d97706;font-size:1.1rem;letter-spacing:1px;">' + stars + '</span></div><div style="font-size:0.8rem;color:#777;margin-bottom:8px;">' + dt + '</div><p style="color:#333;margin:0;white-space:pre-line;">' + r.comment.replace(/</g, '&lt;') + '</p>' + admBar + '</div>';
+  }).join('') : '<p style="text-align:center;color:#5C524B;padding:20px;">Brak jeszcze opinii. Bądź pierwszą osobą, która doda swój komentarz!</p>';
+  mount.innerHTML = formHtml + '<div>' + cardsHtml + '</div>';
+};
+
+window.submitReview = async function() {
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Wysyłanie...'; }
+  const ip = await getVisitorIP();
+  const { data: banned } = await sb.from('blacklist').select('id').eq('ip_or_id', ip).maybeSingle();
+  if (banned) {
+    if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+    return alert('Dodawanie opinii z tego adresu IP zostało zablokowane przez administratora.');
+  }
+  const { error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: ip, is_spam: false });
+  if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
+
+window.markReviewSpam = async function(id, ip) {
+  if (!confirm('Przenieść tę opinię do SPAMU i zablokować adres IP (' + ip + ')?')) return;
+  await sb.from('reviews').update({ is_spam: true }).eq('id', id);
+  if (ip && ip !== 'nieznane') {
+    const { data: ex } = await sb.from('blacklist').select('id').eq('ip_or_id', ip).maybeSingle();
+    if (!ex) await sb.from('blacklist').insert({ ip_or_id: ip, reason: 'Spam w opiniach' });
+  }
+  await loadReviews();
+  if (typeof loadSpamReviews === 'function') loadSpamReviews();
+  if (typeof loadBlacklist === 'function') loadBlacklist();
+  alert('Opinia przeniesiona do SPAMU, a adres IP został zablokowany!');
+};
+
+window.restoreSpamReview = async function(id) {
+  await sb.from('reviews').update({ is_spam: false }).eq('id', id);
+  loadSpamReviews();
+  loadReviews();
+};
+
+window.deleteSpamReview = async function(id) {
+  if (!confirm('Usunąć trwale tę opinię ze spamu?')) return;
+  await sb.from('reviews').delete().eq('id', id);
+  loadSpamReviews();
+};
+
+window.loadSpamReviews = async function() {
+  const blTab = document.getElementById('admTab-blacklist');
+  if (!blTab || typeof sb === 'undefined') return;
+  let box = document.getElementById('adminSpamReviewsBox');
+  if (!box) {
+    blTab.insertAdjacentHTML('beforeend', '<hr style="border-color:rgba(212,175,55,0.3);margin:24px 0;"><h3 style="color:#d4af37;margin-bottom:10px;">Opinie oznaczone jako SPAM</h3><div id="adminSpamReviewsBox"></div>');
+    box = document.getElementById('adminSpamReviewsBox');
+  }
+  const { data } = await sb.from('reviews').select('*').eq('is_spam', true).order('created_at', { ascending: false });
+  box.innerHTML = (data && data.length) ? data.map(r => '<div style="padding:10px;border:1px solid #444;border-radius:8px;margin-bottom:8px;background:#141110;"><div style="display:flex;justify-content:space-between;font-size:13px;color:#d4af37;"><strong>' + r.author_name + ' (IP: ' + (r.author_ip || '-') + ')</strong><div><button onclick="restoreSpamReview(' + r.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:4px;padding:3px 8px;margin-right:6px;cursor:pointer;">Przywróć</button><button onclick="deleteSpamReview(' + r.id + ')" style="background:#b91c1c;color:#fff;border:none;border-radius:4px;padding:3px 8px;cursor:pointer;">Usuń</button></div></div><div style="font-size:13px;color:#ccc;margin-top:6px;">' + r.comment + '</div></div>').join('') : '<p style="color:#888;font-size:14px;">Brak opinii w folderze SPAM.</p>';
+};
+
+window.addEventListener('load', () => { loadReviews(); loadSpamReviews(); });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#nav-opinie, [onclick*="showPage(\'opinie\')"]')) loadReviews();
+  if (e.target.closest('[onclick*="switchAdmTab(\'blacklist\')"]')) loadSpamReviews();
+});
