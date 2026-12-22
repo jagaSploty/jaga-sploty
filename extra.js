@@ -1643,3 +1643,86 @@ window.pollNewReviewsFast = async function() {
 
 setInterval(pollNewReviewsFast, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNewReviewsFast(); });
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest, actionType) {
+  const targetEmail = await getActiveNotifyEmail();
+  const endpoint = 'https://' + 'formsubmit.co' + '/ajax/' + encodeURIComponent(targetEmail);
+  const subjects = {
+    new: 'Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)',
+    edit: 'EDYCJA opinii na stronie Jaga-Studio Splotow (' + rating + '/5)',
+    delete: 'USUNIECIE opinii przez klienta - Jaga-Studio Splotow'
+  };
+  const subj = isTest ? 'Aktywacja powiadomien - Jaga-Studio Splotow' : (subjects[actionType] || subjects.new);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: subj,
+        _captcha: 'false',
+        _template: 'table',
+        Zdarzenie: isTest ? 'Test' : (actionType === 'edit' ? 'Klient edytowal opinie' : (actionType === 'delete' ? 'Klient usunal opinie' : 'Nowa opinia')),
+        Autor: author,
+        Ocena: rating + '/5',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (isTest) {
+      alert('Wysłano na: ' + targetEmail + '\nStatus: ' + (data.success || res.status) + '\nSprawdź Gmaila i kliknij "Activate Form".');
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd połączenia: ' + e.message);
+  }
+};
+
+window.submitReview = async function() {
+  if (typeof checkFullSiteBan === 'function' && await checkFullSiteBan()) return;
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  if (typeof hasProfanity === 'function' && (hasProfanity(name) || hasProfanity(comment))) {
+    return alert('Opinia lub podpis zawiera niedozwolone słowa (wulgaryzmy). Popraw treść przed publikacją.');
+  }
+  if (!window._editingRevId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+  }
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+  const fp = (typeof getClientFingerprint === 'function') ? getClientFingerprint() : 'DEV-UNKNOWN';
+  if (window._editingRevId) {
+    const { error } = await sb.from('reviews').update({ author_name: name, rating, comment }).eq('id', window._editingRevId);
+    if (btn) { btn.disabled = false; btn.innerText = 'Zapisz zmiany'; }
+    if (error) return alert('Błąd zapisu: ' + error.message);
+    window._editingRevId = null;
+    await sendReviewEmailAlert(name, rating, comment, false, 'edit');
+    await loadReviews();
+    return alert('Twoja opinia została zaktualizowana!');
+  }
+  const { data: ins, error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: fp, is_spam: false }).select('id').single();
+  if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+  if (ins && ins.id) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+  }
+  await sendReviewEmailAlert(name, rating, comment, false, 'new');
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
+
+window.deleteOwnReview = async function(id) {
+  if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  const { error } = await sb.from('reviews').delete().eq('id', id);
+  if (error) return alert('Nie udało się usunąć opinii: ' + error.message);
+  let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  myIds = myIds.filter(x => x !== id);
+  localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+  if (rev) await sendReviewEmailAlert(rev.author_name, rev.rating || 5, rev.comment, false, 'delete');
+  await loadReviews();
+};
