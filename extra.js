@@ -607,3 +607,16 @@ window.switchAdmTab = function(n) {
     btn.classList.toggle('btn-card-outline', !isAct);
   });
 };
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.admin-tabs button');
+  if (!btn) return;
+  const bar = btn.closest('.admin-tabs');
+  bar.querySelectorAll('button').forEach(b => {
+    const active = (b === btn);
+    b.classList.toggle('btn-card-gold', active);
+    b.classList.toggle('btn-card-outline', !active);
+    b.style.backgroundColor = active ? '#C59B48' : 'rgba(255, 255, 255, 0.03)';
+    b.style.color = active ? '#1A1614' : '#F9F6F0';
+  });
+});
