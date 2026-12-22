@@ -283,3 +283,26 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
     margin-top: 0 !important;
   }
 }
+
+/* === KOMPUTER/LAPTOP: BEZ PRZYCISKOW W SRODKU, JEDNA STALA STRONA === */
+@media (min-width: 901px) {
+  #page-home .cta-group, #page-home .hero-actions, #page-home .btn-grid,
+  #page-home .btn-card, #page-home #homeBtnOpinie {
+    display: none !important;
+  }
+  #page-home .hero, #page-home .subpage-content {
+    min-height: calc(100vh - 135px) !important;
+    display: flex !important;
+    align-items: center !important;
+    padding-top: 16px !important;
+    padding-bottom: 16px !important;
+  }
+  #page-home .hero-grid, #page-home .hero .container {
+    align-items: stretch !important;
+  }
+  #page-home .hero-image, #page-home .hero-img-box, #page-home img {
+    max-height: calc(100vh - 185px) !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+}
