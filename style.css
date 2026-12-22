@@ -284,25 +284,39 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   }
 }
 
-/* === KOMPUTER/LAPTOP: BEZ PRZYCISKOW W SRODKU, JEDNA STALA STRONA === */
+/* === KOMPUTER/LAPTOP: WYROWNANIE ZDJECIA Z RAMKA I JEDNA STALA STRONA === */
 @media (min-width: 901px) {
   #page-home .cta-group, #page-home .hero-actions, #page-home .btn-grid,
   #page-home .btn-card, #page-home #homeBtnOpinie {
     display: none !important;
   }
   #page-home .hero, #page-home .subpage-content {
-    min-height: calc(100vh - 135px) !important;
+    height: calc(100vh - 115px) !important;
+    max-height: calc(100vh - 115px) !important;
+    min-height: 0 !important;
     display: flex !important;
     align-items: center !important;
-    padding-top: 16px !important;
-    padding-bottom: 16px !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    overflow: hidden !important;
   }
   #page-home .hero-grid, #page-home .hero .container {
+    height: 100% !important;
+    max-height: 100% !important;
     align-items: stretch !important;
   }
-  #page-home .hero-image, #page-home .hero-img-box, #page-home img {
-    max-height: calc(100vh - 185px) !important;
+  #page-home .hero-image, #page-home .hero-img-box, #page-home .hero-visual {
     height: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    overflow: hidden !important;
+  }
+  #page-home .hero-image img, #page-home .hero-img-box img, #page-home img {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: none !important;
     object-fit: cover !important;
+    object-position: center top !important;
+    display: block !important;
   }
 }
