@@ -194,3 +194,24 @@ setInterval(() => {
     syncAlbumInlineBar();
   }
 }, 400);
+
+window.syncAlbumInlineBar = function() {
+  const albSel = document.getElementById('albumSelect');
+  const bar = document.getElementById('albumInlineActionBar');
+  const newInp = document.getElementById('newAlbumName');
+  if (!albSel || !bar) return;
+  const val = albSel.value;
+  if (newInp) newInp.style.display = (val === '__NEW__') ? 'block' : 'none';
+  bar.style.display = (val && val !== '__NEW__') ? 'block' : 'none';
+  const isSys = (val === 'Ogólny');
+  const r = bar.querySelector('option[value="rename"]');
+  const d = bar.querySelector('option[value="delete"]');
+  if (r) r.disabled = isSys;
+  if (d) d.disabled = isSys;
+};
+
+setInterval(() => {
+  const albSel = document.getElementById('albumSelect');
+  const bar = document.getElementById('albumInlineActionBar');
+  if (albSel && bar) syncAlbumInlineBar();
+}, 300);
