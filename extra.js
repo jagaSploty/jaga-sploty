@@ -797,3 +797,8 @@ window.submitReview = async function() {
 };
 
 setTimeout(() => { if (typeof loadReviews === 'function') loadReviews(); }, 300);
+
+setInterval(() => {
+  const m = document.getElementById('opinieMount');
+  if (m && !m.innerHTML.trim() && typeof loadReviews === 'function') loadReviews();
+}, 400);
