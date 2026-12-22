@@ -1873,3 +1873,18 @@ window.submitReview = async function() {
     if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
   }
 };
+
+const _prevEditToggle = window.toggleReviewForm;
+window.toggleReviewForm = function(editId) {
+  _prevEditToggle(editId);
+  if (editId) {
+    setTimeout(() => {
+      const txt = document.getElementById('revText');
+      if (txt) {
+        txt.focus();
+        const len = txt.value.length;
+        txt.setSelectionRange(len, len);
+      }
+    }, 80);
+  }
+};
