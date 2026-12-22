@@ -1134,3 +1134,62 @@ window.markReviewSpam = async function(id, fp) {
 };
 
 setInterval(() => { checkFullSiteBan(); }, 3000);
+
+window.getClientFingerprint = function() {
+  try {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.textBaseline = 'top';
+    ctx.font = '14px Arial';
+    ctx.fillText('JagaSploty2026', 2, 2);
+    const raw = [
+      navigator.userAgent,
+      screen.width + 'x' + screen.height + 'x' + screen.colorDepth,
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      navigator.hardwareConcurrency || '',
+      navigator.deviceMemory || '',
+      c.toDataURL().slice(-64)
+    ].join('|');
+    let h = 0;
+    for (let i = 0; i < raw.length; i++) { h = ((h << 5) - h) + raw.charCodeAt(i); h |= 0; }
+    return 'HW-' + Math.abs(h).toString(36).toUpperCase();
+  } catch (e) {
+    return 'HW-FALLBACK';
+  }
+};
+
+window.checkFullSiteBan = async function() {
+  if (typeof sb === 'undefined') return false;
+  try {
+    const { data: sess } = await sb.auth.getSession();
+    if (sess && sess.session) return false;
+    const hw = getClientFingerprint();
+    const { data } = await sb.from('blacklist').select('id').ilike('ip_or_id', '%' + hw + '%').limit(1);
+    if (data && data.length > 0) {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;background:#0e0c0b;color:#d4af37;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:999999;font-family:sans-serif;"><h2 style="margin-bottom:12px;">Dostęp zablokowany</h2><p style="color:#aaa;max-width:420px;">Twój dostęp do strony Jaga-Studio Splotów został trwale zablokowany przez administratora.</p></div>';
+      return true;
+    }
+  } catch (e) {}
+  return false;
+};
+
+window.markReviewSpam = async function(id, rawTag) {
+  if (!confirm('Zablokować całkowicie tego klienta i przenieść wszystkie jego opinie do SPAMU?')) return;
+  const parts = String(rawTag || '').split('|').map(s => s.trim()).filter(s => s && s !== 'nieznane' && s !== '?');
+  if (parts.length) {
+    for (const token of parts) {
+      await sb.from('reviews').update({ is_spam: true }).ilike('author_ip', '%' + token + '%');
+      const { data: ex } = await sb.from('blacklist').select('id').eq('ip_or_id', token).maybeSingle();
+      if (!ex) await sb.from('blacklist').insert({ ip_or_id: token, reason: 'Spam w opiniach' });
+    }
+  } else {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', id);
+  }
+  await loadReviews();
+  if (typeof loadSpamReviews === 'function') loadSpamReviews();
+  if (typeof loadBlacklist === 'function') loadBlacklist();
+  alert('Klient zablokowany na stałe (IP + Odcisk urządzenia), a wszystkie jego opinie przeniesione do SPAMU!');
+};
+
+setInterval(() => { checkFullSiteBan(); }, 2000);
+checkFullSiteBan();
