@@ -708,3 +708,90 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#nav-opinie, [onclick*="showPage(\'opinie\')"]')) loadReviews();
   if (e.target.closest('[onclick*="switchAdmTab(\'blacklist\')"]')) loadSpamReviews();
 });
+
+window.toggleReviewForm = function(editId) {
+  const box = document.getElementById('revFormBox');
+  if (!box) return;
+  if (editId) {
+    const r = (window._allReviews || []).find(x => x.id === editId);
+    if (!r) return;
+    window._editingRevId = editId;
+    document.getElementById('revAuthor').value = r.author_name;
+    document.getElementById('revRating').value = String(r.rating || 5);
+    document.getElementById('revText').value = r.comment;
+    document.getElementById('revFormTitle').innerText = 'Edytuj swoją opinię';
+    document.getElementById('btnSendReview').innerText = 'Zapisz zmiany';
+    box.style.display = 'block';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  window._editingRevId = null;
+  document.getElementById('revAuthor').value = '';
+  document.getElementById('revRating').value = '5';
+  document.getElementById('revText').value = '';
+  document.getElementById('revFormTitle').innerText = 'Dodaj swoją opinię';
+  document.getElementById('btnSendReview').innerText = 'Opublikuj opinię';
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+};
+
+window.loadReviews = async function() {
+  const mount = document.getElementById('opinieMount');
+  if (!mount || typeof sb === 'undefined') return;
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!sess.session;
+  const { data: revs } = await sb.from('reviews').select('*').eq('is_spam', false).order('created_at', { ascending: false });
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const raw = revs || [];
+  const mine = raw.filter(r => myIds.includes(r.id));
+  const others = raw.filter(r => !myIds.includes(r.id));
+  const list = [...mine, ...others];
+  window._allReviews = list;
+
+  const topTabs = '<div style="display:flex;justify-content:center;gap:12px;margin-bottom:20px;"><button type="button" onclick="toggleReviewForm()" class="btn-card btn-card-gold" style="cursor:pointer;">➕ Dodaj opinię</button></div>';
+  const formHtml = '<div id="revFormBox" style="display:none;background:#241F1C;border:1px solid #C59B48;border-radius:12px;padding:22px;margin-bottom:24px;color:#F9F6F0;"><h3 id="revFormTitle" style="font-family:var(--font-serif);color:#C59B48;margin-bottom:14px;">Dodaj swoją opinię</h3><div style="display:grid;grid-template-columns:1fr 180px;gap:12px;margin-bottom:12px;"><input type="text" id="revAuthor" placeholder="Twoje imię" maxlength="50" style="padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;"><select id="revRating" style="padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#facc15;font-weight:700;"><option value="5">★★★★★ (5/5)</option><option value="4">★★★★☆ (4/5)</option><option value="3">★★★☆☆ (3/5)</option><option value="2">★★☆☆☆ (2/5)</option><option value="1">★☆☆☆☆ (1/5)</option></select></div><textarea id="revText" rows="3" placeholder="Napisz kilka słów o swojej fryzurze i wizycie..." maxlength="800" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:12px;font-family:inherit;"></textarea><div style="display:flex;gap:10px;"><button type="button" id="btnSendReview" onclick="submitReview()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Opublikuj opinię</button><button type="button" onclick="document.getElementById(\'revFormBox\').style.display=\'none\'" class="btn-card btn-card-outline" style="cursor:pointer;">Anuluj</button></div></div>';
+
+  const cardsHtml = list.length ? list.map(r => {
+    const isMine = myIds.includes(r.id);
+    const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(Math.max(0, 5 - (r.rating || 5)));
+    const dt = new Date(r.created_at).toLocaleDateString('pl-PL');
+    const mineBadge = isMine ? ' <span style="background:#C59B48;color:#141110;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:6px;font-weight:700;">Twoja opinia</span>' : '';
+    const editBtn = isMine ? '<button type="button" onclick="toggleReviewForm(' + r.id + ')" style="background:#241F1C;color:#C59B48;border:1px solid #C59B48;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>' : '<span></span>';
+    const admBtn = isAdm ? '<button type="button" onclick="markReviewSpam(' + r.id + ',\'' + (r.author_ip || '').replace(/'/g, '') + '\')" style="background:#b91c1c;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">🚫 Spam i blokuj IP (' + (r.author_ip || '?') + ')</button>' : '';
+    return '<div style="background:#fff;border:1px solid rgba(197,155,72,0.45);border-left:4px solid #C59B48;border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,0.05);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong style="font-size:1.05rem;color:#241C18;">' + r.author_name.replace(/</g, '&lt;') + mineBadge + '</strong><span style="color:#d97706;font-size:1.1rem;letter-spacing:1px;">' + stars + '</span></div><div style="font-size:0.8rem;color:#777;margin-bottom:8px;">' + dt + '</div><p style="color:#333;margin:0 0 10px 0;white-space:pre-line;">' + r.comment.replace(/</g, '&lt;') + '</p><div style="display:flex;justify-content:flex-end;align-items:center;">' + editBtn + admBtn + '</div></div>';
+  }).join('') : '<p style="text-align:center;color:#5C524B;padding:20px;">Brak jeszcze opinii. Kliknij „Dodaj opinię”, aby dodać pierwszy wpis!</p>';
+
+  mount.innerHTML = topTabs + formHtml + '<div style="max-height:58vh;overflow-y:auto;padding-right:6px;">' + cardsHtml + '</div>';
+};
+
+window.submitReview = async function() {
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+  const ip = await getVisitorIP();
+  const { data: banned } = await sb.from('blacklist').select('id').eq('ip_or_id', ip).maybeSingle();
+  if (banned) {
+    if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+    return alert('Dodawanie i edycja opinii z tego adresu IP zostały zablokowane.');
+  }
+  if (window._editingRevId) {
+    const { error } = await sb.from('reviews').update({ author_name: name, rating, comment }).eq('id', window._editingRevId);
+    if (btn) btn.disabled = false;
+    if (error) return alert('Nie udało się zapisać zmian: ' + error.message);
+    window._editingRevId = null;
+    await loadReviews();
+    alert('Twoja opinia została zaktualizowana!');
+    return;
+  }
+  const { data: ins, error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: ip, is_spam: false }).select('id').single();
+  if (btn) btn.disabled = false;
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+  if (ins && ins.id) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+  }
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
