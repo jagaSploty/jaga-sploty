@@ -943,3 +943,13 @@ setInterval(() => {
     }
   });
 }, 300);
+
+setInterval(() => {
+  const isDesktop = window.innerWidth > 900;
+  document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+    const t = el.textContent.trim();
+    if (/Zobacz Album/i.test(t) || el.id === 'homeBtnOpinie') {
+      el.style.setProperty('display', isDesktop ? 'none' : (el.id === 'homeBtnOpinie' ? 'flex' : 'none'), 'important');
+    }
+  });
+}, 250);

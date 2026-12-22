@@ -258,3 +258,28 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
     text-align: center !important;
   }
 }
+
+/* === TELEFON: PODNIESIENIE NAGLOWKA I PRZYCISKOW WYZEJ === */
+@media (max-width: 900px) {
+  header, .navbar, nav {
+    padding-top: 2px !important;
+    padding-bottom: 4px !important;
+  }
+  header .container, .navbar .container, nav .container {
+    padding-top: 4px !important;
+    padding-bottom: 6px !important;
+    gap: 5px !important;
+  }
+  header .logo, .brand, nav .logo {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.15 !important;
+  }
+  #nav-album, #nav-admin {
+    padding: 7px 8px !important;
+  }
+  #page-home .hero, #page-home .subpage-content, main {
+    padding-top: 8px !important;
+    margin-top: 0 !important;
+  }
+}
