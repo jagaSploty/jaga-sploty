@@ -311,3 +311,64 @@ window.likePhoto = async function(id) {
 setTimeout(() => {
   if (typeof renderAlbum === 'function' && typeof allPhotos !== 'undefined') renderAlbum();
 }, 600);
+
+window.likePhoto = async function(id) {
+  let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const ph = allPhotos.find(x => x.id === id);
+  if (!ph) return;
+  if (liked.includes(id)) {
+    liked = liked.filter(x => x !== id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    ph.likes = Math.max(0, Number(ph.likes || 0) - 1);
+    renderAlbum();
+    await sb.rpc('unlike_photo', { p_id: id });
+  } else {
+    liked.push(id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    ph.likes = Number(ph.likes || 0) + 1;
+    renderAlbum();
+    await sb.rpc('like_photo', { p_id: id });
+  }
+};
+
+window.renderAlbum = function() {
+  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+  if (!tabs || !grid) return;
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const albums = ['Wszystkie', '👍 Ulubione', ...new Set(allPhotos.map(p => p.album_name))];
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';visibleCount=24;loadPhotos()">' + a + '</button>').join('');
+  const q = activeSearchQuery;
+  let flt = allPhotos;
+  if (q.length > 0) flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  else if (currentAlbum === '👍 Ulubione') flt = allPhotos.filter(p => liked.includes(p.id));
+  else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
+  const shw = flt.slice(0, visibleCount);
+  lbList = flt.map(p => p.image_url);
+  let out = shw.length ? shw.map((p, i) => {
+    const isL = liked.includes(p.id);
+    const btnStyle = isL ? 'background:#d4af37 !important;color:#141110 !important;border:1px solid #f3d06b !important;box-shadow:0 0 12px rgba(212,175,55,0.65);' : '';
+    return '<div class="album-item"><img src="' + p.image_url + '" loading="lazy" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">Nr ' + p.photo_number + ' • ' + p.album_name + '</span><button class="btn-like ' + (isL ? 'liked' : '') + '" style="' + btnStyle + '" onclick="likePhoto(' + p.id + ')">👍 ' + p.likes + '</button></div>' + (p.description ? '<div style="padding:0 12px 12px;font-size:0.83rem;color:#ddd;">' + p.description + '</div>' : '') + '</div>';
+  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.') + '</p>';
+  if (flt.length > visibleCount) out += '<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaż więcej (' + shw.length + ' z ' + flt.length + ')</button></div>';
+  grid.innerHTML = out;
+};
+
+window.likePhotoFromFeed = async function(id, btn) {
+  await likePhoto(id);
+  const ph = allPhotos.find(x => x.id === id);
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const isL = liked.includes(id);
+  if (ph && btn) {
+    btn.style.background = isL ? '#d4af37' : 'rgba(212,175,55,0.15)';
+    btn.style.borderColor = isL ? '#f3d06b' : '#d4af37';
+    btn.style.boxShadow = isL ? '0 0 12px rgba(212,175,55,0.65)' : 'none';
+    btn.style.color = isL ? '#141110' : '#d4af37';
+    btn.innerText = '👍 ' + ph.likes;
+  }
+};
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#nav-album, [onclick*="showPage(\'album\')"]')) {
+    if (typeof loadPhotos === 'function') loadPhotos();
+  }
+});
