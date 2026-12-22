@@ -291,3 +291,23 @@ window.likePhotoFromFeed = async function(id, btn) {
 window.addEventListener('load', () => {
   if (typeof renderAlbum === 'function' && typeof allPhotos !== 'undefined' && allPhotos.length) renderAlbum();
 });
+
+window.likePhoto = async function(id) {
+  let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const ph = allPhotos.find(x => x.id === id);
+  if (!ph) return;
+  if (liked.includes(id)) {
+    liked = liked.filter(x => x !== id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    await sb.rpc('unlike_photo', { p_id: id });
+  } else {
+    liked.push(id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    await sb.rpc('like_photo', { p_id: id });
+  }
+  await loadPhotos();
+};
+
+setTimeout(() => {
+  if (typeof renderAlbum === 'function' && typeof allPhotos !== 'undefined') renderAlbum();
+}, 600);
