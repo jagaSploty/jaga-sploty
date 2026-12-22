@@ -802,3 +802,21 @@ setInterval(() => {
   const m = document.getElementById('opinieMount');
   if (m && !m.innerHTML.trim() && typeof loadReviews === 'function') loadReviews();
 }, 400);
+
+setInterval(() => {
+  if (!document.getElementById('page-opinie')) {
+    const ftr = document.querySelector('footer');
+    if (ftr) {
+      ftr.insertAdjacentHTML('beforebegin', '<section id="page-opinie" class="page-view"><div class="subpage-content"><div class="container"><div class="section-header"><h2>Opinie Klientek</h2><p>Podziel się swoją opinią o wizycie w Jaga-Studio Splotów w Bielawie.</p></div><div id="opinieMount"></div><div class="bottom-return"><a class="btn-return-bottom" onclick="showPage(\'home\')">← Powrót do wizytówki</a></div></div></div></section>');
+      if (location.hash === '#opinie' && typeof showPage === 'function') showPage('opinie');
+    }
+  }
+  const pg = document.getElementById('page-opinie');
+  const nav = document.getElementById('nav-opinie');
+  if (pg && nav && nav.classList.contains('active-link') && !pg.classList.contains('active')) {
+    pg.classList.add('active');
+    pg.style.display = 'flex';
+  }
+  const m = document.getElementById('opinieMount');
+  if (m && !m.innerHTML.trim() && typeof loadReviews === 'function') loadReviews();
+}, 300);
