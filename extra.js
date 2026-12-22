@@ -933,3 +933,13 @@ window.toggleReviewForm = function(editId) {
   const v = Number(document.getElementById('revRating')?.value || 5);
   setReviewStars(v);
 };
+
+setInterval(() => {
+  const isDesktop = window.innerWidth > 900;
+  document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+    const t = el.textContent.trim();
+    if (/Zobacz Album Splotów/i.test(t) || el.id === 'homeBtnOpinie') {
+      el.style.display = isDesktop ? 'none' : (el.id === 'homeBtnOpinie' ? 'flex' : 'none');
+    }
+  });
+}, 300);
