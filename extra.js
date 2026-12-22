@@ -1888,3 +1888,39 @@ window.toggleReviewForm = function(editId) {
     }, 80);
   }
 };
+
+window.toggleReviewForm = function(editId) {
+  const box = document.getElementById('revFormBox');
+  const txt = document.getElementById('revText');
+  if (!box) return;
+  if (editId) {
+    const r = (window._allReviews || []).find(x => x.id === editId);
+    if (!r) return;
+    window._editingRevId = editId;
+    document.getElementById('revAuthor').value = r.author_name;
+    document.getElementById('revRating').value = String(r.rating || 5);
+    if (typeof setReviewStars === 'function') setReviewStars(Number(r.rating || 5));
+    txt.value = r.comment;
+    document.getElementById('revFormTitle').innerText = 'Edytuj swoją opinię';
+    document.getElementById('btnSendReview').innerText = 'Zapisz zmiany';
+    box.style.display = 'block';
+    txt.focus();
+    const len = txt.value.length;
+    txt.setSelectionRange(len, len);
+    box.scrollIntoView({ behavior: 'instant', block: 'center' });
+    return;
+  }
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+  if (activeMine.length >= 3) {
+    return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+  }
+  window._editingRevId = null;
+  document.getElementById('revAuthor').value = '';
+  document.getElementById('revRating').value = '5';
+  if (typeof setReviewStars === 'function') setReviewStars(5);
+  txt.value = '';
+  document.getElementById('revFormTitle').innerText = 'Dodaj swoją opinię';
+  document.getElementById('btnSendReview').innerText = 'Opublikuj opinię';
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+};
