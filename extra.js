@@ -1357,3 +1357,40 @@ window.addEventListener('load', () => {
   }
   initAdminRealtimePush();
 });
+
+window.sendReviewEmailAlert = async function(author, rating, comment) {
+  try {
+    const enabled = localStorage.getItem('jaga_mail_notify_disabled') !== '1';
+    if (!enabled) return;
+    let targetEmail = 'adziuniek@gmail.com';
+    if (typeof sb !== 'undefined') {
+      const { data: st } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+      if (st && st.contact_email && st.contact_email.includes('@')) targetEmail = st.contact_email.trim();
+    }
+    await fetch('https://formsubmit.co' + encodeURIComponent(targetEmail), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: 'Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)',
+        Autor: author,
+        Ocena: '★'.repeat(rating) + ' (' + rating + '/5)',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+  } catch (e) {}
+};
+
+const _mailOrigSubmit = window.submitReview;
+window.submitReview = async function() {
+  const isNew = !window._editingRevId;
+  const author = document.getElementById('revAuthor')?.value.trim() || '';
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim() || '';
+  const beforeCount = (window._allReviews || []).length;
+  await _mailOrigSubmit();
+  const afterCount = (window._allReviews || []).length;
+  if (isNew && afterCount > beforeCount) {
+    sendReviewEmailAlert(author, rating, comment);
+  }
+};
