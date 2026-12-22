@@ -320,3 +320,6 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
     display: block !important;
   }
 }
+
+#albumGrid > div[style*='grid-column'] { display: none !important; }
+
