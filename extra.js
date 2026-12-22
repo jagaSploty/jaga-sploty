@@ -2308,3 +2308,52 @@ window.renderAlbum = function() {
 };
 
 if (typeof allPhotos !== 'undefined' && allPhotos.length) renderAlbum();
+
+window.currentAlbum = 'Ogólny';
+
+window.applyAlbumFix = function() {
+  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+  if (!tabs || !grid || typeof allPhotos === 'undefined') return;
+  grid.style.setProperty('align-items', 'stretch', 'important');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const favTab = '\uD83D\uDC4D Ulubione';
+  const rest = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))];
+  const albums = ['Ogólny', favTab, ...rest];
+  if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) {
+    currentAlbum = 'Ogólny';
+  }
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + a + '</button>').join('');
+  const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
+  let flt = [];
+  if (q.length > 0) {
+    flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  } else if (currentAlbum === favTab) {
+    flt = allPhotos
+      .filter(p => liked.includes(p.id))
+      .sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
+  } else {
+    flt = allPhotos
+      .filter(p => p.album_name === currentAlbum)
+      .sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+  }
+  window.lbList = flt.map(p => p.image_url);
+  const total = flt.length;
+  const flatBtn = 'background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
+  grid.innerHTML = flt.length ? flt.map((p, i) => {
+    const isL = liked.includes(p.id);
+    const tc = isL ? '#facc15' : '#8a827a';
+    const nc = isL ? '#facc15' : '#C8BFB6';
+    const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+    const descHtml = (p.description && p.description.trim()) ? p.description : '';
+    const label = (q.length > 0 || currentAlbum === favTab)
+      ? ('Nr ' + p.photo_number + ' • ' + p.album_name)
+      : ('Nr ' + (i + 1) + ' z ' + total + ' • ' + p.album_name);
+    return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">' + label + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + descHtml + '</div></div>';
+  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjec w wybranym albumie.') + '</p>';
+};
+
+window.renderAlbum = window.applyAlbumFix;
+setInterval(() => {
+  const tabs = document.getElementById('albumTabs');
+  if (tabs && tabs.innerHTML.includes('Wszystkie')) window.applyAlbumFix();
+}, 400);
