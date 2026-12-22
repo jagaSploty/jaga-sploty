@@ -900,3 +900,11 @@ window.loadReviews = async function() {
     editBtn.insertAdjacentHTML('afterend', '<button type="button" class="btn-del-own-rev" onclick="deleteOwnReview(' + m[1] + ')" style="background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">🗑️ Usuń</button>');
   });
 };
+
+setInterval(() => {
+  if (document.getElementById('homeBtnOpinie')) return;
+  const albBtn = Array.from(document.querySelectorAll('#page-home a, #page-home button')).find(el => /Zobacz Album/i.test(el.textContent));
+  if (albBtn) {
+    albBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
+  }
+}, 300);
