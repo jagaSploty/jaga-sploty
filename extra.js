@@ -1527,3 +1527,55 @@ window.submitReview = async function() {
   await loadReviews();
   alert('Dziękujemy za dodanie opinii!');
 };
+
+window.getActiveNotifyEmail = async function() {
+  const admVal = document.getElementById('admEmailInput')?.value.trim();
+  if (admVal && admVal.includes('@')) return admVal;
+  try {
+    if (typeof sb !== 'undefined') {
+      const { data: st } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+      if (st && st.contact_email && st.contact_email.includes('@')) return st.contact_email.trim();
+    }
+  } catch (e) {}
+  const mailLink = document.querySelector('a[href^="mailto:"]');
+  if (mailLink) {
+    const raw = mailLink.getAttribute('href').replace(/^mailto:/i, '').split('?')[0].trim();
+    if (raw && raw.includes('@')) return raw;
+  }
+  return 'agnieszka.afro.loki@onet.pl';
+};
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest) {
+  const targetEmail = await getActiveNotifyEmail();
+  const endpoint = 'https://' + 'formsubmit.co' + '/ajax/' + encodeURIComponent(targetEmail);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: isTest ? 'Aktywacja powiadomien - Jaga-Studio Splotow' : ('Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)'),
+        _captcha: 'false',
+        _template: 'table',
+        Autor: author,
+        Ocena: rating + '/5',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+    if (isTest) {
+      alert('Wysłano aktywację na: ' + targetEmail + '\nWejdź na tę skrzynkę (sprawdź też SPAM) i kliknij przycisk "Activate Form", aby otrzymywać powiadomienia o opiniach.');
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd połączenia: ' + e.message);
+  }
+};
+
+window.saveContactSettings = async function() {
+  const phone = document.getElementById('admPhoneInput')?.value.trim();
+  const email = document.getElementById('admEmailInput')?.value.trim();
+  if (!phone || !email) return alert('Wpisz numer telefonu oraz adres e-mail!');
+  const { error } = await sb.from('site_settings').update({ contact_phone: phone, contact_email: email }).eq('id', 1);
+  if (error) return alert('Błąd zapisu: ' + error.message);
+  applyContactData(phone, email);
+  await sendReviewEmailAlert('System Jaga-Studio', 5, 'Aktywacja powiadomien dla nowego adresu: ' + email, true);
+};
