@@ -1429,3 +1429,32 @@ setInterval(() => {
     pushBtn.insertAdjacentHTML('afterend', '<button type="button" id="btnTestEmailAlert" onclick="sendReviewEmailAlert(\'Test Admin\', 5, \'Test powiadomień e-mail o nowych opiniach\', true)" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;margin-bottom:12px;">📧 Wyślij testowy e-mail (aktywacja powiadomień)</button>');
   }
 }, 400);
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest) {
+  try {
+    let targetEmail = 'adziuniek@gmail.com';
+    if (typeof sb !== 'undefined') {
+      const { data: st } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+      if (st && st.contact_email && st.contact_email.includes('@')) targetEmail = st.contact_email.trim();
+    }
+    const endpoint = 'https://' + 'formsubmit.co' + '/ajax/' + encodeURIComponent(targetEmail);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: isTest ? 'Test powiadomien - Jaga-Studio Splotow' : ('Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)'),
+        _captcha: 'false',
+        Autor: author,
+        Ocena: '★'.repeat(rating) + ' (' + rating + '/5)',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+    const txt = await res.text();
+    if (isTest) {
+      alert('Status: ' + res.status + '\nAdres: ' + targetEmail + '\nOdpowiedź serwera: ' + txt);
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd połączenia: ' + e.message);
+  }
+};
