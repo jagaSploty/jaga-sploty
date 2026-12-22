@@ -1022,3 +1022,36 @@ window.markReviewSpam = async function(id, rawTag) {
   if (typeof loadBlacklist === 'function') loadBlacklist();
   alert('Klient został całkowicie zablokowany (IP + Urządzenie), a wszystkie jego opinie trafiły do SPAMU!');
 };
+
+window.getVisitorIP = async function() {
+  const endpoints = [
+    'https://ipify.org',
+    'https://ipify.org',
+    'https://ipapi.co'
+  ];
+  for (const u of endpoints) {
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      const j = await r.json();
+      if (j && j.ip) return j.ip;
+    } catch (e) {}
+  }
+  return getDeviceId();
+};
+
+window.checkFullSiteBan = async function() {
+  if (typeof sb === 'undefined') return false;
+  const { data: sess } = await sb.auth.getSession();
+  if (sess && sess.session) return false;
+  const devId = getDeviceId();
+  const ip = await getVisitorIP();
+  const checks = [...new Set([devId, ip])].filter(Boolean);
+  const { data } = await sb.from('blacklist').select('id').in('ip_or_id', checks).limit(1);
+  if (data && data.length > 0) {
+    document.body.innerHTML = '<div style="position:fixed;inset:0;background:#0e0c0b;color:#d4af37;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:999999;font-family:sans-serif;"><h2 style="margin-bottom:12px;">Dostęp zablokowany</h2><p style="color:#aaa;max-width:420px;">Twój dostęp do strony Jaga-Studio Splotów został trwale zablokowany przez administratora.</p></div>';
+    return true;
+  }
+  return false;
+};
+
+checkFullSiteBan();
