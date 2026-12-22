@@ -594,3 +594,16 @@ window.openLightbox = function(i) {
   document.body.style.overflow = 'hidden';
   setTimeout(() => { const t = document.getElementById('feed-item-' + startIdx); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 30);
 };
+
+window.switchAdmTab = function(n) {
+  ['photos', 'blacklist', 'lock'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  document.querySelectorAll('.admin-tabs button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    const isAct = oc.includes("'" + n + "'") || oc.includes('"' + n + '"');
+    btn.classList.toggle('btn-card-gold', isAct);
+    btn.classList.toggle('btn-card-outline', !isAct);
+  });
+};
