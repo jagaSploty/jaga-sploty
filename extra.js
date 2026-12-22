@@ -1992,3 +1992,115 @@ window.loadReviews = async function() {
     }
   });
 };
+
+window.parseReviewThread = function(raw) {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) return arr;
+  } catch (e) {}
+  return [{ role: 'admin', text: String(raw), date: '' }];
+};
+
+window.quickReplyReview = async function(id) {
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const msg = 'Dziękuję. Po szerszy komentarz zapraszam na prv. Z poważaniem Jaga-Sploty';
+  const thread = parseReviewThread(rev.admin_reply);
+  thread.push({ role: 'admin', text: msg, date: new Date().toLocaleDateString('pl-PL') });
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
+  if (error) return alert('Błąd zapisu: ' + error.message);
+  rev.admin_reply = serialized;
+  await loadReviews();
+};
+
+window.replyToReview = async function(id, isClient) {
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const label = isClient ? 'Twoja odpowiedź do Jaga-Studio Splotów:' : ('Odpowiedź Admina do ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć cały wątek):');
+  const txt = prompt(label, '');
+  if (txt === null || !txt.trim()) return;
+  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
+    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
+    rev.admin_reply = null;
+    await loadReviews();
+    return;
+  }
+  if (typeof hasProfanity === 'function' && hasProfanity(txt)) {
+    return alert('Wiadomość zawiera niedozwolone słowa.');
+  }
+  const thread = parseReviewThread(rev.admin_reply);
+  thread.push({
+    role: isClient ? 'client' : 'admin',
+    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
+    text: txt.trim(),
+    date: new Date().toLocaleDateString('pl-PL')
+  });
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
+  if (error) return alert('Błąd zapisu: ' + error.message);
+  rev.admin_reply = serialized;
+  await loadReviews();
+  if (isClient) {
+    await sendReviewEmailAlert(rev.author_name, rev.rating || 5, 'Odpowiedź klienta w wątku: ' + txt.trim(), false, 'reply');
+  }
+};
+
+const _prevMailAlert = window.sendReviewEmailAlert;
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest, actionType) {
+  if (actionType === 'reply') {
+    const targetEmail = await getActiveNotifyEmail();
+    await fetch('https://' + 'formsubmit.co' + '/ajax/' + encodeURIComponent(targetEmail), {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: 'ODPOWIEDZ klienta w watku opinii - Jaga-Studio Splotow',
+        _captcha: 'false',
+        _template: 'table',
+        Zdarzenie: 'Klient odpowiedzial pod opinia',
+        Autor: author,
+        Tresc: comment,
+        Czas: new Date().toLocaleTimeString('pl-PL')
+      })
+    }).catch(() => {});
+    return;
+  }
+  return _prevMailAlert(author, rating, comment, isTest, actionType);
+};
+
+const _prevThreadLoad = window.loadReviews;
+window.loadReviews = async function() {
+  await _prevThreadLoad();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, idx) => {
+    const r = list[idx];
+    if (!r) return;
+    card.querySelectorAll('.admin-reply-box, .btn-reply-rev, .btn-quick-rev, .btn-client-reply').forEach(el => el.remove());
+    const thread = parseReviewThread(r.admin_reply);
+    if (thread.length > 0) {
+      const p = card.querySelector('p');
+      const threadHtml = thread.map(m => {
+        const isA = m.role === 'admin';
+        const bg = isA ? '#F9F6F0' : '#EFE9DF';
+        const border = isA ? '#C59B48' : '#78716C';
+        const title = isA ? '💬 Jaga-Studio Splotów' : ('↩️ ' + (m.author || r.author_name).replace(/</g, '&lt;'));
+        return '<div style="background:' + bg + ';border-left:3px solid ' + border + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:2px;"><strong style="color:' + (isA ? '#9a7328' : '#44403C') + ';">' + title + '</strong><span style="color:#888;">' + (m.date || '') + '</span></div><div style="white-space:pre-line;">' + String(m.text || '').replace(/</g, '&lt;') + '</div></div>';
+      }).join('');
+      if (p) p.insertAdjacentHTML('afterend', '<div class="admin-reply-box" style="margin:6px 0 10px 12px;">' + threadHtml + '</div>');
+    }
+    const bar = card.querySelector('div:last-child');
+    if (bar) {
+      if (isAdm) {
+        bar.insertAdjacentHTML('afterbegin', '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-right:auto;"><button type="button" class="btn-quick-rev" onclick="quickReplyReview(' + r.id + ')" style="background:#C59B48;color:#141110;border:none;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">⚡ Dziękuję / Prv</button><button type="button" class="btn-reply-rev" onclick="replyToReview(' + r.id + ', false)" style="background:#241F1C;color:#C59B48;border:1px solid #C59B48;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">💬 Odpisz</button></div>');
+      } else if (myIds.includes(r.id) && thread.length > 0) {
+        bar.insertAdjacentHTML('afterbegin', '<button type="button" class="btn-client-reply" onclick="replyToReview(' + r.id + ', true)" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-right:auto;">↩️ Odpowiedz</button>');
+      }
+    }
+  });
+};
