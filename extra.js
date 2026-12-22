@@ -1579,3 +1579,67 @@ window.saveContactSettings = async function() {
   applyContactData(phone, email);
   await sendReviewEmailAlert('System Jaga-Studio', 5, 'Aktywacja powiadomien dla nowego adresu: ' + email, true);
 };
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest) {
+  const targetEmail = await getActiveNotifyEmail();
+  const endpoint = 'https://formsubmit.co' + encodeURIComponent(targetEmail);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: isTest ? 'Aktywacja powiadomien - Jaga-Studio Splotow' : ('Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)'),
+        _captcha: 'false',
+        _template: 'table',
+        Autor: author,
+        Ocena: rating + '/5',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (isTest) {
+      alert('Wysłano na: ' + targetEmail + '\nStatus: ' + (data.success || res.status) + '\nSprawdź Gmaila (także zakładkę Oferty/Spam) i kliknij "Activate Form".');
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd połączenia: ' + e.message);
+  }
+};
+
+window.activateFormSubmitDirect = async function() {
+  const targetEmail = await getActiveNotifyEmail();
+  const f = document.createElement('form');
+  f.method = 'POST';
+  f.action = 'https://formsubmit.co' + encodeURIComponent(targetEmail);
+  f.target = '_blank';
+  const fields = { _subject: 'Aktywacja - Jaga-Studio Splotow', _captcha: 'false', Wiadomosc: 'Aktywacja dla: ' + targetEmail };
+  for (const [k, v] of Object.entries(fields)) {
+    const inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = k; inp.value = v;
+    f.appendChild(inp);
+  }
+  document.body.appendChild(f); f.submit(); f.remove();
+};
+
+window._lastKnownRevId = Number(localStorage.getItem('jaga_last_rev_id') || 0);
+window.pollNewReviewsFast = async function() {
+  if (typeof sb === 'undefined') return;
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess || !sess.session) return;
+  const { data: latest } = await sb.from('reviews').select('*').eq('is_spam', false).order('id', { ascending: false }).limit(1).maybeSingle();
+  if (!latest) return;
+  if (window._lastKnownRevId === 0) {
+    window._lastKnownRevId = latest.id;
+    localStorage.setItem('jaga_last_rev_id', String(latest.id));
+    return;
+  }
+  if (latest.id > window._lastKnownRevId) {
+    window._lastKnownRevId = latest.id;
+    localStorage.setItem('jaga_last_rev_id', String(latest.id));
+    await sendNativeAdminNotification(latest);
+    if (typeof loadReviews === 'function') loadReviews();
+  }
+};
+
+setInterval(pollNewReviewsFast, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNewReviewsFast(); });
