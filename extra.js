@@ -1210,3 +1210,52 @@ window.checkFullSiteBan = async function() {
 };
 
 checkFullSiteBan();
+
+window._plBadWords = JSON.parse(localStorage.getItem('jaga_badwords_cache') || '[]');
+(async () => {
+  try {
+    if (window._plBadWords.length > 50) return;
+    const urls = [
+      'https://githubusercontent.com',
+      'https://githubusercontent.com'
+    ];
+    let collected = new Set();
+    for (const u of urls) {
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const t = await r.text();
+        t.split(/\r?\n/).map(w => w.trim().toLowerCase()).filter(w => w.length >= 3).forEach(w => collected.add(w));
+      } catch (e) {}
+    }
+    if (collected.size > 0) {
+      window._plBadWords = [...collected];
+      localStorage.setItem('jaga_badwords_cache', JSON.stringify(window._plBadWords));
+    }
+  } catch (e) {}
+})();
+
+window.hasProfanity = function(text) {
+  const raw = String(text || '').toLowerCase();
+  const map = { 'ą':'a','ć':'c','ę':'e','ł':'l','ń':'n','ó':'o','ś':'s','ź':'z','ż':'z','4':'a','3':'e','1':'i','0':'o','5':'s','7':'t','@':'a','$':'s' };
+  const norm = raw.split('').map(c => map[c] || c).join('').replace(/[^a-z]/g, '');
+  const rx = /(kurw|chuj|huj|pierdol|pierdal|jebac|jebal|jebie|jebany|jebana|jebane|skurw|pizd|kutas|dziwk|szmat|sukinsyn|zjeb|pojeb|odpierd|wypierd|spierd|zapierd|rozpierd|wpierd|fuck|shit|bitch|cunt|asshole|whore)/;
+  if (rx.test(norm)) return true;
+  const words = raw.split(/[^a-ząćęłńóśźż0-9]+/).filter(Boolean);
+  if (window._plBadWords && window._plBadWords.length) {
+    for (const w of words) {
+      if (window._plBadWords.includes(w)) return true;
+    }
+  }
+  return false;
+};
+
+const _profDictSubmit = window.submitReview;
+window.submitReview = async function() {
+  const name = document.getElementById('revAuthor')?.value || '';
+  const comment = document.getElementById('revText')?.value || '';
+  if (hasProfanity(name) || hasProfanity(comment)) {
+    return alert('Opinia lub podpis zawiera niedozwolone słowa (wulgaryzmy). Popraw treść przed publikacją.');
+  }
+  await _profDictSubmit();
+};
