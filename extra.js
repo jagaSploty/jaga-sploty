@@ -215,3 +215,79 @@ setInterval(() => {
   const bar = document.getElementById('albumInlineActionBar');
   if (albSel && bar) syncAlbumInlineBar();
 }, 300);
+
+window.likePhoto = async function(id) {
+  let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const ph = allPhotos.find(x => x.id === id);
+  if (!ph) return;
+  if (liked.includes(id)) {
+    liked = liked.filter(x => x !== id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    const nextLikes = Math.max(0, Number(ph.likes || 0) - 1);
+    await sb.from('photos').update({ likes: nextLikes }).eq('id', id);
+  } else {
+    liked.push(id);
+    localStorage.setItem('jaga_likes', JSON.stringify(liked));
+    await sb.rpc('like_photo', { p_id: id });
+  }
+  await loadPhotos();
+};
+
+window.renderAlbum = function() {
+  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+  if (!tabs || !grid) return;
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const albums = ['Wszystkie', '👍 Ulubione', ...new Set(allPhotos.map(p => p.album_name))];
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';visibleCount=24;renderAlbum()">' + a + '</button>').join('');
+  const q = activeSearchQuery;
+  let flt = allPhotos;
+  if (q.length > 0) flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  else if (currentAlbum === '👍 Ulubione') flt = allPhotos.filter(p => liked.includes(p.id));
+  else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
+  const shw = flt.slice(0, visibleCount);
+  lbList = flt.map(p => p.image_url);
+  let out = shw.length ? shw.map((p, i) => {
+    const isL = liked.includes(p.id);
+    const btnStyle = isL ? 'background:#dc2626 !important;color:#fff !important;border-color:#dc2626 !important;box-shadow:0 0 10px rgba(220,38,38,0.6);' : '';
+    return '<div class="album-item"><img src="' + p.image_url + '" loading="lazy" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">Nr ' + p.photo_number + ' • ' + p.album_name + '</span><button class="btn-like ' + (isL ? 'liked' : '') + '" style="' + btnStyle + '" onclick="likePhoto(' + p.id + ')">👍 ' + p.likes + '</button></div>' + (p.description ? '<div style="padding:0 12px 12px;font-size:0.83rem;color:#ddd;">' + p.description + '</div>' : '') + '</div>';
+  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.') + '</p>';
+  if (flt.length > visibleCount) out += '<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaż więcej (' + shw.length + ' z ' + flt.length + ')</button></div>';
+  grid.innerHTML = out;
+};
+
+window.openLightbox = function(i) {
+  if (!lbList || !lbList.length) return;
+  const startIdx = (i + lbList.length) % lbList.length;
+  let box = document.getElementById('jagaZoomBox');
+  if (!box) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="jagaZoomBox" style="display:none;position:fixed;inset:0;background:#141110;z-index:99999;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:60px 12px 40px 12px;"><button onclick="closeJagaFeed()" style="position:fixed;top:12px;right:14px;background:#d4af37;color:#141110;border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:15px;z-index:100001;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;">✕ Zamknij</button><div id="jagaFeedList" style="max-width:650px;margin:0 auto;display:flex;flex-direction:column;gap:24px;"></div></div>');
+    box = document.getElementById('jagaZoomBox');
+  }
+  const feed = document.getElementById('jagaFeedList');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  feed.innerHTML = lbList.map((url, idx) => {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
+    const isLiked = ph && liked.includes(ph.id);
+    return '<div id="feed-item-' + idx + '" style="background:#1e1916;border:1px solid rgba(212,175,55,0.4);border-radius:12px;overflow:hidden;"><img src="' + url + '" style="width:100%;max-height:78vh;object-fit:contain;display:block;background:#0e0c0b;"><div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(212,175,55,0.2);"><strong style="color:#d4af37;font-size:15px;">' + (ph ? 'Nr ' + ph.photo_number + ' • ' + ph.album_name : '') + '</strong>' + (ph ? '<button onclick="likePhotoFromFeed(' + ph.id + ', this)" style="background:' + (isLiked?'#dc2626':'rgba(212,175,55,0.15)') + ';color:' + (isLiked?'#fff':'#d4af37') + ';border:1px solid ' + (isLiked?'#dc2626':'#d4af37') + ';border-radius:20px;padding:4px 12px;font-weight:700;cursor:pointer;">👍 ' + ph.likes + '</button>' : '') + '</div>' + (ph && ph.description ? '<div style="padding:0 14px 12px;color:#eee;font-size:14px;line-height:1.4;">' + ph.description + '</div>' : '') + '</div>';
+  }).join('');
+  box.style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => { const t = document.getElementById('feed-item-' + startIdx); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 30);
+};
+
+window.likePhotoFromFeed = async function(id, btn) {
+  await likePhoto(id);
+  const ph = allPhotos.find(x => x.id === id);
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const isL = liked.includes(id);
+  if (ph && btn) {
+    btn.style.background = isL ? '#dc2626' : 'rgba(212,175,55,0.15)';
+    btn.style.borderColor = isL ? '#dc2626' : '#d4af37';
+    btn.style.color = isL ? '#fff' : '#d4af37';
+    btn.innerText = '👍 ' + ph.likes;
+  }
+};
+
+window.addEventListener('load', () => {
+  if (typeof renderAlbum === 'function' && typeof allPhotos !== 'undefined' && allPhotos.length) renderAlbum();
+});
