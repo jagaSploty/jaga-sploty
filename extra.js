@@ -1458,3 +1458,72 @@ window.sendReviewEmailAlert = async function(author, rating, comment, isTest) {
     if (isTest) alert('Błąd połączenia: ' + e.message);
   }
 };
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest) {
+  let targetEmail = 'adziuniek@gmail.com';
+  try {
+    if (typeof sb !== 'undefined') {
+      const { data: st } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+      if (st && st.contact_email && st.contact_email.includes('@')) targetEmail = st.contact_email.trim();
+    }
+  } catch (e) {}
+  const endpoint = 'https://' + 'formsubmit.co' + '/ajax/' + encodeURIComponent(targetEmail);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: isTest ? 'Test powiadomien - Jaga-Studio Splotow' : ('Nowa opinia na stronie Jaga-Studio Splotow (' + rating + '/5)'),
+        _captcha: 'false',
+        _template: 'table',
+        Autor: author,
+        Ocena: rating + '/5',
+        Tresc_opinii: comment,
+        Strona: 'https://jaga-sploty.pl'
+      })
+    });
+    if (isTest) {
+      const txt = await res.text();
+      alert('Wysłano na: ' + targetEmail + '\nStatus: ' + res.status + '\nOdpowiedź: ' + txt);
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd wysyłki: ' + e.message);
+  }
+};
+
+window.submitReview = async function() {
+  if (typeof checkFullSiteBan === 'function' && await checkFullSiteBan()) return;
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  if (typeof hasProfanity === 'function' && (hasProfanity(name) || hasProfanity(comment))) {
+    return alert('Opinia lub podpis zawiera niedozwolone słowa (wulgaryzmy). Popraw treść przed publikacją.');
+  }
+  if (!window._editingRevId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+  }
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+  const fp = (typeof getClientFingerprint === 'function') ? getClientFingerprint() : 'DEV-UNKNOWN';
+  if (window._editingRevId) {
+    const { error } = await sb.from('reviews').update({ author_name: name, rating, comment }).eq('id', window._editingRevId);
+    if (btn) { btn.disabled = false; btn.innerText = 'Zapisz zmiany'; }
+    if (error) return alert('Błąd zapisu: ' + error.message);
+    window._editingRevId = null;
+    await loadReviews();
+    return alert('Twoja opinia została zaktualizowana!');
+  }
+  const { data: ins, error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: fp, is_spam: false }).select('id').single();
+  if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+  if (ins && ins.id) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+  }
+  await sendReviewEmailAlert(name, rating, comment, false);
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
