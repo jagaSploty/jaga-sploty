@@ -1259,3 +1259,101 @@ window.submitReview = async function() {
   }
   await _profDictSubmit();
 };
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+window.syncAdminDeviceSession = async function() {
+  if (typeof sb === 'undefined') return false;
+  const { data: sess } = await sb.auth.getSession();
+  const hw = getClientFingerprint();
+  if (!sess || !sess.session) {
+    if (window._jagaPushChannel) { sb.removeChannel(window._jagaPushChannel); window._jagaPushChannel = null; }
+    return false;
+  }
+  const { data: allDevs } = await sb.from('admin_devices').select('*').order('created_at', { ascending: true });
+  const list = allDevs || [];
+  if (!list.find(d => d.device_hw === hw)) {
+    if (list.length >= 3) {
+      alert('Osiągnięto limit maksymalnie 3 zalogowanych urządzeń Admina! Wyloguj jedno ze starych urządzeń.');
+      await sb.auth.signOut();
+      location.reload();
+      return false;
+    }
+    const label = (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer') + ' (' + new Date().toLocaleDateString('pl-PL') + ')';
+    await sb.from('admin_devices').insert({ device_hw: hw, device_label: label });
+  }
+  if (typeof renderAdminDevicesList === 'function') renderAdminDevicesList();
+  return true;
+};
+
+window.removeAdminPushDevice = async function(id, hw) {
+  if (!confirm('Odłączyć to urządzenie Admina?')) return;
+  await sb.from('admin_devices').delete().eq('id', id);
+  if (hw === getClientFingerprint()) { await sb.auth.signOut(); location.reload(); return; }
+  if (typeof renderAdminDevicesList === 'function') renderAdminDevicesList();
+};
+
+window.renderAdminDevicesList = async function() {
+  const box = document.getElementById('adminDevicesListBox');
+  if (!box || typeof sb === 'undefined') return;
+  const { data } = await sb.from('admin_devices').select('*').order('created_at', { ascending: true });
+  const myHw = getClientFingerprint();
+  box.innerHTML = (data && data.length) ? data.map(d => '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:6px;background:#141110;font-size:13px;"><span>📱 <strong>' + d.device_label + '</strong>' + (d.device_hw === myHw ? ' <span style="color:#4ade80;">(To urządzenie)</span>' : '') + '</span><button type="button" onclick="removeAdminPushDevice(' + d.id + ',\'' + d.device_hw + '\')" style="background:#7f1d1d;color:#fff;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;">Wyloguj</button></div>').join('') : '<p style="color:#888;font-size:13px;">Brak aktywnych urządzeń.</p>';
+};
+
+window.sendNativeAdminNotification = async function(rev) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const title = 'Nowa opinia: ' + rev.author_name + ' (' + (rev.rating || 5) + '/5 ★)';
+  const opts = { body: rev.comment, tag: 'jaga-rev-' + rev.id, renotify: true };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg && reg.showNotification) { await reg.showNotification(title, opts); return; }
+  } catch (e) {}
+  try { new Notification(title, opts); } catch (e) {}
+};
+
+window.enableBrowserPushPermission = async function() {
+  if (!('Notification' in window)) return alert('Ta przeglądarka nie obsługuje powiadomień.');
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    await sendNativeAdminNotification({ id: 0, author_name: 'Test', rating: 5, comment: 'Powiadomienia o nowych opiniach działają!' });
+  } else {
+    alert('Zezwól na powiadomienia w ustawieniach przeglądarki.');
+  }
+};
+
+window.initAdminRealtimePush = async function() {
+  const ok = await syncAdminDeviceSession();
+  if (!ok || window._jagaPushChannel) return;
+  window._jagaPushChannel = sb.channel('jaga-reviews-silent-push')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reviews' }, async payload => {
+      const { data: sess } = await sb.auth.getSession();
+      if (!sess || !sess.session) return;
+      if (payload && payload.new && !payload.new.is_spam) {
+        await sendNativeAdminNotification(payload.new);
+        if (typeof loadReviews === 'function') loadReviews();
+      }
+    })
+    .subscribe();
+};
+
+window.addEventListener('load', () => {
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('btnEnableAdminPush')) {
+    lockTab.insertAdjacentHTML('beforeend', '<hr style="border-color:rgba(212,175,55,0.3);margin:25px 0;"><h3>🔔 Powiadomienia o opiniach (zalogowane urządzenia: max 3)</h3><p style="font-size:13px;color:#bbb;margin-bottom:10px;">Powiadomienia przychodzą na pasek telefonu/komputera tylko gdy jesteś zalogowany jako Admin. Wylogowanie wyłącza powiadomienia.</p><button type="button" id="btnEnableAdminPush" onclick="enableBrowserPushPermission()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;margin-bottom:12px;">🔔 Zezwól na powiadomienia na tym urządzeniu</button><div id="adminDevicesListBox"></div>');
+  }
+  if (typeof sb !== 'undefined') {
+    sb.auth.onAuthStateChange(async (ev) => {
+      if (ev === 'SIGNED_OUT') {
+        const hw = getClientFingerprint();
+        try { await sb.from('admin_devices').delete().eq('device_hw', hw); } catch (e) {}
+        if (window._jagaPushChannel) { sb.removeChannel(window._jagaPushChannel); window._jagaPushChannel = null; }
+      } else if (ev === 'SIGNED_IN') {
+        initAdminRealtimePush();
+      }
+    });
+  }
+  initAdminRealtimePush();
+});
