@@ -1055,3 +1055,82 @@ window.checkFullSiteBan = async function() {
 };
 
 checkFullSiteBan();
+
+window.getClientFingerprint = function() {
+  let id = localStorage.getItem('jaga_fp_id');
+  if (!id) {
+    const m = document.cookie.match(/jaga_fp_id=([^;]+)/);
+    if (m) id = m[1];
+  }
+  if (!id) {
+    id = 'DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+  }
+  localStorage.setItem('jaga_fp_id', id);
+  document.cookie = 'jaga_fp_id=' + id + ';path=/;max-age=31536000';
+  return id;
+};
+
+window.checkFullSiteBan = async function() {
+  if (typeof sb === 'undefined') return false;
+  try {
+    const { data: sess } = await sb.auth.getSession();
+    if (sess && sess.session) return false;
+    const fp = getClientFingerprint();
+    const { data } = await sb.from('blacklist').select('id').eq('ip_or_id', fp).limit(1);
+    if (data && data.length > 0) {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;background:#0e0c0b;color:#d4af37;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:999999;font-family:sans-serif;"><h2 style="margin-bottom:12px;">Dostęp zablokowany</h2><p style="color:#aaa;max-width:420px;">Twój dostęp do strony Jaga-Studio Splotów został trwale zablokowany przez administratora.</p></div>';
+      return true;
+    }
+  } catch (e) {}
+  return false;
+};
+
+window.submitReview = async function() {
+  if (await checkFullSiteBan()) return;
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  if (!window._editingRevId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+  }
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+  const fp = getClientFingerprint();
+  if (window._editingRevId) {
+    const { error } = await sb.from('reviews').update({ author_name: name, rating, comment }).eq('id', window._editingRevId);
+    if (btn) { btn.disabled = false; btn.innerText = 'Zapisz zmiany'; }
+    if (error) return alert('Błąd zapisu: ' + error.message);
+    window._editingRevId = null;
+    await loadReviews();
+    return alert('Twoja opinia została zaktualizowana!');
+  }
+  const { data: ins, error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: fp, is_spam: false }).select('id').single();
+  if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+  if (ins && ins.id) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+  }
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
+
+window.markReviewSpam = async function(id, fp) {
+  if (!confirm('Zablokować całkowicie tego klienta (' + fp + ') i przenieść wszystkie jego opinie do SPAMU?')) return;
+  if (fp && fp !== 'nieznane' && fp !== '?') {
+    await sb.from('reviews').update({ is_spam: true }).eq('author_ip', fp);
+    const { data: ex } = await sb.from('blacklist').select('id').eq('ip_or_id', fp).maybeSingle();
+    if (!ex) await sb.from('blacklist').insert({ ip_or_id: fp, reason: 'Spam w opiniach' });
+  } else {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', id);
+  }
+  await loadReviews();
+  if (typeof loadSpamReviews === 'function') loadSpamReviews();
+  if (typeof loadBlacklist === 'function') loadBlacklist();
+  alert('Klient zablokowany, a wszystkie jego opinie przeniesione do SPAMU!');
+};
+
+setInterval(() => { checkFullSiteBan(); }, 3000);
