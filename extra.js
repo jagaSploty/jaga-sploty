@@ -1821,3 +1821,55 @@ window.submitReview = async function() {
     if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
   }
 };
+
+window._isSubmittingRev = false;
+window.submitReview = async function() {
+  if (window._isSubmittingRev) return;
+  if (typeof checkFullSiteBan === 'function' && await checkFullSiteBan()) return;
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const rating = Number(document.getElementById('revRating')?.value || 5);
+  const comment = document.getElementById('revText')?.value.trim();
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+  if (typeof hasProfanity === 'function' && (hasProfanity(name) || hasProfanity(comment))) {
+    return alert('Opinia lub podpis zawiera niedozwolone słowa (wulgaryzmy). Popraw treść przed publikacją.');
+  }
+  const editId = window._editingRevId;
+  if (!editId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+  }
+  window._isSubmittingRev = true;
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+  try {
+    if (editId) {
+      const { error } = await sb.from('reviews').update({ author_name: name, rating, comment }).eq('id', editId);
+      if (error) return alert('Błąd zapisu: ' + error.message);
+      window._editingRevId = null;
+      const box = document.getElementById('revFormBox');
+      if (box) box.style.display = 'none';
+      const localItem = (window._allReviews || []).find(r => r.id === editId);
+      if (localItem) { localItem.author_name = name; localItem.rating = rating; localItem.comment = comment; }
+      await loadReviews();
+      sendReviewEmailAlert(name, rating, comment, false, 'edit');
+      alert('Twoja opinia została zaktualizowana!');
+      return;
+    }
+    const fp = (typeof getClientFingerprint === 'function') ? getClientFingerprint() : 'DEV-UNKNOWN';
+    const { data: ins, error } = await sb.from('reviews').insert({ author_name: name, rating, comment, author_ip: fp, is_spam: false }).select('id').single();
+    if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+    if (ins && ins.id) {
+      const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+      if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+    }
+    const box = document.getElementById('revFormBox');
+    if (box) box.style.display = 'none';
+    await loadReviews();
+    sendReviewEmailAlert(name, rating, comment, false, 'new');
+    alert('Dziękujemy za dodanie opinii!');
+  } finally {
+    window._isSubmittingRev = false;
+    if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  }
+};
