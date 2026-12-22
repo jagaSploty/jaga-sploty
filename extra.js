@@ -1924,3 +1924,71 @@ window.toggleReviewForm = function(editId) {
   document.getElementById('btnSendReview').innerText = 'Opublikuj opinię';
   box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
 };
+
+window.replyToReview = async function(id) {
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const txt = prompt('Odpowiedź Jaga-Studio Splotów pod opinią od ' + rev.author_name + ' (zostaw puste, aby usunąć odpowiedź):', rev.admin_reply || '');
+  if (txt === null) return;
+  const val = txt.trim() || null;
+  const { error } = await sb.from('reviews').update({ admin_reply: val }).eq('id', id);
+  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+  rev.admin_reply = val;
+  await loadReviews();
+};
+
+window.deleteOwnReview = async function(id) {
+  if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  const { error } = await sb.from('reviews').delete().eq('id', id);
+  if (error) return alert('Nie udało się usunąć opinii: ' + error.message);
+  let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  myIds = myIds.filter(x => x !== id);
+  localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+  if (rev) await sendReviewEmailAlert(rev.author_name, rev.rating || 5, rev.comment, false, 'delete');
+  await loadReviews();
+  alert('Twoja opinia została usunięta.');
+};
+
+const _prevSubmitWait = window.submitReview;
+window.submitReview = async function() {
+  const wasEdit = !!window._editingRevId;
+  const origAlert = window.alert;
+  let pendingMsg = null;
+  window.alert = function(m) { pendingMsg = m; };
+  try {
+    await _prevSubmitWait();
+  } finally {
+    window.alert = origAlert;
+  }
+  if (pendingMsg) {
+    if (wasEdit && pendingMsg.includes('zaktualizowana')) {
+      const name = document.getElementById('revAuthor')?.value.trim() || '';
+      const rating = Number(document.getElementById('revRating')?.value || 5);
+      const comment = document.getElementById('revText')?.value.trim() || '';
+      await sendReviewEmailAlert(name, rating, comment, false, 'edit');
+    }
+    alert(pendingMsg);
+  }
+};
+
+const _prevLoadWithReply = window.loadReviews;
+window.loadReviews = async function() {
+  await _prevLoadWithReply();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, idx) => {
+    const r = list[idx];
+    if (!r) return;
+    if (r.admin_reply && !card.querySelector('.admin-reply-box')) {
+      const p = card.querySelector('p');
+      if (p) p.insertAdjacentHTML('afterend', '<div class="admin-reply-box" style="background:#F9F6F0;border-left:3px solid #C59B48;border-radius:6px;padding:10px 14px;margin:8px 0 10px 12px;font-size:0.9rem;color:#241C18;"><strong style="color:#9a7328;display:block;font-size:0.8rem;margin-bottom:3px;">💬 Odpowiedź Jaga-Studio Splotów:</strong><span style="white-space:pre-line;">' + r.admin_reply.replace(/</g, '&lt;') + '</span></div>');
+    }
+    if (isAdm && !card.querySelector('.btn-reply-rev')) {
+      const bar = card.querySelector('div:last-child');
+      if (bar) bar.insertAdjacentHTML('afterbegin', '<button type="button" class="btn-reply-rev" onclick="replyToReview(' + r.id + ')" style="background:#C59B48;color:#141110;border:none;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-right:auto;">💬 ' + (r.admin_reply ? 'Edytuj odpowiedź' : 'Odpowiedz') + '</button>');
+    }
+  });
+};
