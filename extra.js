@@ -840,3 +840,63 @@ window.loadReviews = async function() {
     btn.insertAdjacentHTML('beforebegin', '<button type="button" class="btn-del-rev-plain" onclick="deletePublicReview(' + m[1] + ')" style="background:#444;color:#fff;border:1px solid #777;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">🗑️ Usuń</button>');
   });
 };
+
+window.deleteOwnReview = async function(id) {
+  if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
+  const { error } = await sb.from('reviews').delete().eq('id', id);
+  if (error) return alert('Nie udało się usunąć opinii: ' + error.message);
+  let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  myIds = myIds.filter(x => x !== id);
+  localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+  await loadReviews();
+};
+
+const _baseToggleForm = window.toggleReviewForm;
+window.toggleReviewForm = function(editId) {
+  if (!editId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) {
+      return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+    }
+  }
+  _baseToggleForm(editId);
+};
+
+const _baseSubmitRev = window.submitReview;
+window.submitReview = async function() {
+  if (!window._editingRevId) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const activeMine = (window._allReviews || []).filter(r => myIds.includes(r.id));
+    if (activeMine.length >= 3) {
+      return alert('Osiągnięto limit maksymalnie 3 opinii.\nMożesz edytować lub usunąć jedną ze swoich poprzednich opinii.');
+    }
+  }
+  await _baseSubmitRev();
+};
+
+window.markReviewSpam = async function(id, ip) {
+  if (!confirm('Przenieść WSZYSTKIE opinie tego klienta do SPAMU i zablokować adres IP (' + ip + ')?')) return;
+  if (ip && ip !== 'nieznane') {
+    await sb.from('reviews').update({ is_spam: true }).eq('author_ip', ip);
+    const { data: ex } = await sb.from('blacklist').select('id').eq('ip_or_id', ip).maybeSingle();
+    if (!ex) await sb.from('blacklist').insert({ ip_or_id: ip, reason: 'Spam w opiniach' });
+  } else {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', id);
+  }
+  await loadReviews();
+  if (typeof loadSpamReviews === 'function') loadSpamReviews();
+  if (typeof loadBlacklist === 'function') loadBlacklist();
+  alert('Wszystkie opinie tego klienta trafiły do SPAMU, a IP zostało zablokowane!');
+};
+
+const _prevLoadRev2 = window.loadReviews;
+window.loadReviews = async function() {
+  await _prevLoadRev2();
+  document.querySelectorAll('#opinieMount button[onclick^="toggleReviewForm("]').forEach(editBtn => {
+    if (editBtn.parentElement.querySelector('.btn-del-own-rev')) return;
+    const m = editBtn.getAttribute('onclick').match(/toggleReviewForm\((\d+)\)/);
+    if (!m) return;
+    editBtn.insertAdjacentHTML('afterend', '<button type="button" class="btn-del-own-rev" onclick="deleteOwnReview(' + m[1] + ')" style="background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">🗑️ Usuń</button>');
+  });
+};

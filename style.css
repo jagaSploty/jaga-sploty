@@ -215,34 +215,46 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 @media (max-width: 768px) {
   .back-link, a[onclick*="showPage('home')"].btn-back { display: none !important; }
 }
-/* === WSZYSTKIE ZAKLADKI WIDOCZNE NA TELEFONIE === */
+
+/* === TELEFON: TYLKO ALBUM I ADMIN NA GORZE (50/50) === */
 @media (max-width: 900px) {
   header .container, .navbar .container, nav .container {
     flex-direction: column !important;
-    align-items: center !important;
-    gap: 10px !important;
-    padding-top: 10px !important;
-    padding-bottom: 10px !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+  }
+  header .logo, .brand, nav .logo {
+    text-align: center !important;
   }
   nav ul, .nav-links, .nav-menu {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    gap: 6px !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
     width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
   }
   nav ul li, .nav-links li, .nav-menu li {
-    display: inline-flex !important;
-    margin: 0 !important;
+    display: none !important;
   }
-  nav ul li a, .nav-links a, .nav-menu a {
-    display: inline-block !important;
-    padding: 6px 10px !important;
-    font-size: 13px !important;
-    border: 1px solid rgba(197, 155, 72, 0.45) !important;
+  nav ul li:has(#nav-album), nav ul li:has(#nav-admin),
+  .nav-links li:has(#nav-album), .nav-links li:has(#nav-admin) {
+    display: flex !important;
+    width: 100% !important;
+  }
+  #nav-album, #nav-admin {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    padding: 9px 10px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    border: 1px solid #C59B48 !important;
     border-radius: 8px !important;
-    background: rgba(255, 255, 255, 0.03) !important;
+    background: rgba(197, 155, 72, 0.1) !important;
+    color: #F9F6F0 !important;
+    text-align: center !important;
   }
 }
