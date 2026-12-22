@@ -795,3 +795,5 @@ window.submitReview = async function() {
   await loadReviews();
   alert('Dziękujemy za dodanie opinii!');
 };
+
+setTimeout(() => { if (typeof loadReviews === 'function') loadReviews(); }, 300);
