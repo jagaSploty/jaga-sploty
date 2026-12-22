@@ -1193,3 +1193,20 @@ window.markReviewSpam = async function(id, rawTag) {
 
 setInterval(() => { checkFullSiteBan(); }, 2000);
 checkFullSiteBan();
+
+window.checkFullSiteBan = async function() {
+  if (typeof sb === 'undefined') return false;
+  try {
+    const { data: sess } = await sb.auth.getSession();
+    if (sess && sess.session) return false;
+    const hw = getClientFingerprint();
+    const { data: isBanned } = await sb.rpc('check_am_i_banned', { p_hw: hw });
+    if (isBanned === true) {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;background:#0e0c0b;color:#d4af37;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:999999;font-family:sans-serif;"><h2 style="margin-bottom:12px;">Dostęp zablokowany</h2><p style="color:#aaa;max-width:420px;">Twój dostęp do strony Jaga-Studio Splotów został trwale zablokowany przez administratora.</p></div>';
+      return true;
+    }
+  } catch (e) {}
+  return false;
+};
+
+checkFullSiteBan();
