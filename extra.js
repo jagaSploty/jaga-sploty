@@ -820,3 +820,23 @@ setInterval(() => {
   const m = document.getElementById('opinieMount');
   if (m && !m.innerHTML.trim() && typeof loadReviews === 'function') loadReviews();
 }, 300);
+
+window.deletePublicReview = async function(id) {
+  if (!confirm('Czy na pewno usunąć tę opinię (bez blokowania IP)?')) return;
+  const { error } = await sb.from('reviews').delete().eq('id', id);
+  if (error) return alert('Błąd usuwania: ' + error.message);
+  await loadReviews();
+};
+
+const _origLoadReviews = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviews();
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess.session) return;
+  document.querySelectorAll('#opinieMount button[onclick^="markReviewSpam("]').forEach(btn => {
+    if (btn.parentElement.querySelector('.btn-del-rev-plain')) return;
+    const m = btn.getAttribute('onclick').match(/markReviewSpam\((\d+)/);
+    if (!m) return;
+    btn.insertAdjacentHTML('beforebegin', '<button type="button" class="btn-del-rev-plain" onclick="deletePublicReview(' + m[1] + ')" style="background:#444;color:#fff;border:1px solid #777;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">🗑️ Usuń</button>');
+  });
+};
