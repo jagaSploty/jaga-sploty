@@ -541,3 +541,56 @@ window.likePhotoFromFeed = async function(id, btn) {
   const svgThumb = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + thumbColor + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
   if (ph && btn) { btn.style.color = numColor; btn.innerHTML = svgThumb + '<span>' + ph.likes + '</span>'; }
 };
+
+window.renderAlbum = function() {
+  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+  if (!tabs || !grid) return;
+  grid.style.setProperty('align-items', 'stretch', 'important');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const favTab = '\uD83D\uDC4D Ulubione';
+  const albums = ['Wszystkie', favTab, ...new Set(allPhotos.map(p => p.album_name))];
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';visibleCount=24;renderAlbum()">' + a + '</button>').join('');
+  const q = activeSearchQuery;
+  let flt = allPhotos;
+  if (q.length > 0) flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  else if (currentAlbum === favTab) flt = allPhotos.filter(p => liked.includes(p.id));
+  else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
+  const shw = flt.slice(0, visibleCount);
+  lbList = flt.map(p => p.image_url);
+  const flatBtn = 'background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
+  let out = shw.length ? shw.map((p, i) => {
+    const isL = liked.includes(p.id);
+    const tc = isL ? '#facc15' : '#8a827a';
+    const nc = isL ? '#facc15' : '#C8BFB6';
+    const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+    const descHtml = (p.description && p.description.trim()) ? p.description : '';
+    return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" loading="lazy" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">Nr ' + p.photo_number + ' • ' + p.album_name + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + descHtml + '</div></div>';
+  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjec w wybranym albumie.') + '</p>';
+  if (flt.length > visibleCount) out += '<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaz wiecej (' + shw.length + ' z ' + flt.length + ')</button></div>';
+  grid.innerHTML = out;
+};
+
+window.openLightbox = function(i) {
+  if (!lbList || !lbList.length) return;
+  const startIdx = (i + lbList.length) % lbList.length;
+  let box = document.getElementById('jagaZoomBox');
+  if (!box) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="jagaZoomBox" style="display:none;position:fixed;inset:0;background:#141110;z-index:99999;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:60px 12px 40px 12px;"><button onclick="closeJagaFeed()" style="position:fixed;top:12px;right:14px;background:#d4af37;color:#141110;border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:15px;z-index:100001;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;">✕ Zamknij</button><div id="jagaFeedList" style="max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:24px;"></div></div>');
+    box = document.getElementById('jagaZoomBox');
+  }
+  const feed = document.getElementById('jagaFeedList');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const flatBtn = 'background:transparent;border:none;outline:none;box-shadow:none;padding:4px 6px;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;';
+  feed.innerHTML = lbList.map((url, idx) => {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
+    const isL = ph && liked.includes(ph.id);
+    const tc = isL ? '#facc15' : '#8a827a';
+    const nc = isL ? '#facc15' : '#C8BFB6';
+    const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+    const desc = (ph && ph.description && ph.description.trim()) ? ph.description : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
+    return '<div id="feed-item-' + idx + '" style="background:#1e1916;border:1px solid rgba(212,175,55,0.4);border-radius:12px;overflow:hidden;"><div style="display:flex;align-items:stretch;background:#0e0c0b;"><div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;"><img src="' + url + '" style="width:100%;max-height:76vh;object-fit:contain;display:block;"></div><div style="width:clamp(135px,34%,280px);flex-shrink:0;border-left:1px solid rgba(212,175,55,0.3);background:#181412;padding:12px;overflow-y:auto;max-height:76vh;color:#eee;font-size:14px;line-height:1.45;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:#d4af37;margin-bottom:6px;font-weight:700;">Opis</div>' + desc + '</div></div><div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(212,175,55,0.2);"><strong style="color:#d4af37;font-size:15px;">' + (ph ? 'Nr ' + ph.photo_number + ' • ' + ph.album_name : '') + '</strong>' + (ph ? '<button type="button" onfocus="this.blur()" onclick="likePhotoFromFeed(' + ph.id + ', this)" style="' + flatBtn + 'color:' + nc + ';">' + svg + '<span>' + ph.likes + '</span></button>' : '') + '</div></div>';
+  }).join('');
+  box.style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => { const t = document.getElementById('feed-item-' + startIdx); if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 30);
+};
