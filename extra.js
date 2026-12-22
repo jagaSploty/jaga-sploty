@@ -212,3 +212,115 @@ window.addEventListener('load', () => {
     setTimeout(refreshAlbumManager, 800);
   }
 });
+
+// === MODUL: PRZENOSZENIE ZDJEC MIEDZY FOLDERAMI ===
+window.movePhoto = function(id, oldA) {
+  let modal = document.getElementById('jagaMoveModal');
+  if (!modal) {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="jagaMoveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100005;align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#1e1916;border:1px solid #d4af37;border-radius:12px;padding:22px;max-width:400px;width:100%;color:#fff;">
+          <h4 style="margin:0 0 12px 0;color:#d4af37;">Przenieś zdjęcie do innego folderu</h4>
+          <select id="jagaMoveSelect" onchange="document.getElementById('jagaMoveNewInp').style.display=(this.value==='__NEW__'?'block':'none')" style="width:100%;padding:11px;border-radius:8px;background:#141110;color:#fff;border:1px solid #d4af37;margin-bottom:10px;"></select>
+          <input type="text" id="jagaMoveNewInp" placeholder="Nazwa nowego folderu..." style="display:none;width:100%;padding:11px;border-radius:8px;background:#141110;color:#fff;border:1px solid #d4af37;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button type="button" id="jagaMoveConfirmBtn" style="flex:1;padding:10px;border-radius:8px;border:none;background:#d4af37;color:#141110;font-weight:700;cursor:pointer;">Przenieś</button>
+            <button type="button" onclick="document.getElementById('jagaMoveModal').style.display='none'" style="flex:1;padding:10px;border-radius:8px;border:1px solid #666;background:transparent;color:#ccc;cursor:pointer;">Anuluj</button>
+          </div>
+        </div>
+      </div>
+    `);
+    modal = document.getElementById('jagaMoveModal');
+  }
+  const raw = [...new Set(['Ogólny', ...allPhotos.map(x => x.album_name)])].filter(Boolean);
+  const albums = (typeof sortWithOgolnyFirst === 'function') ? sortWithOgolnyFirst(raw) : raw.sort();
+  const sel = document.getElementById('jagaMoveSelect');
+  const inp = document.getElementById('jagaMoveNewInp');
+  sel.innerHTML = albums.map(a => `<option value="${a}" ${a===oldA?'selected':''}>📁 ${a}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy folder...</option>';
+  inp.style.display = 'none'; inp.value = '';
+  modal.style.display = 'flex';
+  document.getElementById('jagaMoveConfirmBtn').onclick = async () => {
+    const target = (sel.value === '__NEW__') ? inp.value.trim() : sel.value;
+    if (!target) return alert('Wpisz nazwę nowego folderu!');
+    if (target === oldA) { modal.style.display = 'none'; return; }
+    const { error } = await sb.from('photos').update({ album_name: target }).eq('id', id);
+    if (error) return alert('Błąd przenoszenia: ' + error.message);
+    modal.style.display = 'none';
+    await loadPhotos(target);
+  };
+};
+
+// === MODUL: LISTA AKCJI POD WYBOREM ALBUMU ===
+window.handleAlbumInlineAction = async function(sel) {
+  const act = sel.value;
+  sel.value = '';
+  const albSel = document.getElementById('albumSelect');
+  const alb = albSel ? albSel.value : '';
+  if (!alb || alb === '__NEW__') return alert('Najpierw wybierz istniejący album z listy powyżej!');
+
+  if (act === 'rename') {
+    if (alb === 'Ogólny') return alert('Album systemowy "Ogólny" nie podlega zmianie nazwy.');
+    const n = prompt('Nowa nazwa dla albumu "' + alb + '":', alb);
+    if (!n || !n.trim() || n.trim() === alb) return;
+    const { error } = await sb.from('photos').update({ album_name: n.trim() }).eq('album_name', alb);
+    if (error) return alert('Błąd: ' + error.message);
+    if (typeof currentAlbum !== 'undefined' && currentAlbum === alb) currentAlbum = n.trim();
+    await loadPhotos(n.trim());
+    alert('Zmieniono nazwę albumu na: ' + n.trim());
+  } else if (act === 'delete') {
+    if (alb === 'Ogólny') return alert('Album systemowy "Ogólny" nie może zostać usunięty.');
+    const items = allPhotos.filter(x => x.album_name === alb);
+    if (!confirm('Usunąć cały album "' + alb + '" wraz ze wszystkimi zdjęciami (' + items.length + ' szt.)?')) return;
+    const paths = items.map(x => x.storage_path).filter(Boolean);
+    if (paths.length) await sb.storage.from('album-photos').remove(paths);
+    const { error } = await sb.from('photos').delete().eq('album_name', alb);
+    if (error) return alert('Błąd: ' + error.message);
+    if (typeof currentAlbum !== 'undefined' && currentAlbum === alb) currentAlbum = 'Wszystkie';
+    await loadPhotos();
+    alert('Usunięto album: ' + alb);
+  } else if (act === 'desc') {
+    const sample = allPhotos.find(x => x.album_name === alb);
+    const d = prompt('Wspólna legenda / opis dla wszystkich zdjęć w albumie "' + alb + '" (zostaw puste, aby wyczyścić):', sample?.description || '');
+    if (d === null) return;
+    const { error } = await sb.from('photos').update({ description: d.trim() }).eq('album_name', alb);
+    if (error) return alert('Błąd zapisu opisu: ' + error.message);
+    await loadPhotos(alb);
+    alert('Zaktualizowano opis dla całego albumu: ' + alb);
+  }
+};
+
+window.syncAlbumInlineBar = function() {
+  const albSel = document.getElementById('albumSelect');
+  const bar = document.getElementById('albumInlineActionBar');
+  if (!albSel || !bar) return;
+  const val = albSel.value;
+  bar.style.display = (val && val !== '__NEW__') ? 'block' : 'none';
+  const isSys = (val === 'Ogólny');
+  const optRen = bar.querySelector('option[value="rename"]');
+  const optDel = bar.querySelector('option[value="delete"]');
+  if (optRen) optRen.disabled = isSys;
+  if (optDel) optDel.disabled = isSys;
+};
+
+setInterval(() => {
+  const oldBox = document.getElementById('manageAlbumBox');
+  if (oldBox) oldBox.remove();
+  const oldDesc = document.getElementById('newPhotoDesc');
+  if (oldDesc && oldDesc.closest('.form-group')) oldDesc.closest('.form-group').style.display = 'none';
+
+  const albSel = document.getElementById('albumSelect');
+  if (albSel && !document.getElementById('albumInlineActionBar')) {
+    albSel.insertAdjacentHTML('afterend', `
+      <div id="albumInlineActionBar" style="margin-bottom:10px;">
+        <select id="albumInlineActionSelect" onchange="handleAlbumInlineAction(this)" style="width:100%;padding:10px;border-radius:8px;background:#26201c;color:#d4af37;border:1px dashed #d4af37;font-weight:600;cursor:pointer;">
+          <option value="">⚙️ Opcje dla wybranego folderu (Zmień nazwę / Usuń / Opis)...</option>
+          <option value="rename">✏️ Zmień nazwę tego folderu</option>
+          <option value="desc">📝 Edytuj wspólną legendę / opis folderu</option>
+          <option value="delete">🗑️ Usuń cały ten folder ze zdjęciami</option>
+        </select>
+      </div>
+    `);
+    albSel.addEventListener('change', syncAlbumInlineBar);
+    syncAlbumInlineBar();
+  }
+}, 400);
