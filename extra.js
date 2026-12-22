@@ -2104,3 +2104,94 @@ window.loadReviews = async function() {
     }
   });
 };
+
+window.sendReviewEmailAlert = async function(author, rating, comment, isTest, actionType) {
+  const targetEmail = await getActiveNotifyEmail();
+  const endpoint = 'https://formsubmit.co' + encodeURIComponent(targetEmail);
+  const mapTitle = {
+    new: 'Nowa opinia (' + rating + '/5) - Jaga-Studio Splotow',
+    edit: 'EDYCJA opinii (' + rating + '/5) - Jaga-Studio Splotow',
+    delete: 'USUNIECIE opinii przez klienta - Jaga-Studio Splotow',
+    reply: 'ODPOWIEDZ w watku opinii - Jaga-Studio Splotow'
+  };
+  const subj = isTest ? 'Aktywacja powiadomien - Jaga-Studio Splotow' : (mapTitle[actionType] || mapTitle.new);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: subj,
+        _captcha: 'false',
+        _template: 'table',
+        Zdarzenie: actionType || 'new',
+        Autor: author,
+        Ocena: rating + '/5',
+        Tresc: comment,
+        Godzina: new Date().toLocaleTimeString('pl-PL')
+      })
+    });
+    if (isTest) {
+      alert('Wysłano na: ' + targetEmail + '\nStatus: ' + res.status + '\nSprawdź Gmaila i kliknij Activate Form.');
+    }
+  } catch (e) {
+    if (isTest) alert('Błąd wysyłki: ' + e.message);
+  }
+};
+
+window.loadReviews = async function() {
+  const mount = document.getElementById('opinieMount');
+  if (!mount || typeof sb === 'undefined') return;
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  const { data: revs } = await sb.from('reviews').select('*').eq('is_spam', false).order('created_at', { ascending: false });
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const raw = revs || [];
+  const list = [...raw.filter(r => myIds.includes(r.id)), ...raw.filter(r => !myIds.includes(r.id))];
+  window._allReviews = list;
+  window._lastReviewsHash = JSON.stringify(list.map(x => [x.id, x.author_name, x.rating, x.comment, x.admin_reply]));
+
+  const topTabs = '<div style="display:flex;justify-content:center;gap:12px;margin-bottom:20px;"><button type="button" onclick="toggleReviewForm()" class="btn-card btn-card-gold" style="cursor:pointer;">➕ Dodaj opinię</button></div>';
+  const curVal = Number(document.getElementById('revRating')?.value || 5);
+  const starsPick = '<input type="hidden" id="revRating" value="' + curVal + '"><div id="revStarPicker" style="display:flex;align-items:center;justify-content:space-between;background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:8px;padding:8px 14px;margin-bottom:12px;"><span style="font-size:13px;color:#C8BFB6;">Ocena:</span><div style="display:flex;gap:6px;">' + [1,2,3,4,5].map(v => '<span data-v="' + v + '" onclick="setReviewStars(' + v + ')" style="font-size:26px;line-height:1;cursor:pointer;color:' + (v<=curVal?'#facc15':'#57504a') + ';user-select:none;">★</span>').join('') + '</div></div>';
+  const formHtml = '<div id="revFormBox" style="display:none;background:#241F1C;border:1px solid #C59B48;border-radius:12px;padding:22px;margin-bottom:24px;color:#F9F6F0;"><h3 id="revFormTitle" style="font-family:var(--font-serif);color:#C59B48;margin-bottom:14px;">Dodaj swoją opinię</h3><input type="text" id="revAuthor" placeholder="Twoje imię" maxlength="50" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:10px;">' + starsPick + '<textarea id="revText" rows="3" placeholder="Napisz kilka słów o swojej fryzurze i wizycie..." maxlength="800" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:12px;font-family:inherit;"></textarea><div style="display:flex;gap:10px;"><button type="button" id="btnSendReview" onclick="submitReview()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Opublikuj opinię</button><button type="button" onclick="document.getElementById(\'revFormBox\').style.display=\'none\'" class="btn-card btn-card-outline" style="cursor:pointer;">Anuluj</button></div></div>';
+
+  const cardsHtml = list.length ? list.map(r => {
+    const isMine = myIds.includes(r.id);
+    const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(Math.max(0, 5 - (r.rating || 5)));
+    const dt = new Date(r.created_at).toLocaleDateString('pl-PL');
+    const mineBadge = isMine ? ' <span style="background:#C59B48;color:#141110;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:6px;font-weight:700;">Twoja opinia</span>' : '';
+    const thread = parseReviewThread(r.admin_reply);
+    const threadHtml = thread.length ? '<div style="margin:8px 0 10px 12px;">' + thread.map(m => {
+      const isA = m.role === 'admin';
+      const title = isA ? '💬 Jaga-Studio Splotów' : ('↩️ ' + String(m.author || r.author_name).replace(/</g, '&lt;'));
+      return '<div style="background:' + (isA ? '#F9F6F0' : '#EFE9DF') + ';border-left:3px solid ' + (isA ? '#C59B48' : '#78716C') + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:2px;"><strong style="color:' + (isA ? '#9a7328' : '#44403C') + ';">' + title + '</strong><span style="color:#888;">' + (m.date || '') + '</span></div><div style="white-space:pre-line;">' + String(m.text || '').replace(/</g, '&lt;') + '</div></div>';
+    }).join('') + '</div>' : '';
+
+    let leftBtns = '';
+    if (isAdm) {
+      leftBtns = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-right:auto;"><button type="button" onclick="quickReplyReview(' + r.id + ')" style="background:#C59B48;color:#141110;border:none;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">⚡ Dziękuję / Prv</button><button type="button" onclick="replyToReview(' + r.id + ', false)" style="background:#241F1C;color:#C59B48;border:1px solid #C59B48;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">💬 Odpisz</button></div>';
+    } else if (isMine && thread.length > 0) {
+      leftBtns = '<button type="button" onclick="replyToReview(' + r.id + ', true)" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-right:auto;">↩️ Odpowiedz</button>';
+    }
+    const rightBtns = (isMine ? '<button type="button" onclick="toggleReviewForm(' + r.id + ')" style="background:#241F1C;color:#C59B48;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">✏️ Edytuj</button><button type="button" onclick="deleteOwnReview(' + r.id + ')" style="background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px;">🗑️ Usuń</button>' : '')
+      + (isAdm ? '<button type="button" onclick="deletePublicReview(' + r.id + ')" style="background:#444;color:#fff;border:1px solid #777;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;">🗑️ Usuń</button><button type="button" onclick="markReviewSpam(' + r.id + ',\'' + (r.author_ip || '').replace(/'/g, '') + '\')" style="background:#b91c1c;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;">🚫 Spam (' + (r.author_ip || '?') + ')</button>' : '');
+
+    return '<div style="background:#fff;border:1px solid rgba(197,155,72,0.45);border-left:4px solid #C59B48;border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,0.05);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong style="font-size:1.05rem;color:#241C18;">' + r.author_name.replace(/</g, '&lt;') + mineBadge + '</strong><span style="color:#d97706;font-size:1.1rem;letter-spacing:1px;">' + stars + '</span></div><div style="font-size:0.8rem;color:#777;margin-bottom:8px;">' + dt + '</div><p style="color:#333;margin:0 0 8px 0;white-space:pre-line;">' + r.comment.replace(/</g, '&lt;') + '</p>' + threadHtml + '<div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;">' + leftBtns + rightBtns + '</div></div>';
+  }).join('') : '<p style="text-align:center;color:#5C524B;padding:20px;">Brak jeszcze opinii. Kliknij „Dodaj opinię”, aby dodać pierwszy wpis!</p>';
+
+  mount.innerHTML = topTabs + formHtml + '<div style="max-height:60vh;overflow-y:auto;padding-right:6px;">' + cardsHtml + '</div>';
+};
+
+setInterval(async () => {
+  const pg = document.getElementById('page-opinie');
+  const box = document.getElementById('revFormBox');
+  if (!pg || !pg.classList.contains('active') || (box && box.style.display === 'block')) return;
+  if (typeof sb === 'undefined') return;
+  const { data: revs } = await sb.from('reviews').select('id,author_name,rating,comment,admin_reply').eq('is_spam', false).order('created_at', { ascending: false });
+  if (!revs) return;
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const sorted = [...revs.filter(r => myIds.includes(r.id)), ...revs.filter(r => !myIds.includes(r.id))];
+  const h = JSON.stringify(sorted.map(x => [x.id, x.author_name, x.rating, x.comment, x.admin_reply]));
+  if (window._lastReviewsHash && h !== window._lastReviewsHash) loadReviews();
+}, 6000);
