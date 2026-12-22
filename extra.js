@@ -908,3 +908,28 @@ setInterval(() => {
     albBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
   }
 }, 300);
+
+window.setReviewStars = function(val) {
+  const inp = document.getElementById('revRating');
+  if (inp) inp.value = String(val);
+  document.querySelectorAll('#revStarPicker span').forEach(s => {
+    const n = Number(s.getAttribute('data-v'));
+    s.style.color = (n <= val) ? '#facc15' : '#57504a';
+  });
+};
+
+setInterval(() => {
+  const sel = document.getElementById('revRating');
+  if (!sel || sel.tagName !== 'SELECT') return;
+  const grid = sel.parentElement;
+  if (grid) { grid.style.display = 'flex'; grid.style.flexDirection = 'column'; grid.style.gap = '10px'; }
+  const cur = Number(sel.value || 5);
+  sel.outerHTML = '<input type="hidden" id="revRating" value="' + cur + '"><div id="revStarPicker" style="display:flex;align-items:center;justify-content:space-between;background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:8px;padding:8px 14px;"><span style="font-size:13px;color:#C8BFB6;">Ocena:</span><div style="display:flex;gap:6px;">' + [1,2,3,4,5].map(v => '<span data-v="' + v + '" onclick="setReviewStars(' + v + ')" style="font-size:26px;line-height:1;cursor:pointer;color:' + (v<=cur?'#facc15':'#57504a') + ';user-select:none;">★</span>').join('') + '</div></div>';
+}, 250);
+
+const _starToggleHook = window.toggleReviewForm;
+window.toggleReviewForm = function(editId) {
+  _starToggleHook(editId);
+  const v = Number(document.getElementById('revRating')?.value || 5);
+  setReviewStars(v);
+};
