@@ -410,430 +410,7 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   animation: jagaMarqueeWithPause 13s ease-in-out infinite !important;
 }
 
-/* === NAPRAWA ROZJEŻDŻANIA SIĘ WIZYTÓWKI I ZŁOTEJ RAMKI NA TELEFONIE === */
-html, body {
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-#page-home,
-#page-home .business-card,
-.business-card {
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-  overflow-x: hidden !important;
-}
-
-#page-home .badge,
-.business-card .badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  max-width: 100% !important;
-  width: auto !important;
-  box-sizing: border-box !important;
-  overflow: hidden !important;
-  white-space: nowrap !important;
-}
-
-#page-home .badge .badge-scroll-inner,
-.business-card .badge .badge-scroll-inner {
-  display: inline-block !important;
-  max-width: none !important;
-  white-space: nowrap !important;
-}
-
-@media (max-width: 600px) {
-  #page-home .business-card,
-  .business-card {
-    padding: 22px 16px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-
-  #page-home .business-card h1,
-  .business-card h1 {
-    font-size: 2rem !important;
-    line-height: 1.15 !important;
-    word-wrap: break-word !important;
-  }
-
-  #page-home .business-card p,
-  .business-card p {
-    font-size: 0.96rem !important;
-    line-height: 1.5 !important;
-    max-width: 100% !important;
-    word-wrap: break-word !important;
-  }
-
-  #page-home .btn-card,
-  .business-card .btn-card {
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-}
-
-/* === SZEROKA KARTA W ORIENTACJI POZIOMEJ (TELEFON BOKIEM) + BEZPIECZNA ZŁOTA RAMKA === */
-@media (orientation: landscape) and (max-width: 960px) {
-  .container,
-  main,
-  #page-home {
-    max-width: 96vw !important;
-    width: 96vw !important;
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    max-width: 100% !important;
-    width: 100% !important;
-    padding: 20px 24px !important;
-  }
-}
-
-#page-home .badge.promo-pulse,
-.business-card .badge.promo-pulse {
-  display: block !important;
-  width: fit-content !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-  box-sizing: border-box !important;
-}
-
-#page-home .badge .badge-scroll-inner,
-.business-card .badge .badge-scroll-inner {
-  padding-left: 0 !important;
-  display: inline-block !important;
-  white-space: nowrap !important;
-  animation: jagaMarqueeSafe 11s linear infinite !important;
-}
-
-/* === SYMETRYCZNE MARGINESY I OGRANICZENIE DZIECI W KARCIE GŁÓWNEJ === */
-#page-home .business-card,
-.business-card {
-  max-width: 860px !important;
-  width: 100% !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  box-sizing: border-box !important;
-  overflow: hidden !important;
-}
-
-#page-home .business-card > *,
-.business-card > * {
-  max-width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-}
-
-#page-home .business-card .btn-card,
-.business-card .btn-card {
-  width: 100% !important;
-  max-width: 100% !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  box-sizing: border-box !important;
-}
-
-@media (max-width: 600px) {
-  #page-home,
-  main,
-  .container {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    padding: 22px 16px !important;
-  }
-}
-
-@media (orientation: landscape) and (max-width: 960px) {
-  #page-home,
-  main,
-  .container {
-    max-width: 96vw !important;
-    width: 96vw !important;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    max-width: 100% !important;
-    width: 100% !important;
-    padding: 22px 24px !important;
-  }
-}
-
-/* === OSTATECZNA NAPRAWA TELEFONU (PIONOWO I POZIOMO) === */
-@media screen and (max-width: 960px) {
-  html, body {
-    width: 100% !important;
-    max-width: 100vw !important;
-    overflow-x: hidden !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  header, nav, main, section, .container, #page-home {
-    width: 100% !important;
-    max-width: 100vw !important;
-    box-sizing: border-box !important;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    padding: 20px 16px !important;
-    margin: 0 auto !important;
-    overflow: hidden !important;
-  }
-
-  #page-home .business-card > div,
-  .business-card > div {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home .badge,
-  .business-card .badge {
-    display: block !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-    white-space: nowrap !important;
-    padding: 7px 12px !important;
-    font-size: 0.75rem !important;
-  }
-
-  #page-home .business-card h1,
-  .business-card h1 {
-    font-size: 1.85rem !important;
-    line-height: 1.15 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    word-break: break-word !important;
-  }
-
-  #page-home .business-card p,
-  .business-card p {
-    width: 100% !important;
-    max-width: 100% !important;
-    font-size: 0.94rem !important;
-    line-height: 1.48 !important;
-    white-space: normal !important;
-    word-break: break-word !important;
-  }
-
-  #page-home .btn-card,
-  .business-card .btn-card {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    padding: 13px 14px !important;
-    margin: 0 0 10px 0 !important;
-  }
-}
-
-@media screen and (orientation: landscape) and (max-width: 960px) {
-  header, nav, main, section, .container, #page-home {
-    max-width: 96vw !important;
-    width: 96vw !important;
-  }
-}
-
-/* === POPRAWKA SZEROKOŚCI H1 I PRAWYCH MARGINESÓW NA SMARTFONACH === */
-@media screen and (max-width: 600px) {
-  #page-home .business-card h1,
-  .business-card h1 {
-    font-size: clamp(1.35rem, 6.1vw, 1.75rem) !important;
-    line-height: 1.18 !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    overflow-wrap: break-word !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    padding: 20px 15px !important;
-  }
-
-  #page-home .badge,
-  .business-card .badge {
-    max-width: 100% !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-    padding: 7px 10px !important;
-  }
-}
-
-/* === DOKŁADNA NAPRAWA GRIDU WIZYTÓWKI NA TELEFONIE (PIONOWO I POZIOMO) === */
-@keyframes jagaMarqueeSafe {
-  0%, 15% { transform: translateX(0%); }
-  85% { transform: translateX(calc(-100% + 220px)); }
-  100% { transform: translateX(0%); }
-}
-
-.home-card-wrapper {
-  width: 100% !important;
-  max-width: 100vw !important;
-  padding: 14px 12px !important;
-  box-sizing: border-box !important;
-  overflow-x: hidden !important;
-}
-
-.business-card,
-.card-top-grid,
-.card-left-col,
-.card-nav-buttons,
-.card-footer-info,
-.hero-image-box {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-}
-
-@media screen and (max-width: 900px) {
-  .business-card {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 20px 16px !important;
-    margin: 0 auto !important;
-    overflow: hidden !important;
-  }
-
-  .card-top-grid {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    gap: 20px !important;
-  }
-
-  .card-left-col {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-  }
-
-  .business-card .badge {
-    display: block !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
-    white-space: nowrap !important;
-    padding: 7px 12px !important;
-    box-sizing: border-box !important;
-  }
-
-  .business-card h1 {
-    font-size: clamp(1.45rem, 6.2vw, 2.1rem) !important;
-    line-height: 1.16 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-wrap: break-word !important;
-  }
-
-  .business-card p {
-    width: 100% !important;
-    max-width: 100% !important;
-    font-size: 0.95rem !important;
-    line-height: 1.5 !important;
-    overflow-wrap: break-word !important;
-  }
-
-  .card-nav-buttons {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    gap: 10px !important;
-  }
-
-  .card-nav-buttons .btn-card {
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 13px 16px !important;
-    box-sizing: border-box !important;
-  }
-
-  .hero-image-box {
-    width: 100% !important;
-    min-height: 260px !important;
-  }
-}
-
-@media screen and (orientation: landscape) and (max-width: 960px) {
-  .home-card-wrapper {
-    padding: 14px 18px !important;
-  }
-  .business-card {
-    max-width: 94vw !important;
-    width: 94vw !important;
-    padding: 22px 24px !important;
-  }
-  .card-nav-buttons {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 12px !important;
-  }
-}
-
-/* === PRZYWRÓCENIE GÓRNEJ CZĘŚCI KARTY NA TELEFONIE === */
-@media screen and (max-width: 960px) {
-  .home-card-wrapper {
-    align-items: flex-start !important;
-    padding-top: 14px !important;
-    padding-bottom: 24px !important;
-  }
-}
-
-
-/* === PEŁNA WIDOCZNOŚĆ GÓRY WIZYTÓWKI NA TELEFONIE (PIONOWO I POZIOMO) === */
-@media screen and (max-width: 1024px) {
-  header {
-    position: relative !important;
-    top: auto !important;
-  }
-
-  #page-home,
-  #page-home .home-card-wrapper,
-  .home-card-wrapper {
-    display: block !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    padding: 16px 12px 28px 12px !important;
-    margin-top: 0 !important;
-  }
-
-  #page-home .business-card,
-  .business-card {
-    margin-top: 0 !important;
-    padding: 22px 16px !important;
-  }
-}
-
-/* === OSTATECZNY PODZIAŁ NA TELEFON PIONOWO (PORTRAIT) I BOKIEM (LANDSCAPE) + STOPKA === */
+/* === CZYSTY STYL MOBILNY (TYLKO WIZYTÓWKA I NAGŁÓWEK TELEFONU) === */
 @media screen and (max-width: 1024px) {
   html, body {
     height: auto !important;
@@ -846,20 +423,44 @@ html, body {
     position: relative !important;
     top: 0 !important;
     height: auto !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    padding: 8px 12px !important;
   }
 
-  #page-home,
-  .home-card-wrapper {
+  header .container,
+  header .nav-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+  }
+
+  #nav-album,
+  #nav-admin {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+  }
+
+  #page-home.active,
+  #page-home.active .home-card-wrapper {
     display: block !important;
+    width: 100% !important;
+    max-width: 100vw !important;
     height: auto !important;
     max-height: none !important;
     min-height: 0 !important;
     overflow: visible !important;
-    padding: 14px 12px 24px 12px !important;
+    padding: 12px 12px 24px 12px !important;
     margin: 0 !important;
+    box-sizing: border-box !important;
   }
 
-  .business-card {
+  #page-home.active .business-card {
     display: flex !important;
     flex-direction: column !important;
     width: 100% !important;
@@ -867,21 +468,39 @@ html, body {
     margin: 0 auto !important;
     padding: 20px 16px !important;
     box-sizing: border-box !important;
+    height: auto !important;
+    max-height: none !important;
   }
 
-  .card-top-grid,
-  .card-left-col {
+  #page-home.active .card-top-grid,
+  #page-home.active .card-left-col {
     display: flex !important;
     flex-direction: column !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
   }
 
-  .business-card .badge {
+  #page-home.active .badge {
     max-width: 100% !important;
     width: fit-content !important;
     overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .card-nav-buttons .btn-card,
+  #page-home.active #homeBtnOpinie {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 48px !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 13px 16px !important;
     box-sizing: border-box !important;
   }
 
@@ -891,48 +510,48 @@ html, body {
     left: auto !important;
     right: auto !important;
     width: 100% !important;
-    margin-top: 18px !important;
+    margin-top: 20px !important;
+    z-index: 1 !important;
   }
 }
 
-/* WYMIAR NORMALNY TELEFONU (PIONOWO) */
+/* TELEFON NORMALNIE (PIONOWO) */
 @media screen and (max-width: 1024px) and (orientation: portrait) {
-  .business-card h1 {
+  #page-home.active .business-card h1 {
     font-size: clamp(1.45rem, 6vw, 2rem) !important;
     line-height: 1.18 !important;
   }
-
-  .card-nav-buttons {
+  #page-home.active .card-nav-buttons {
     display: flex !important;
     flex-direction: column !important;
-    gap: 10px !important;
+    gap: 12px !important;
     width: 100% !important;
   }
 }
 
-/* WYMIAR BOCZNY TELEFONU (POZIOMO) */
+/* TELEFON BOKIEM (POZIOMO) */
 @media screen and (max-width: 1024px) and (orientation: landscape) {
-  .home-card-wrapper {
-    padding: 14px 20px 24px 20px !important;
+  header {
+    padding: 8px 18px !important;
   }
-
-  .business-card {
+  #page-home.active,
+  #page-home.active .home-card-wrapper {
+    padding: 12px 18px 24px 18px !important;
+  }
+  #page-home.active .business-card {
     padding: 20px 22px !important;
   }
-
-  .business-card h1 {
+  #page-home.active .business-card h1 {
     font-size: 1.75rem !important;
     line-height: 1.18 !important;
   }
-
-  .card-nav-buttons {
+  #page-home.active .card-nav-buttons {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 12px !important;
     width: 100% !important;
   }
-
-  .card-nav-buttons > *:last-child:nth-child(odd) {
+  #page-home.active .card-nav-buttons > *:last-child:nth-child(odd) {
     grid-column: 1 / -1 !important;
   }
 }
