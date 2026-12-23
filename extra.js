@@ -1153,3 +1153,187 @@ window.addEventListener('load', () => {
   window.getJagaClientId();
   setTimeout(window.checkClientBanStatus, 400);
 });
+
+// === TWARDY BAN (IP + ID + AUTOR) ORAZ KWARANTANNA I UPUBLICZNIANIE OPINII ===
+window.getJagaClientIp = async function() {
+  if (window._cachedJagaIp) return window._cachedJagaIp;
+  try {
+    const r = await fetch('https://ipify.org');
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.ip) {
+        window._cachedJagaIp = d.ip;
+        return d.ip;
+      }
+    }
+  } catch (e) {}
+  return '';
+};
+
+window.checkClientBanStatus = async function() {
+  if (typeof sb === 'undefined') return false;
+  const { data: sess } = await sb.auth.getSession();
+  if (sess && sess.session) return false;
+
+  const cid = window.getJagaClientId();
+  const cip = await window.getJagaClientIp();
+  const checks = [cid];
+  if (cip) checks.push(cip);
+
+  const { data } = await sb.from('blacklist').select('id, reason').in('ip_or_id', checks).limit(1);
+  if (data && data.length > 0) {
+    window._isClientBanned = true;
+    const ov = document.getElementById('siteLockOverlay');
+    const txt = document.getElementById('siteLockText');
+    if (ov && txt) {
+      txt.innerText = 'Twój dostęp do strony został zablokowany przez Administratora.';
+      ov.classList.add('active');
+    }
+    return true;
+  }
+  window._isClientBanned = false;
+  return false;
+};
+
+window.publishReviewBack = async function(revId) {
+  if (typeof sb === 'undefined') return;
+  const { error } = await sb.from('reviews').update({ is_spam: false }).eq('id', revId);
+  if (error) return alert('Błąd przywracania opinii: ' + error.message);
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+  alert('Opinia została ponownie opublikowana i jest już widoczna dla klientek!');
+};
+
+window.unspamReview = window.publishReviewBack;
+window.publishReview = window.publishReviewBack;
+window.restoreReview = window.publishReviewBack;
+
+window.deleteSpamReviewPermanently = async function(revId) {
+  if (!confirm('Czy na pewno trwale usunąć tę ukrytą opinię z bazy?')) return;
+  const { error } = await sb.from('reviews').delete().eq('id', revId);
+  if (error) return alert('Błąd usuwania: ' + error.message);
+  await window.loadBlacklist();
+};
+
+window.loadBlacklist = async function() {
+  const box = document.getElementById('blacklistContainer');
+  if (!box || typeof sb === 'undefined') return;
+
+  const { data: bans, error } = await sb.from('blacklist').select('*').order('id', { ascending: false });
+  const { data: hiddenRevs } = await sb.from('reviews').select('*').eq('is_spam', true).order('created_at', { ascending: false });
+
+  if (error) {
+    box.innerHTML = '<p style="color:#f87171;">Błąd wczytywania czarnej listy: ' + error.message + '</p>';
+    return;
+  }
+
+  let html = '<h4 style="color:#d4af37;margin:14px 0 8px;">🚫 Zablokowane adresy IP i urządzenia</h4>';
+  if (!bans || !bans.length) {
+    html += '<p style="color:#8a827a;padding:6px 0 14px;">Brak aktywnych banów.</p>';
+  } else {
+    html += bans.map(b =>
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:8px;">' +
+        '<div>' +
+          '<strong style="color:#facc15;font-size:14px;">' + String(b.ip_or_id || '').replace(/</g, '&lt;') + '</strong>' +
+          '<div style="font-size:12px;color:#bbb;margin-top:2px;">Powód / Klient: ' + String(b.reason || 'Zablokowany przez Admina').replace(/</g, '&lt;') + '</div>' +
+        '</div>' +
+        '<button type="button" onclick="removeBan(' + b.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;">Odblokuj</button>' +
+      '</div>'
+    ).join('');
+  }
+
+  html += '<hr style="border-color:rgba(212,175,55,0.25);margin:18px 0;">';
+  html += '<h4 style="color:#d4af37;margin:0 0 8px;">🙈 Ukryte opinie (Kwarantanna — możesz je przywrócić)</h4>';
+  if (!hiddenRevs || !hiddenRevs.length) {
+    html += '<p style="color:#8a827a;padding:6px 0;">Brak ukrytych opinii w kwarantannie.</p>';
+  } else {
+    html += hiddenRevs.map(r =>
+      '<div style="background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;padding:12px;margin-bottom:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+          '<strong style="color:#F9F6F0;">' + String(r.author_name || '').replace(/</g, '&lt;') + '</strong>' +
+          '<span style="color:#facc15;font-size:13px;">' + '★'.repeat(r.rating || 5) + '</span>' +
+        '</div>' +
+        '<div style="font-size:13px;color:#ccc;margin-bottom:10px;white-space:pre-line;">' + String(r.comment || '').replace(/</g, '&lt;') + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+          '<button type="button" onclick="publishReviewBack(' + r.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;">✅ Upublicznij</button>' +
+          '<button type="button" onclick="deleteSpamReviewPermanently(' + r.id + ')" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;">🗑️ Usuń trwale</button>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  box.innerHTML = html;
+};
+
+window.addManualBan = async function() {
+  const inp = document.getElementById('banInput');
+  const reasonInp = document.getElementById('banReasonInput') || Array.from(document.querySelectorAll('#admTab-blacklist input')).find(el => el.id !== 'banInput');
+  const val = inp ? inp.value.trim() : '';
+  if (!val) return alert('Wpisz adres IP, ID klienta lub nazwę do zablokowania!');
+  const reasonVal = (reasonInp && reasonInp.value.trim()) ? reasonInp.value.trim() : 'Ręczna blokada Admina';
+
+  const { error } = await sb.from('blacklist').insert({ ip_or_id: val, reason: reasonVal });
+  if (error) return alert('Błąd dodawania bana: ' + error.message);
+  if (inp) inp.value = '';
+  if (reasonInp) reasonInp.value = '';
+  await window.loadBlacklist();
+  alert('Dodano wpis na Czarną Listę.');
+};
+
+window.banReviewAuthor = async function(revId) {
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+
+  const targets = [];
+  if (rev.client_ip) targets.push(rev.client_ip);
+  if (rev.client_id) targets.push(rev.client_id);
+  if (!targets.length) targets.push('AUTOR:' + rev.author_name);
+
+  const reason = prompt(
+    'Zbanować klienta "' + rev.author_name + '" (' + targets.join(', ') + ')?\nWpisz powód blokady:',
+    'Spam / naruszenie zasad (' + rev.author_name + ')'
+  );
+  if (reason === null) return;
+  const finalReason = reason.trim() || ('Zbanowany: ' + rev.author_name);
+
+  for (const t of targets) {
+    await sb.from('blacklist').insert({ ip_or_id: t, reason: finalReason });
+  }
+
+  if (confirm('Klient został zbanowany!\nCzy przenieść tę opinię do Kwarantanny (ukryć na stronie z możliwością późniejszego przywrócenia)?')) {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', revId);
+  }
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+  alert('Zablokowano dostęp klienta.');
+};
+
+const _origSubmitReviewHardBan = window.submitReview;
+window.submitReview = async function() {
+  if (await window.checkClientBanStatus()) {
+    return alert('Twoje urządzenie lub adres IP zostały zablokowane przez Administratora.');
+  }
+  const nameVal = (document.getElementById('revAuthor')?.value || '').trim().toLowerCase();
+  if (nameVal && typeof sb !== 'undefined') {
+    const { data: bannedName } = await sb.from('blacklist').select('id').ilike('ip_or_id', 'AUTOR:' + nameVal).limit(1);
+    if (bannedName && bannedName.length > 0) {
+      return alert('Ten użytkownik został zablokowany przez Administratora.');
+    }
+  }
+
+  const myCid = window.getJagaClientId();
+  const myIp = await window.getJagaClientIp();
+  await _origSubmitReviewHardBan();
+
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  if (myIds.length && typeof sb !== 'undefined') {
+    const upd = { client_id: myCid };
+    if (myIp) upd.client_ip = myIp;
+    await sb.from('reviews').update(upd).eq('id', myIds[0]);
+  }
+};
+
+window.addEventListener('load', () => {
+  window.checkClientBanStatus();
+  setInterval(window.checkClientBanStatus, 8000);
+});
