@@ -149,3 +149,12 @@ window.closeJagaFeed = function() {
 })();
 
 if (typeof allPhotos !== 'undefined' && allPhotos.length) renderAlbum();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => {
+    for (let r of regs) r.unregister();
+  });
+}
+if ('caches' in window) {
+  caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+}

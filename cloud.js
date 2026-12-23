@@ -1,7 +1,7 @@
 ﻿const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
-let allPhotos = [], currentAlbum = 'Wszystkie', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
+let allPhotos = [], currentAlbum = 'Ogólny', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
 
 window.unlockAdminBtn = function() {
   localStorage.setItem('jaga_adm_dev', '1');
@@ -182,3 +182,4 @@ async function startApp() {
   updateAdminUI(isA); await loadPhotos();
 }
 startApp();
+
