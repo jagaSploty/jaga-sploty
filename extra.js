@@ -1883,3 +1883,37 @@ window.applyPromoBadge = function(txt) {
 
 window.addEventListener('DOMContentLoaded', window.syncAdminNavVisibility);
 window.addEventListener('load', window.syncAdminNavVisibility);
+
+// === PRZYCISK "← WRÓĆ" PO LEWEJ U GÓRY (TWORZONY AUTOMATYCZNIE JEŚLI BRAK) ===
+window.syncTopBackButton = function(activePageId) {
+  const navWrap = document.querySelector('header .nav-wrapper');
+  let btn = document.getElementById('btnBackTop');
+  if (!btn && navWrap) {
+    navWrap.insertAdjacentHTML('afterbegin',
+      '<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>'
+    );
+    btn = document.getElementById('btnBackTop');
+  }
+  if (!btn) return;
+
+  const activeSec = activePageId
+    ? document.getElementById('page-' + activePageId)
+    : document.querySelector('.page-view.active');
+  const isHome = !activeSec || activeSec.id === 'page-home';
+
+  btn.textContent = '← Wróć';
+  if (isHome) {
+    btn.style.setProperty('display', 'none', 'important');
+  } else {
+    btn.style.setProperty('display', 'inline-flex', 'important');
+    btn.style.setProperty('align-items', 'center', 'important');
+    btn.style.setProperty('justify-content', 'center', 'important');
+    btn.style.setProperty('order', '-1', 'important');
+    btn.style.setProperty('visibility', 'visible', 'important');
+    btn.style.setProperty('opacity', '1', 'important');
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
+window.addEventListener('load', () => window.syncTopBackButton());
+setInterval(() => window.syncTopBackButton(), 250);

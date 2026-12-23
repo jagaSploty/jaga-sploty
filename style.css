@@ -634,3 +634,48 @@ header #btnBackTop {
 .business-card .badge.promo-pulse {
   animation: jagaBonusFlash 0.9s ease-in-out infinite !important;
 }
+
+/* === PRZYCISK "← WRÓĆ" ZAWSZE PO LEWEJ STRONIE U GÓRY NA PODSTRONACH === */
+header .nav-wrapper {
+  display: flex !important;
+  align-items: center !important;
+}
+
+header #btnBackTop,
+header .btn-back {
+  order: -1 !important;
+  margin-right: auto !important;
+  margin-left: 0 !important;
+  padding: 8px 14px !important;
+  background-color: rgba(197, 155, 72, 0.18) !important;
+  border: 1px solid #C59B48 !important;
+  color: #C59B48 !important;
+  border-radius: 6px !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  z-index: 1005 !important;
+}
+
+html.is-phone header .nav-wrapper {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+}
+
+html.is-phone header #btnBackTop {
+  width: auto !important;
+  order: -1 !important;
+  margin-top: 0 !important;
+}
+
+html.is-phone header .logo {
+  flex: 1 !important;
+  text-align: center !important;
+}
+
+html.is-phone header .nav-links {
+  flex-basis: 100% !important;
+  width: 100% !important;
+}
