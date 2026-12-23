@@ -3018,3 +3018,50 @@ window.loadAdminStats = async function() {
     );
   }
 };
+
+// === AUTOMATYCZNE ODBLOKOWANIE STATYSTYK PO WYLOGOWANIU + DOTYK NA TELEFONIE ===
+if (typeof sb !== 'undefined' && sb && sb.auth && !window._jagaAuthStatsSync) {
+  window._jagaAuthStatsSync = true;
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || !session) {
+      localStorage.setItem('jaga_owner_device', '0');
+      localStorage.removeItem('jaga_adm_dev');
+    } else if (event === 'SIGNED_IN' && session) {
+      localStorage.setItem('jaga_owner_device', '1');
+    }
+  });
+}
+
+['touchstart', 'pointerdown'].forEach(evtName => {
+  document.addEventListener(evtName, (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+
+    const href = (el.getAttribute('href') || '').toLowerCase();
+    const oc = (el.getAttribute('onclick') || '').toLowerCase();
+    const txt = (el.textContent || el.value || '').toLowerCase();
+    const inContactSection = !!el.closest('#page-kontakt, #page-zamowienia');
+
+    const isDirectChannel =
+      href.startsWith('tel:') ||
+      href.startsWith('sms:') ||
+      href.startsWith('mailto:') ||
+      href.includes('wa.me') ||
+      href.includes('whatsapp') ||
+      href.includes('m.me') ||
+      href.includes('facebook.com') ||
+      oc.includes('tel:') ||
+      oc.includes('mailto:');
+
+    const isContactButton = inContactSection && (
+      el.tagName === 'BUTTON' ||
+      el.type === 'submit' ||
+      el.classList.contains('btn-card-gold') ||
+      /wyślij|wyslij|zamów|zamow|zadzwoń|zadzwon|napisz|kontakt/i.test(txt)
+    );
+
+    if (isDirectChannel || isContactButton) {
+      window.recordAdminContact(false);
+    }
+  }, { capture: true, passive: true });
+});
