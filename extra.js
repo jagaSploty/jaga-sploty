@@ -543,3 +543,88 @@ setInterval(() => {
   else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
   else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
 }, 300);
+
+window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
+
+window.applyPromoBadge = function(txt) {
+  const el = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!el) return;
+  const custom = (txt && txt.trim()) ? txt.trim() : '';
+  if (custom.length > 0) {
+    el.classList.add('promo-pulse');
+    el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
+  } else {
+    el.classList.remove('promo-pulse');
+    el.textContent = window.DEFAULT_PROMO_BADGE;
+  }
+};
+
+window.savePromoBadge = async function() {
+  const inp = document.getElementById('admPromoBadgeInput');
+  if (!inp || typeof sb === 'undefined') return;
+  const val = inp.value.trim();
+  const { error } = await sb.from('site_settings').update({ promo_badge: val || null }).eq('id', 1);
+  if (error) return alert('Błąd zapisu napisu: ' + error.message);
+  window.applyPromoBadge(val);
+  alert(val ? 'Zapisano nowy napis w złotej ramce!' : 'Przywrócono domyślny napis!');
+};
+
+window.clearPromoBadge = async function() {
+  const inp = document.getElementById('admPromoBadgeInput');
+  if (inp) inp.value = '';
+  await window.savePromoBadge();
+};
+
+window.initPromoBadgeManager = async function() {
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('admPromoBadgeInput')) {
+    lockTab.insertAdjacentHTML('beforeend',
+      '<hr style="border-color:rgba(212,175,55,0.3);margin:25px 0;">' +
+      '<h3>✨ Złota ramka na wizytówce (Promocje / Święta / Bonusy)</h3>' +
+      '<p style="font-size:13px;color:#bbb;margin-bottom:10px;">Wpisz własny tekst (będzie wyraźnie pulsował i płynnie się przewijał). Puste pole przywraca domyślny adres.</p>' +
+      '<div class="form-group"><label>Tekst w złotej ramce:</label><input type="text" id="admPromoBadgeInput" placeholder="58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA"></div>' +
+      '<div style="display:flex;gap:10px;">' +
+        '<button type="button" onclick="savePromoBadge()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Zapisz napis</button>' +
+        '<button type="button" onclick="clearPromoBadge()" class="btn-card btn-card-outline" style="cursor:pointer;">Przywróć domyślny</button>' +
+      '</div>'
+    );
+  }
+  if (typeof sb !== 'undefined') {
+    const { data: st } = await sb.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle();
+    const saved = st ? (st.promo_badge || '') : '';
+    const inp = document.getElementById('admPromoBadgeInput');
+    if (inp && !inp.value) inp.value = saved;
+    window.applyPromoBadge(saved);
+  }
+};
+
+window.syncAdminTabHighlight = function(activeTab) {
+  document.querySelectorAll('.admin-tabs button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    if (/Zablokuj stron/i.test(btn.textContent)) btn.textContent = 'Ustawienia';
+    const isAct = oc.includes("'" + activeTab + "'") || oc.includes('"' + activeTab + '"');
+    btn.classList.toggle('btn-card-gold', isAct);
+    btn.classList.toggle('btn-card-outline', !isAct);
+    btn.style.setProperty('background-color', isAct ? '#C59B48' : 'rgba(255, 255, 255, 0.03)', 'important');
+    btn.style.setProperty('color', isAct ? '#1A1614' : '#F9F6F0', 'important');
+    btn.style.setProperty('border-color', '#C59B48', 'important');
+  });
+};
+
+window.switchAdmTab = function(n) {
+  ['photos', 'blacklist', 'lock'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  window.syncAdminTabHighlight(n);
+};
+
+window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
+setInterval(() => {
+  const lockEl = document.getElementById('admTab-lock');
+  const blEl = document.getElementById('admTab-blacklist');
+  if (lockEl && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
+  if (lockEl && lockEl.style.display === 'block') window.syncAdminTabHighlight('lock');
+  else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
+  else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
+}, 300);

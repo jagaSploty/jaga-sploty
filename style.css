@@ -362,3 +362,38 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
     display: none !important;
   }
 }
+
+/* === WYRAZNE PULSOWANIE I PRZEWIJANIE TEKSTU W ZLOTEJ RAMCE === */
+@keyframes jagaStrongPulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(212, 175, 55, 0.4), inset 0 0 6px rgba(212, 175, 55, 0.2);
+    border-color: #d4af37;
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(250, 204, 21, 0.95), 0 0 12px rgba(250, 204, 21, 0.7), inset 0 0 12px rgba(250, 204, 21, 0.35);
+    border-color: #fef08a;
+    transform: scale(1.03);
+  }
+}
+@keyframes jagaMarqueeScroll {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+.badge.promo-pulse {
+  animation: jagaStrongPulse 1.8s ease-in-out infinite !important;
+  background-color: rgba(197, 155, 72, 0.28) !important;
+  border: 1.5px solid #facc15 !important;
+  color: #fef08a !important;
+  font-weight: 700 !important;
+  overflow: hidden !important;
+  max-width: 100% !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+}
+.badge.promo-pulse .badge-scroll-inner {
+  display: inline-block;
+  white-space: nowrap;
+  padding-left: 10px;
+  animation: jagaMarqueeScroll 12s linear infinite;
+}
