@@ -1271,3 +1271,181 @@ window.addEventListener('load', () => {
   window.ensureAdminStatsTab();
   window.cleanHeaderAndLayout();
 });
+
+// === 1. ZEROWANIE KONTAKTU + PŁYNNY TEST STATYSTYK BEZ WYRZUCANIA ZE STRONY ===
+window.resetContactCounter = async function() {
+  if (!confirm('Czy na pewno chcesz wyzerować licznik kontaktu z Adminem?')) return;
+  const { error } = await sb.from('site_settings').update({ contact_clicks: 0 }).eq('id', 1);
+  if (error) return alert('Błąd zerowania kontaktu: ' + error.message);
+  await window.loadAdminStats();
+};
+
+window.testContactRpcNow = async function() {
+  const box = document.getElementById('admStatsBox');
+  if (box) {
+    box.innerHTML = '<div style="background:#1e1916;border:1px solid #C59B48;border-radius:12px;padding:28px;text-align:center;color:#facc15;font-weight:700;font-size:15px;">⏳ Testowanie połączenia z bazą i wczytywanie statystyk...</div>';
+  }
+  await new Promise(r => setTimeout(r, 850));
+  const res = await window.recordAdminContact(true);
+  await new Promise(r => setTimeout(r, 450));
+  await window.loadAdminStats();
+  if (!res || !res.ok) {
+    alert('Błąd testu kontaktu: ' + (res?.msg || 'Nieznany błąd'));
+  }
+};
+
+// === 2. ZŁOTA RAMKA: MIGANIE + PRZESUWANIE TEKSTU PRZY BONUSIE ===
+window.applyPromoBadge = function(txt) {
+  const el = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!el) return;
+  const custom = (txt && txt.trim()) ? txt.trim() : '';
+  if (custom.length > 0) {
+    el.classList.add('promo-pulse');
+    el.style.setProperty('white-space', 'nowrap', 'important');
+    el.style.setProperty('overflow', 'hidden', 'important');
+    el.style.setProperty('max-width', '100%', 'important');
+    el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
+  } else {
+    el.classList.remove('promo-pulse');
+    el.style.setProperty('white-space', 'normal', 'important');
+    el.style.setProperty('line-height', '1.35', 'important');
+    el.style.setProperty('text-align', 'center', 'important');
+    el.innerHTML = '58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA';
+  }
+};
+
+// === 3. USUWANIE WŁASNYCH ALBUMÓW (OPRÓCZ SYSTEMOWEGO "OGÓLNY") ===
+window.deleteCustomAlbum = async function(albumName) {
+  if (!albumName || albumName === 'Ogólny') return alert('Album systemowy "Ogólny" nie może zostać usunięty.');
+  const photosInAlb = (typeof allPhotos !== 'undefined') ? allPhotos.filter(p => p.album_name === albumName) : [];
+  const choice = confirm(
+    'Usunąć album "' + albumName + '" (zdjęć: ' + photosInAlb.length + ')?\n\n' +
+    '• Kliknij OK, aby przenieść zdjęcia do albumu "Ogólny" i usunąć pusty album.\n' +
+    '• Kliknij Anuluj, aby przerwać.'
+  );
+  if (!choice) return;
+
+  if (photosInAlb.length > 0) {
+    const { error } = await sb.from('photos').update({ album_name: 'Ogólny' }).eq('album_name', albumName);
+    if (error) return alert('Błąd przenoszenia zdjęć: ' + error.message);
+  }
+  if (typeof currentAlbum !== 'undefined' && currentAlbum === albumName) {
+    currentAlbum = 'Ogólny';
+  }
+  if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+  window.renderCustomAlbumsManager();
+  alert('Album "' + albumName + '" został usunięty, a zdjęcia przeniesiono do "Ogólny".');
+};
+
+window.renderCustomAlbumsManager = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab || typeof allPhotos === 'undefined') return;
+
+  let mgr = document.getElementById('admCustomAlbumsBox');
+  if (!mgr) {
+    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox);
+    else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+    mgr = document.getElementById('admCustomAlbumsBox');
+  }
+
+  const customAlbums = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))].sort();
+  if (!customAlbums.length) {
+    mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:6px;">📁 Własne albumy</h4><p style="font-size:13px;color:#8a827a;">Brak dodatkowych albumów (dostępny jest tylko album systemowy „Ogólny”).</p>';
+    return;
+  }
+
+  mgr.innerHTML =
+    '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      customAlbums.map(alb => {
+        const cnt = allPhotos.filter(p => p.album_name === alb).length;
+        const safeArg = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return '<div style="display:inline-flex;align-items:center;gap:8px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:6px 10px;font-size:13px;">' +
+          '<span><strong>' + alb.replace(/</g, '&lt;') + '</strong> (' + cnt + ')</span>' +
+          '<button type="button" onclick="deleteCustomAlbum(\'' + safeArg + '\')" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń album</button>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+};
+
+const _origRenderAdminPhotosMgr = window.renderAdminPhotos;
+window.renderAdminPhotos = function() {
+  if (typeof _origRenderAdminPhotosMgr === 'function') _origRenderAdminPhotosMgr();
+  window.renderCustomAlbumsManager();
+};
+
+// === GWARANCJA MIGANIA I PRZESUWANIA ZŁOTEJ RAMKI PO ZAŁADOWANIU ===
+window.applyPromoBadge = function(txt) {
+  const el = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!el) return;
+  const custom = (txt && txt.trim()) ? txt.trim() : '';
+  if (custom.length > 0) {
+    el.classList.add('promo-pulse');
+    el.style.setProperty('white-space', 'nowrap', 'important');
+    el.style.setProperty('overflow', 'hidden', 'important');
+    el.style.setProperty('max-width', '100%', 'important');
+    el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
+  } else {
+    el.classList.remove('promo-pulse');
+    el.style.setProperty('white-space', 'normal', 'important');
+    el.style.setProperty('line-height', '1.35', 'important');
+    el.style.setProperty('text-align', 'center', 'important');
+    el.innerHTML = '58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA';
+  }
+};
+
+// === EDYCJA NAZWY WŁASNEGO ALBUMU (OPRÓCZ SYSTEMOWEGO "OGÓLNY") ===
+window.renameCustomAlbum = async function(oldName) {
+  if (!oldName || oldName === 'Ogólny') return alert('Album systemowy "Ogólny" nie może być edytowany.');
+  const nextRaw = prompt('Wpisz nową nazwę dla albumu "' + oldName + '":', oldName);
+  if (nextRaw === null) return;
+  const newName = nextRaw.trim();
+  if (!newName || newName === oldName) return;
+  if (newName === 'Ogólny') return alert('Nazwa "Ogólny" jest zarezerwowana dla albumu systemowego.');
+
+  const { error } = await sb.from('photos').update({ album_name: newName }).eq('album_name', oldName);
+  if (error) return alert('Błąd zmiany nazwy albumu: ' + error.message);
+
+  if (typeof currentAlbum !== 'undefined' && currentAlbum === oldName) {
+    currentAlbum = newName;
+  }
+  if (typeof loadPhotos === 'function') await loadPhotos(newName);
+  window.renderCustomAlbumsManager();
+  alert('Zmieniono nazwę albumu na "' + newName + '".');
+};
+
+window.renderCustomAlbumsManager = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab || typeof allPhotos === 'undefined') return;
+
+  let mgr = document.getElementById('admCustomAlbumsBox');
+  if (!mgr) {
+    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox);
+    else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+    mgr = document.getElementById('admCustomAlbumsBox');
+  }
+
+  const customAlbums = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))].sort();
+  if (!customAlbums.length) {
+    mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:6px;">📁 Własne albumy</h4><p style="font-size:13px;color:#8a827a;">Brak dodatkowych albumów (dostępny jest tylko album systemowy „Ogólny”).</p>';
+    return;
+  }
+
+  mgr.innerHTML =
+    '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      customAlbums.map(alb => {
+        const cnt = allPhotos.filter(p => p.album_name === alb).length;
+        const safeArg = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return '<div style="display:inline-flex;align-items:center;gap:8px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:7px 11px;font-size:13px;">' +
+          '<span><strong>' + alb.replace(/</g, '&lt;') + '</strong> (' + cnt + ')</span>' +
+          '<button type="button" onclick="renameCustomAlbum(\'' + safeArg + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>' +
+          '<button type="button" onclick="deleteCustomAlbum(\'' + safeArg + '\')" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+};
