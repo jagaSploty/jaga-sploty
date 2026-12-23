@@ -3089,3 +3089,36 @@ window.enforceMobileCardBounds = function() {
   document.documentElement.style.setProperty('overflow-x', 'hidden', 'important');
   document.body.style.setProperty('overflow-x', 'hidden', 'important');
 };
+
+// === SYMETRYCZNE MARGINESY I BLOKADA ROZPYCHANIA WEWNĄTRZ KARTY GŁÓWNEJ ===
+window.enforceMobileCardBounds = function() {
+  const card = document.querySelector('#page-home .business-card, .business-card');
+  const badge = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!card) return;
+
+  const isMobilePortrait = window.innerWidth <= 600;
+  card.style.setProperty('max-width', '860px', 'important');
+  card.style.setProperty('width', '100%', 'important');
+  card.style.setProperty('margin-left', 'auto', 'important');
+  card.style.setProperty('margin-right', 'auto', 'important');
+  card.style.setProperty('padding', isMobilePortrait ? '22px 16px' : '32px 28px', 'important');
+  card.style.setProperty('box-sizing', 'border-box', 'important');
+  card.style.setProperty('overflow', 'hidden', 'important');
+
+  card.querySelectorAll('*').forEach(el => {
+    if (!el.classList.contains('badge-scroll-inner')) {
+      el.style.setProperty('max-width', '100%', 'important');
+      el.style.setProperty('min-width', '0', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+  });
+
+  if (badge) {
+    badge.style.setProperty('display', 'block', 'important');
+    badge.style.setProperty('width', 'fit-content', 'important');
+    badge.style.setProperty('max-width', '100%', 'important');
+    badge.style.setProperty('overflow', 'hidden', 'important');
+    badge.style.setProperty('white-space', 'nowrap', 'important');
+    badge.style.setProperty('padding', '8px 14px', 'important');
+  }
+};
