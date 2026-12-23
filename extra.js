@@ -1798,3 +1798,88 @@ window.showPage = function(id) {
 window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
 window.addEventListener('load', () => window.syncTopBackButton());
 setInterval(() => window.syncTopBackButton(), 300);
+
+// === 1. UKRYWANIE PRZYCISKU ADMINA PRZY WEJŚCIU + ODBLOKOWANIE 5 UDERZENIAMI W LOGO ===
+window._jagaAdminUnlockedInTab = false;
+
+window.syncAdminNavVisibility = async function() {
+  const admBtn = document.getElementById('nav-admin');
+  const admLi = admBtn ? admBtn.closest('li') : null;
+  if (!admBtn) return;
+
+  let isLogged = false;
+  if (typeof sb !== 'undefined' && sb && sb.auth) {
+    try {
+      const { data } = await sb.auth.getSession();
+      isLogged = !!(data && data.session);
+    } catch (e) {}
+  }
+
+  if (location.hash === '#admin') {
+    window._jagaAdminUnlockedInTab = true;
+  }
+
+  const shouldShow = isLogged || window._jagaAdminUnlockedInTab;
+  admBtn.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-block') : 'none', 'important');
+  if (admLi) {
+    admLi.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-flex') : 'none', 'important');
+  }
+  if (typeof window.cleanHeaderAndLayout === 'function') window.cleanHeaderAndLayout();
+};
+
+(function setupFiveTapsAdminUnlock() {
+  let tapCount = 0;
+  let tapTimer = null;
+
+  document.addEventListener('click', (e) => {
+    const logoEl = e.target.closest('header .logo');
+    if (!logoEl) return;
+    tapCount++;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { tapCount = 0; }, 2200);
+
+    if (tapCount >= 5) {
+      tapCount = 0;
+      window._jagaAdminUnlockedInTab = true;
+      window.syncAdminNavVisibility();
+      if (typeof showPage === 'function') showPage('admin');
+    }
+  }, true);
+})();
+
+const _origAdminLogoutFiveTaps = window.adminLogout;
+window.adminLogout = async function() {
+  window._jagaAdminUnlockedInTab = false;
+  localStorage.removeItem('jaga_adm_dev');
+  localStorage.setItem('jaga_owner_device', '0');
+  if (location.hash === '#admin') {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (typeof _origAdminLogoutFiveTaps === 'function') {
+    await _origAdminLogoutFiveTaps();
+  }
+  await window.syncAdminNavVisibility();
+};
+
+// === 2. WYMUSZENIE ANIMACJI MIGANIA ZŁOTEJ RAMKI PRZY BONUSIE ===
+const _origApplyPromoBadgeAnim = window.applyPromoBadge;
+window.applyPromoBadge = function(txt) {
+  if (typeof _origApplyPromoBadgeAnim === 'function') {
+    _origApplyPromoBadgeAnim(txt);
+  }
+  const el = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!el) return;
+  const custom = (txt && txt.trim()) ? txt.trim() : '';
+  if (custom.length > 0) {
+    el.style.setProperty('animation', 'jagaBonusFlash 0.9s ease-in-out infinite', 'important');
+    const inner = el.querySelector('.badge-scroll-inner');
+    if (inner) {
+      inner.style.setProperty('animation', 'jagaMarqueeFromFull 11s ease-in-out infinite', 'important');
+    }
+  } else {
+    el.style.removeProperty('animation');
+  }
+};
+
+window.addEventListener('DOMContentLoaded', window.syncAdminNavVisibility);
+window.addEventListener('load', window.syncAdminNavVisibility);

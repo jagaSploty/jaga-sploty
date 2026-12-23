@@ -611,3 +611,26 @@ header #btnBackTop {
   cursor: pointer !important;
 }
 
+
+/* === WZMOCNIONE MIGANIE ZŁOTEJ RAMKI Z BONUSEM === */
+@keyframes jagaBonusFlash {
+  0%, 100% {
+    background-color: rgba(197, 155, 72, 0.22) !important;
+    border-color: #C59B48 !important;
+    box-shadow: 0 0 6px rgba(197, 155, 72, 0.4) !important;
+    color: #facc15 !important;
+    transform: scale(1);
+  }
+  50% {
+    background-color: rgba(250, 204, 21, 0.65) !important;
+    border-color: #ffffff !important;
+    box-shadow: 0 0 28px #facc15, 0 0 14px #ffffff !important;
+    color: #ffffff !important;
+    transform: scale(1.015);
+  }
+}
+
+#page-home .badge.promo-pulse,
+.business-card .badge.promo-pulse {
+  animation: jagaBonusFlash 0.9s ease-in-out infinite !important;
+}
