@@ -555,3 +555,20 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
     grid-column: 1 / -1 !important;
   }
 }
+
+/* === BEZWZGLĘDNE UKRYWANIE NIEAKTYWNYCH PODSTRON === */
+.page-view:not(.active) {
+  display: none !important;
+}
+
+#page-home:not(.active) {
+  display: none !important;
+}
+
+footer {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  width: 100% !important;
+}
