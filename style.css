@@ -354,3 +354,11 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 
 .bottom-return, .btn-return-bottom { display: none !important; }
 
+
+/* === TELEFON: UKRYCIE PRZYCISKU ZOBACZ ALBUM SPLOTOW NA WIZYTOWCE === */
+@media (max-width: 900px) {
+  #page-home a[onclick*="showPage('album')"],
+  #page-home button[onclick*="showPage('album')"] {
+    display: none !important;
+  }
+}
