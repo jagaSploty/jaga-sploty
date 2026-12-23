@@ -441,3 +441,22 @@ window.loadReviews = async function() {
   });
 };
 
+
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+window.scrollTo(0, 0);
+window.addEventListener('load', () => {
+  window.scrollTo(0, 0);
+  if (typeof renderAlbum === 'function' && typeof allPhotos !== 'undefined' && allPhotos.length) {
+    renderAlbum();
+  }
+});
+if (typeof window.showPage === 'function' && !window._jagaTopScrollHook) {
+  window._jagaTopScrollHook = true;
+  const _origShow = window.showPage;
+  window.showPage = function(id) {
+    _origShow(id);
+    window.scrollTo(0, 0);
+  };
+}

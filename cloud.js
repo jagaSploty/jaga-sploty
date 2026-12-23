@@ -59,7 +59,7 @@ window.loadPhotos = async function(keep) {
   const { data } = await sb.from('photos').select('*').order('photo_number', { ascending: true });
   allPhotos = data || []; updateAlbumDropdown(keep); renderAlbum(); renderAdminPhotos();
 };
-window.renderAlbum = function() {
+window.renderAlbum = function() { return;
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid'); if (!tabs || !grid) return;
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   const albums = ['Wszystkie', '♥ Ulubione', ...new Set(allPhotos.map(p => p.album_name))];
@@ -182,5 +182,6 @@ async function startApp() {
   updateAdminUI(isA); await loadPhotos();
 }
 startApp();
+
 
 
