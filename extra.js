@@ -868,3 +868,30 @@ window.loadAdminStats = async function() {
   }
 };
 
+
+window.trackSiteStats = async function() {
+  if (typeof sb === 'undefined') return;
+  if (!sessionStorage.getItem('jaga_view_counted')) {
+    const { error } = await sb.rpc('inc_page_view');
+    if (!error) sessionStorage.setItem('jaga_view_counted', '1');
+  }
+  if (!window._jagaRealContactListener) {
+    window._jagaRealContactListener = true;
+    document.addEventListener('click', async (e) => {
+      const realAction = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+      if (realAction && !sessionStorage.getItem('jaga_contact_counted')) {
+        sessionStorage.setItem('jaga_contact_counted', '1');
+        const { error } = await sb.rpc('inc_contact_click');
+        if (error) sessionStorage.removeItem('jaga_contact_counted');
+      }
+    });
+    document.addEventListener('submit', async (e) => {
+      if (e.target.closest('#page-kontakt, #page-zamowienia') && !sessionStorage.getItem('jaga_contact_counted')) {
+        sessionStorage.setItem('jaga_contact_counted', '1');
+        const { error } = await sb.rpc('inc_contact_click');
+        if (error) sessionStorage.removeItem('jaga_contact_counted');
+      }
+    });
+  }
+};
+window.trackSiteStats();
