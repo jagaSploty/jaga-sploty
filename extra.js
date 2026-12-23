@@ -3065,3 +3065,27 @@ if (typeof sb !== 'undefined' && sb && sb.auth && !window._jagaAuthStatsSync) {
     }
   }, { capture: true, passive: true });
 });
+
+// === POPRAWKA KARTY W POZIOMIE (LANDSCAPE) I ZŁOTEJ RAMKI PRZY WŁASNYM TEKŚCIE ===
+window.enforceMobileCardBounds = function() {
+  const card = document.querySelector('#page-home .business-card, .business-card');
+  const badge = document.querySelector('#page-home .badge, .business-card .badge');
+  const isLandscape = window.innerWidth > window.innerHeight && window.innerWidth <= 960;
+
+  if (card) {
+    card.style.setProperty('max-width', isLandscape ? '94vw' : '100%', 'important');
+    card.style.setProperty('width', '100%', 'important');
+    card.style.setProperty('box-sizing', 'border-box', 'important');
+    card.style.setProperty('overflow', 'hidden', 'important');
+  }
+  if (badge) {
+    badge.style.setProperty('display', 'block', 'important');
+    badge.style.setProperty('max-width', '100%', 'important');
+    badge.style.setProperty('width', 'fit-content', 'important');
+    badge.style.setProperty('box-sizing', 'border-box', 'important');
+    badge.style.setProperty('overflow', 'hidden', 'important');
+    badge.style.setProperty('white-space', 'nowrap', 'important');
+  }
+  document.documentElement.style.setProperty('overflow-x', 'hidden', 'important');
+  document.body.style.setProperty('overflow-x', 'hidden', 'important');
+};

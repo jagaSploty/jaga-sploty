@@ -409,3 +409,102 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   padding-left: 0 !important;
   animation: jagaMarqueeWithPause 13s ease-in-out infinite !important;
 }
+
+/* === NAPRAWA ROZJEŻDŻANIA SIĘ WIZYTÓWKI I ZŁOTEJ RAMKI NA TELEFONIE === */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#page-home,
+#page-home .business-card,
+.business-card {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+
+#page-home .badge,
+.business-card .badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  max-width: 100% !important;
+  width: auto !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+#page-home .badge .badge-scroll-inner,
+.business-card .badge .badge-scroll-inner {
+  display: inline-block !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 600px) {
+  #page-home .business-card,
+  .business-card {
+    padding: 22px 16px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  #page-home .business-card h1,
+  .business-card h1 {
+    font-size: 2rem !important;
+    line-height: 1.15 !important;
+    word-wrap: break-word !important;
+  }
+
+  #page-home .business-card p,
+  .business-card p {
+    font-size: 0.96rem !important;
+    line-height: 1.5 !important;
+    max-width: 100% !important;
+    word-wrap: break-word !important;
+  }
+
+  #page-home .btn-card,
+  .business-card .btn-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* === SZEROKA KARTA W ORIENTACJI POZIOMEJ (TELEFON BOKIEM) + BEZPIECZNA ZŁOTA RAMKA === */
+@media (orientation: landscape) and (max-width: 960px) {
+  .container,
+  main,
+  #page-home {
+    max-width: 96vw !important;
+    width: 96vw !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  #page-home .business-card,
+  .business-card {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 20px 24px !important;
+  }
+}
+
+#page-home .badge.promo-pulse,
+.business-card .badge.promo-pulse {
+  display: block !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+#page-home .badge .badge-scroll-inner,
+.business-card .badge .badge-scroll-inner {
+  padding-left: 0 !important;
+  display: inline-block !important;
+  white-space: nowrap !important;
+  animation: jagaMarqueeSafe 11s linear infinite !important;
+}
