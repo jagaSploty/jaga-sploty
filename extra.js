@@ -3122,3 +3122,10 @@ window.enforceMobileCardBounds = function() {
     badge.style.setProperty('padding', '8px 14px', 'important');
   }
 };
+
+// === AUTOMATYCZNE CZYSZCZENIE STAREGO CACHE NA TELEFONIE ===
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => {
+    for (let r of regs) { r.update(); }
+  });
+}
