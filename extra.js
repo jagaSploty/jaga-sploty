@@ -923,3 +923,57 @@ window.trackSiteStats = async function() {
   }
 };
 window.trackSiteStats();
+
+window.callJagaRpc = async function(fnName) {
+  try {
+    if (typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') {
+      const res = await sb.rpc(fnName);
+      if (!res.error) return res.data;
+    }
+    if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof supabaseClient.rpc === 'function') {
+      const res = await supabaseClient.rpc(fnName);
+      if (!res.error) return res.data;
+    }
+    const url = (typeof SUPABASE_URL !== 'undefined') ? SUPABASE_URL : 'https://supabase.co';
+    const key = (typeof SUPABASE_KEY !== 'undefined') ? SUPABASE_KEY : ((typeof SUPABASE_ANON_KEY !== 'undefined') ? SUPABASE_ANON_KEY : '');
+    if (!key) return null;
+    const r = await fetch(url + '/rest/v1/rpc/' + fnName, {
+      method: 'POST',
+      headers: {
+        'apikey': key,
+        'Authorization': 'Bearer ' + key,
+        'Content-Type': 'application/json'
+      },
+      body: '{}'
+    });
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  return null;
+};
+
+window.trackSiteStats = async function() {
+  if (!sessionStorage.getItem('jaga_v3_view')) {
+    const val = await window.callJagaRpc('inc_page_view');
+    if (val !== null) {
+      sessionStorage.setItem('jaga_v3_view', '1');
+    }
+  }
+  if (!window._jagaRealContactListenerV3) {
+    window._jagaRealContactListenerV3 = true;
+    document.addEventListener('click', (e) => {
+      const realAction = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+      if (realAction && !sessionStorage.getItem('jaga_v3_contact')) {
+        sessionStorage.setItem('jaga_v3_contact', '1');
+        window.callJagaRpc('inc_contact_click');
+      }
+    }, true);
+    document.addEventListener('submit', (e) => {
+      if (e.target.closest('#page-kontakt, #page-zamowienia') && !sessionStorage.getItem('jaga_v3_contact')) {
+        sessionStorage.setItem('jaga_v3_contact', '1');
+        window.callJagaRpc('inc_contact_click');
+      }
+    }, true);
+  }
+};
+
+setTimeout(window.trackSiteStats, 600);
