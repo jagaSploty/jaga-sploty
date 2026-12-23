@@ -3107,3 +3107,22 @@ window.addEventListener('DOMContentLoaded', window.syncMobileTopButtons);
 window.addEventListener('load', window.syncMobileTopButtons);
 window.addEventListener('resize', window.syncMobileTopButtons);
 setInterval(window.syncMobileTopButtons, 500);
+
+// === BEZPOŚREDNIE UPEWNIENIE SIĘ O PRZYCISKU OPINIE I STOPCE ===
+window.ensureCleanHomeMobile = function() {
+  const ft = document.querySelector('footer');
+  if (ft && window.innerWidth <= 1024) {
+    ft.style.setProperty('position', 'static', 'important');
+    ft.style.setProperty('bottom', 'auto', 'important');
+  }
+  document.querySelectorAll('#page-home a[onclick*="showPage(\'album\')"], #page-home button[onclick*="showPage(\'album\')"]').forEach(el => el.remove());
+  if (!document.getElementById('homeBtnOpinie')) {
+    const locBtn = Array.from(document.querySelectorAll('#page-home a, #page-home button')).find(el => /Lokalnie czy wysyłkowo/i.test(el.textContent));
+    if (locBtn) {
+      locBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
+    }
+  }
+};
+window.addEventListener('DOMContentLoaded', window.ensureCleanHomeMobile);
+window.addEventListener('load', window.ensureCleanHomeMobile);
+setInterval(window.ensureCleanHomeMobile, 300);
