@@ -270,11 +270,11 @@ window.openLightbox = function(i) {
 
   const ov = document.createElement('div');
   ov.id = 'jagaZoomOverlay';
-  ov.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0908;z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;';
+  ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;animation:jagaFadeZoom 0.22s ease-out;';
 
   ov.innerHTML =
-    '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:pointer;">' +
-      '<img id="jagaZoomTarget" src="' + url + '" draggable="false" style="max-width:96%;max-height:96%;object-fit:contain;transform-origin:0 0;touch-action:none;pointer-events:none;transition:none;">' +
+    '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:zoom-in;">' +
+      '<img id="jagaZoomTarget" src="' + url + '" draggable="false" style="max-width:94%;max-height:94%;object-fit:contain;transform-origin:center center;touch-action:none;pointer-events:none;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,0.8);">' +
     '</div>' +
     '<div id="jagaZoomFooter" style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;z-index:10;touch-action:auto;">' +
       '<div style="max-width:860px;margin:0 auto;">' +
@@ -298,11 +298,12 @@ window.openLightbox = function(i) {
   let startDist = 0, startScale = 1, startX = 0, startY = 0;
   let isDragging = false, hasMoved = false, tapStart = 0;
 
-  const updateTransform = () => {
-    img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+  const updateTransform = (smooth) => {
+    img.style.transition = smooth ? 'transform 0.15s ease-out' : 'none';
+    img.style.transform = `translate3d(${posX}px, ${posY}px, 0) scale(${scale})`;
+    vp.style.cursor = scale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
   };
 
-  // Obsluga dotyku (Telefon)
   vp.addEventListener('touchstart', (e) => {
     e.preventDefault();
     if (e.touches.length === 2) {
@@ -322,50 +323,34 @@ window.openLightbox = function(i) {
     if (e.touches.length === 2) {
       hasMoved = true;
       const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      const nextScale = Math.min(5, Math.max(1, startScale * (dist / (startDist || 1))));
-      
-      // Centrowanie zoomu wzgledem srodka palcow
-      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      const ratio = nextScale / scale;
-      posX = midX - (midX - posX) * ratio;
-      posY = midY - (midY - posY) * ratio;
-      scale = nextScale;
-
-      if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; }
-      updateTransform();
+      scale = Math.min(5, Math.max(1, startScale * (dist / (startDist || 1))));
+      if (scale <= 1.03) { scale = 1; posX = 0; posY = 0; }
+      updateTransform(false);
     } else if (e.touches.length === 1 && scale > 1) {
       const nx = e.touches[0].clientX - startX;
       const ny = e.touches[0].clientY - startY;
       if (Math.hypot(nx - posX, ny - posY) > 6) hasMoved = true;
       posX = nx; posY = ny;
-      updateTransform();
+      updateTransform(false);
     }
   }, { passive: false });
 
   vp.addEventListener('touchend', (e) => {
     e.preventDefault();
     if (e.touches.length === 0) {
-      if (!hasMoved && (Date.now() - tapStart) < 300) {
-        window.closeJagaFeed();
-      }
+      if (!hasMoved && (Date.now() - tapStart) < 300) window.closeJagaFeed();
     } else if (e.touches.length === 1) {
       startX = e.touches[0].clientX - posX;
       startY = e.touches[0].clientY - posY;
     }
   }, { passive: false });
 
-  // Obsluga myszy (Laptop)
   vp.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.3 : -0.3;
-    const nextScale = Math.min(5, Math.max(1, scale + delta));
-    const ratio = nextScale / scale;
-    posX = e.clientX - (e.clientX - posX) * ratio;
-    posY = e.clientY - (e.clientY - posY) * ratio;
-    scale = nextScale;
-    if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; }
-    updateTransform();
+    const delta = e.deltaY < 0 ? 0.35 : -0.35;
+    scale = Math.min(5, Math.max(1, scale + delta));
+    if (scale <= 1.03) { scale = 1; posX = 0; posY = 0; }
+    updateTransform(true);
   }, { passive: false });
 
   vp.addEventListener('mousedown', (e) => {
@@ -373,6 +358,7 @@ window.openLightbox = function(i) {
     hasMoved = false;
     startX = e.clientX - posX;
     startY = e.clientY - posY;
+    if (scale > 1) vp.style.cursor = 'grabbing';
   });
 
   window.addEventListener('mousemove', (e) => {
@@ -381,15 +367,14 @@ window.openLightbox = function(i) {
     const ny = e.clientY - startY;
     if (Math.hypot(nx - posX, ny - posY) > 5) hasMoved = true;
     posX = nx; posY = ny;
-    updateTransform();
+    updateTransform(false);
   });
 
   window.addEventListener('mouseup', (e) => {
     if (!isDragging) return;
     isDragging = false;
-    if (!hasMoved && e.target.closest('#jagaZoomViewport')) {
-      window.closeJagaFeed();
-    }
+    if (scale > 1) vp.style.cursor = 'grab';
+    if (!hasMoved && e.target.closest('#jagaZoomViewport')) window.closeJagaFeed();
   });
 };
 
@@ -399,7 +384,6 @@ window.closeJagaFeed = function() {
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
 };
-
 window.editAdminReply = async function(revId, msgIdx) {
   const rev = (window._allReviews || []).find(x => x.id === revId);
   if (!rev) return;
@@ -456,3 +440,4 @@ window.loadReviews = async function() {
     });
   });
 };
+
