@@ -1478,3 +1478,92 @@ window.fixLockButtonAndBottomReturns = function() {
 window.addEventListener('DOMContentLoaded', window.fixLockButtonAndBottomReturns);
 window.addEventListener('load', window.fixLockButtonAndBottomReturns);
 setInterval(window.fixLockButtonAndBottomReturns, 400);
+
+// === GWARANCJA PRZYCISKU "OPINIE KLIENTEK" NA WIZYTÓWCE NA TELEFONIE ===
+window.ensureOpinieButtonOnHome = function() {
+  if (document.getElementById('homeBtnOpinie')) return;
+  const locBtn = Array.from(document.querySelectorAll('#page-home .card-nav-buttons a, #page-home .card-nav-buttons button'))
+    .find(el => /Lokalnie czy wysyłkowo/i.test(el.textContent || ''));
+  if (locBtn) {
+    locBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
+  }
+};
+window.addEventListener('DOMContentLoaded', window.ensureOpinieButtonOnHome);
+window.addEventListener('load', window.ensureOpinieButtonOnHome);
+setInterval(window.ensureOpinieButtonOnHome, 400);
+
+// === KLIENT MOŻE ODPOWIADAĆ WYŁĄCZNIE NA ODPOWIEDŹ ADMINA (NIE SAM SOBIE) ===
+window.replyToReview = async function(id, isClient) {
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+
+  if (isClient) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const hasAdminReply = thread.some(m => m.role === 'admin');
+    if (!myIds.includes(id) || !hasAdminReply) return;
+  }
+
+  const label = isClient
+    ? 'Twoja odpowiedź do Jaga-Studio Splotów:'
+    : ('Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):');
+  const txt = prompt(label, '');
+  if (txt === null || !txt.trim()) return;
+
+  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
+    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
+    rev.admin_reply = null;
+    return loadReviews();
+  }
+
+  thread.push({
+    role: isClient ? 'client' : 'admin',
+    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
+    text: txt.trim(),
+    date: new Date().toLocaleDateString('pl-PL')
+  });
+
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
+  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+  rev.admin_reply = serialized;
+
+  if (isClient && typeof window.sendReviewEmailNotification === 'function') {
+    window.sendReviewEmailNotification('Klientka odpowiedziala na wpis Admina', {
+      author_name: rev.author_name,
+      rating: rev.rating,
+      comment: txt.trim(),
+      photo_status: 'Odpowiedź w wątku pod opinią'
+    });
+  }
+  await loadReviews();
+};
+
+const _origLoadReviewsThreadRule = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviewsThreadRule();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (isAdm) return;
+
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+
+  cards.forEach((card, idx) => {
+    const r = list[idx];
+    if (!r) return;
+    const isMine = myIds.includes(r.id);
+    const thread = parseReviewThread(r.admin_reply);
+    const hasAdminReply = thread.some(m => m.role === 'admin');
+    const actionBar = card.querySelector('div[style*="border-top:1px solid"] > div:first-child');
+    if (!actionBar) return;
+
+    actionBar.querySelectorAll('button[onclick*="replyToReview"]').forEach(b => b.remove());
+    if (isMine && hasAdminReply) {
+      actionBar.insertAdjacentHTML('beforeend',
+        '<button type="button" onclick="replyToReview(' + r.id + ', true)" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">💬 Odpowiedz</button>'
+      );
+    }
+  });
+};
