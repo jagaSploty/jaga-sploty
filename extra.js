@@ -3319,3 +3319,195 @@ window.addEventListener('resize', window.fitPromoBadgeText);
   `;
   document.head.appendChild(st);
 })();
+
+// === NAPRAWA STOPKI (USUNIĘCIE ZE ŚRODKA) ORAZ GÓRNYCH PRZYCISKÓW ALBUM/ADMIN ===
+window.fixPhoneLayoutAndTopNav = function() {
+  const ft = document.querySelector('footer');
+  if (ft) {
+    ft.style.setProperty('position', 'static', 'important');
+    ft.style.setProperty('bottom', 'auto', 'important');
+    ft.style.setProperty('left', 'auto', 'important');
+    ft.style.setProperty('right', 'auto', 'important');
+    ft.style.setProperty('width', '100%', 'important');
+    ft.style.setProperty('margin-top', '20px', 'important');
+  }
+
+  if (window.innerWidth <= 1024) {
+    const admBtn = document.getElementById('nav-admin');
+    const admLi = admBtn ? admBtn.closest('li') : null;
+    const isAdminVisible = !!(admBtn && (
+      localStorage.getItem('jaga_adm_dev') === '1' ||
+      location.hash === '#admin' ||
+      admBtn.style.display === 'inline-block' ||
+      admBtn.style.display === 'flex'
+    ));
+
+    if (admLi) {
+      admLi.style.setProperty('display', isAdminVisible ? 'flex' : 'none', 'important');
+    }
+    if (admBtn) {
+      admBtn.style.setProperty('display', isAdminVisible ? 'flex' : 'none', 'important');
+    }
+
+    const navList = document.querySelector('header .nav-links, nav ul');
+    const albLi = document.getElementById('nav-album')?.closest('li');
+    if (navList) {
+      navList.style.setProperty('display', 'grid', 'important');
+      navList.style.setProperty('grid-template-columns', isAdminVisible ? '1fr 1fr' : '1fr', 'important');
+      navList.style.setProperty('gap', '8px', 'important');
+      navList.style.setProperty('width', '100%', 'important');
+      navList.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+    if (albLi) {
+      albLi.style.setProperty('display', 'flex', 'important');
+      albLi.style.setProperty('width', '100%', 'important');
+      albLi.style.setProperty('grid-column', isAdminVisible ? 'auto' : '1 / -1', 'important');
+    }
+  }
+};
+
+(function() {
+  const old = document.getElementById('jaga-phone-master-css');
+  if (old) old.remove();
+
+  const st = document.createElement('style');
+  st.id = 'jaga-phone-master-css';
+  st.textContent = `
+    @media screen and (max-width: 1024px) {
+      html, body {
+        height: auto !important;
+        min-height: 100vh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      header {
+        position: relative !important;
+        top: 0 !important;
+        height: auto !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+        box-sizing: border-box !important;
+        padding: 8px 12px !important;
+      }
+      header .container, header .nav-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        box-sizing: border-box !important;
+      }
+      #nav-album, #nav-admin {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+      }
+      #page-home, .home-card-wrapper {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding: 12px 12px 24px 12px !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .business-card {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        padding: 20px 16px !important;
+        box-sizing: border-box !important;
+        height: auto !important;
+        max-height: none !important;
+      }
+      .card-top-grid, .card-left-col {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+      }
+      .business-card .badge {
+        max-width: 100% !important;
+        width: fit-content !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      .card-nav-buttons .btn-card,
+      #homeBtnOpinie {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 48px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 13px 16px !important;
+        box-sizing: border-box !important;
+      }
+      footer {
+        position: static !important;
+        bottom: auto !important;
+        left: auto !important;
+        right: auto !important;
+        width: 100% !important;
+        margin-top: 20px !important;
+        z-index: 1 !important;
+      }
+    }
+
+    @media screen and (max-width: 1024px) and (orientation: portrait) {
+      .business-card h1 {
+        font-size: clamp(1.45rem, 6vw, 2rem) !important;
+        line-height: 1.18 !important;
+      }
+      .card-nav-buttons {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
+    }
+
+    @media screen and (max-width: 1024px) and (orientation: landscape) {
+      header {
+        padding: 8px 18px !important;
+      }
+      .home-card-wrapper {
+        padding: 12px 18px 24px 18px !important;
+      }
+      .business-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 20px 22px !important;
+      }
+      .business-card h1 {
+        font-size: 1.75rem !important;
+        line-height: 1.18 !important;
+      }
+      .card-nav-buttons {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
+      .card-nav-buttons > *:last-child:nth-child(odd) {
+        grid-column: 1 / -1 !important;
+      }
+    }
+  `;
+  document.head.appendChild(st);
+})();
+
+window.addEventListener('DOMContentLoaded', window.fixPhoneLayoutAndTopNav);
+window.addEventListener('load', window.fixPhoneLayoutAndTopNav);
+window.addEventListener('resize', window.fixPhoneLayoutAndTopNav);
+setInterval(window.fixPhoneLayoutAndTopNav, 400);
