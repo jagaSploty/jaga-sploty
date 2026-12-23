@@ -3126,3 +3126,179 @@ window.ensureCleanHomeMobile = function() {
 window.addEventListener('DOMContentLoaded', window.ensureCleanHomeMobile);
 window.addEventListener('load', window.ensureCleanHomeMobile);
 setInterval(window.ensureCleanHomeMobile, 300);
+
+// === PRZYWRÓCENIE KOMPLETU FUNKCJI ADMINA (STATYSTYKI, BANY, USTAWIENIA, STOPKA) ===
+window.moveFooterToBottomSafe = function() {
+  const ft = document.querySelector('footer');
+  if (ft && ft.parentElement !== document.body) {
+    document.body.appendChild(ft);
+  }
+  if (ft) {
+    ft.style.setProperty('position', 'static', 'important');
+    ft.style.setProperty('width', '100%', 'important');
+    ft.style.setProperty('margin-top', '24px', 'important');
+  }
+};
+window.addEventListener('DOMContentLoaded', window.moveFooterToBottomSafe);
+window.addEventListener('load', window.moveFooterToBottomSafe);
+
+window.isOwnerDeviceExcluded = function() {
+  if (localStorage.getItem('jaga_owner_device') === '0') return false;
+  if (localStorage.getItem('jaga_owner_device') === '1') return true;
+  if (localStorage.getItem('jaga_adm_dev') === '1') return true;
+  if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-'))) return true;
+  return false;
+};
+
+window.toggleOwnerDeviceExclude = function() {
+  const cur = window.isOwnerDeviceExcluded();
+  if (cur) {
+    localStorage.setItem('jaga_owner_device', '0');
+    alert('Uczestniczysz w statystykach');
+  } else {
+    localStorage.setItem('jaga_owner_device', '1');
+    alert('Jesteś wykluczony ze statystyk');
+  }
+  window.loadAdminStats();
+};
+
+window.resetPageViewsCounter = async function() {
+  if (!confirm('Czy na pewno chcesz wyzerować licznik odwiedzin strony?')) return;
+  await sb.from('site_settings').update({ page_views: 0 }).eq('id', 1);
+  window.loadAdminStats();
+};
+
+window.resetContactCounter = async function() {
+  if (!confirm('Czy na pewno chcesz wyzerować licznik kontaktu?')) return;
+  await sb.from('site_settings').update({ contact_clicks: 0 }).eq('id', 1);
+  window.loadAdminStats();
+};
+
+window.loadAdminStats = async function() {
+  const box = document.getElementById('admStatsBox');
+  if (!box || typeof sb === 'undefined') return;
+  box.innerHTML = '<p style="color:#d4af37;text-align:center;padding:20px;">Ładowanie statystyk...</p>';
+  const { data: st } = await sb.from('site_settings').select('page_views, contact_clicks').eq('id', 1).maybeSingle();
+  const { data: revs } = await sb.from('reviews').select('id, likes, is_spam').eq('is_spam', false);
+  const views = Number(st?.page_views || 0);
+  const contacts = Number(st?.contact_clicks || 0);
+  const revCount = (revs || []).length;
+  const photoLikes = (typeof allPhotos !== 'undefined') ? allPhotos.reduce((s, p) => s + Number(p.likes || 0), 0) : 0;
+  const revLikes = (revs || []).reduce((s, r) => s + Number(r.likes || 0), 0);
+  const isExcl = window.isOwnerDeviceExcluded();
+
+  const card = (icon, title, val, sub) =>
+    '<div style="background:#1e1916;border:1px solid rgba(212,175,55,0.45);border-radius:12px;padding:18px;text-align:center;">' +
+      '<div style="font-size:28px;margin-bottom:6px;">' + icon + '</div>' +
+      '<div style="font-size:13px;color:#C8BFB6;margin-bottom:6px;">' + title + '</div>' +
+      '<div style="font-size:30px;font-weight:700;color:#facc15;">' + val + '</div>' +
+      '<div style="font-size:11px;color:#8a827a;margin-top:4px;">' + sub + '</div>' +
+    '</div>';
+
+  box.innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px;">' +
+      card('👁️', 'Odwiedziny strony', views, 'Unikalne sesje odwiedzających') +
+      card('💬', 'Dodane opinie', revCount, 'Opublikowane komentarze') +
+      card('👍', 'Łączna liczba lajków', photoLikes + revLikes, 'Zdjęcia: ' + photoLikes + ' • Opinie: ' + revLikes) +
+      card('📞', 'Kontakt z Adminem', contacts, 'Telefon / SMS / e-mail / formularz') +
+    '</div>' +
+    '<button type="button" onclick="loadAdminStats()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;">🔄 Odśwież statystyki</button>' +
+    '<button type="button" onclick="toggleOwnerDeviceExclude()" style="margin-top:8px;width:100%;padding:11px;border-radius:8px;background:' + (isExcl ? 'rgba(21,128,61,0.22)' : 'rgba(197,155,72,0.18)') + ';border:1px solid ' + (isExcl ? '#22c55e' : '#C59B48') + ';color:' + (isExcl ? '#4ade80' : '#facc15') + ';font-size:13px;font-weight:700;cursor:pointer;">📱 ' + (isExcl ? 'Jesteś wykluczony ze statystyk' : 'Uczestniczysz w statystykach') + '</button>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">' +
+      '<button type="button" onclick="resetPageViewsCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj odwiedziny</button>' +
+      '<button type="button" onclick="resetContactCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj kontakt</button>' +
+    '</div>';
+};
+
+window.injectAdminTabsIfMissing = function() {
+  const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+  const panelBox = document.getElementById('adminPanelBox');
+  if (!tabsBar || !panelBox) return;
+  if (!document.getElementById('admTab-stats')) {
+    const logoutBtn = tabsBar.querySelector('button[onclick*="adminLogout"]');
+    const statsBtn = '<button type="button" id="tabBtn-stats" class="btn-card btn-card-outline" onclick="switchAdminTab(\'stats\')">📊 Statystyki</button>';
+    if (logoutBtn) logoutBtn.insertAdjacentHTML('beforebegin', statsBtn);
+    panelBox.insertAdjacentHTML('beforeend', '<div id="admTab-stats" style="display:none;"><h3 style="margin-bottom:14px;color:var(--gold);">Statystyki odwiedzin i aktywności</h3><div id="admStatsBox"></div></div>');
+  }
+};
+setInterval(window.injectAdminTabsIfMissing, 500);
+
+// === PRZYWRÓCENIE BANOWANIA, USTAWIEŃ KONTAKTOWYCH, RAMKI ORAZ MAILI Z OPINII ===
+window.switchAdminTab = function(tabName) {
+  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
+    const el = document.getElementById('admTab-' + t);
+    if (el) el.style.display = (t === tabName) ? 'block' : 'none';
+  });
+  if (tabName === 'blacklist' && typeof window.loadBlacklist === 'function') window.loadBlacklist();
+  if (tabName === 'stats' && typeof window.loadAdminStats === 'function') window.loadAdminStats();
+  if (tabName === 'lock' && typeof window.ensureAdminContactEditor === 'function') window.ensureAdminContactEditor();
+};
+window.showAdminTab = window.switchAdminTab;
+
+window.publishReviewBack = async function(revId) {
+  await sb.from('reviews').update({ is_spam: false }).eq('id', revId);
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+  alert('Opinia została ponownie opublikowana na stronie!');
+};
+window.unspamReview = window.publishReviewBack;
+window.publishReview = window.publishReviewBack;
+
+window.loadBlacklist = async function() {
+  const box = document.getElementById('blacklistContainer');
+  if (!box || typeof sb === 'undefined') return;
+  const { data: bans } = await sb.from('blacklist').select('*').order('id', { ascending: false });
+  const { data: hiddenRevs } = await sb.from('reviews').select('*').eq('is_spam', true).order('created_at', { ascending: false });
+
+  let html = '<h4 style="color:#d4af37;margin:12px 0 8px;">🚫 Zablokowane adresy IP i urządzenia</h4>';
+  html += (!bans || !bans.length) ? '<p style="color:#8a827a;">Brak aktywnych banów.</p>' : bans.map(b =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:8px;">' +
+      '<div><strong style="color:#facc15;">' + String(b.ip_or_id || '').replace(/</g, '&lt;') + '</strong><div style="font-size:12px;color:#bbb;">' + String(b.reason || '').replace(/</g, '&lt;') + '</div></div>' +
+      '<button type="button" onclick="removeBan(' + b.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Odblokuj</button>' +
+    '</div>'
+  ).join('');
+
+  html += '<hr style="border-color:rgba(212,175,55,0.25);margin:16px 0;"><h4 style="color:#d4af37;margin:0 0 8px;">🙈 Ukryte opinie (Kwarantanna)</h4>';
+  html += (!hiddenRevs || !hiddenRevs.length) ? '<p style="color:#8a827a;">Brak ukrytych opinii.</p>' : hiddenRevs.map(r =>
+    '<div style="background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;padding:12px;margin-bottom:8px;">' +
+      '<strong style="color:#F9F6F0;">' + String(r.author_name || '').replace(/</g, '&lt;') + '</strong>' +
+      '<div style="font-size:13px;color:#ccc;margin:6px 0;">' + String(r.comment || '').replace(/</g, '&lt;') + '</div>' +
+      '<button type="button" onclick="publishReviewBack(' + r.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">✅ Upublicznij</button>' +
+    '</div>'
+  ).join('');
+  box.innerHTML = html;
+};
+
+window.removeBan = async function(id) {
+  if (!confirm('Odblokować tego klienta?')) return;
+  await sb.from('blacklist').delete().eq('id', id);
+  await window.loadBlacklist();
+};
+
+window.addManualBan = async function() {
+  const val = document.getElementById('banInput')?.value.trim();
+  const rsn = document.getElementById('banReasonInput')?.value.trim() || 'Ręczna blokada Admina';
+  if (!val) return alert('Wpisz IP, ID lub nazwę!');
+  await sb.from('blacklist').insert({ ip_or_id: val, reason: rsn });
+  document.getElementById('banInput').value = '';
+  await window.loadBlacklist();
+};
+
+window.banReviewAuthor = async function(revId) {
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const targets = [];
+  if (rev.client_ip) targets.push(rev.client_ip);
+  if (rev.client_id) targets.push(rev.client_id);
+  if (!targets.length) targets.push('AUTOR:' + rev.author_name);
+  const reason = prompt('Zbanować klienta "' + rev.author_name + '"? Wpisz powód:', 'Spam (' + rev.author_name + ')');
+  if (reason === null) return;
+  for (const t of targets) {
+    await sb.from('blacklist').insert({ ip_or_id: t, reason: reason || ('Zbanowany: ' + rev.author_name) });
+  }
+  if (confirm('Przenieść tę opinię do Kwarantanny?')) {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', revId);
+  }
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+};
