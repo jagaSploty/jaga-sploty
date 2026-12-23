@@ -661,3 +661,172 @@ window.setSiteLock = async function(l) {
 };
 
 window.addEventListener('load', () => { setTimeout(window.syncLockInputDisplay, 350); });
+
+window.trackSiteStats = function() {
+  if (typeof sb === 'undefined') return;
+  if (!sessionStorage.getItem('jaga_view_counted')) {
+    sessionStorage.setItem('jaga_view_counted', '1');
+    sb.rpc('inc_page_view');
+  }
+  if (!window._jagaContactListener) {
+    window._jagaContactListener = true;
+    document.addEventListener('click', (e) => {
+      const hit = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"], [onclick*="showPage(\'kontakt\')"], [onclick*="showPage(\'zamowienia\')"]');
+      if (hit && !sessionStorage.getItem('jaga_contact_counted')) {
+        sessionStorage.setItem('jaga_contact_counted', '1');
+        sb.rpc('inc_contact_click');
+      }
+    });
+  }
+};
+
+window.loadAdminStats = async function() {
+  const box = document.getElementById('admStatsBox');
+  if (!box || typeof sb === 'undefined') return;
+  box.innerHTML = '<p style="color:#d4af37;text-align:center;padding:20px;">Ładowanie statystyk...</p>';
+  const { data: st } = await sb.from('site_settings').select('page_views, contact_clicks').eq('id', 1).maybeSingle();
+  const { data: revs } = await sb.from('reviews').select('id, likes, is_spam').eq('is_spam', false);
+  const views = Number(st?.page_views || 0);
+  const contacts = Number(st?.contact_clicks || 0);
+  const revCount = (revs || []).length;
+  const photoLikes = (typeof allPhotos !== 'undefined') ? allPhotos.reduce((s, p) => s + Number(p.likes || 0), 0) : 0;
+  const revLikes = (revs || []).reduce((s, r) => s + Number(r.likes || 0), 0);
+  const totalLikes = photoLikes + revLikes;
+
+  const card = (icon, title, val, sub) =>
+    '<div style="background:#1e1916;border:1px solid rgba(212,175,55,0.45);border-radius:12px;padding:18px;text-align:center;">' +
+      '<div style="font-size:28px;margin-bottom:6px;">' + icon + '</div>' +
+      '<div style="font-size:13px;color:#C8BFB6;margin-bottom:6px;">' + title + '</div>' +
+      '<div style="font-size:30px;font-weight:700;color:#facc15;">' + val + '</div>' +
+      '<div style="font-size:11px;color:#8a827a;margin-top:4px;">' + sub + '</div>' +
+    '</div>';
+
+  box.innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px;">' +
+      card('👁️', 'Odwiedziny strony', views, 'Unikalne sesje odwiedzających') +
+      card('💬', 'Dodane opinie', revCount, 'Opublikowane komentarze klientek') +
+      card('👍', 'Łączna liczba lajków', totalLikes, 'Zdjęcia: ' + photoLikes + ' • Opinie: ' + revLikes) +
+      card('📞', 'Kontakt z Adminem', contacts, 'Kliknięcia telefon / SMS / e-mail / formularz') +
+    '</div>' +
+    '<button type="button" onclick="loadAdminStats()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;">🔄 Odśwież statystyki</button>';
+};
+
+window.injectReviewsSchemaForGoogle = function(revs) {
+  if (!revs || !revs.length) return;
+  let el = document.getElementById('jagaReviewsSchema');
+  if (!el) {
+    el = document.createElement('script');
+    el.id = 'jagaReviewsSchema';
+    el.type = 'application/ld+json';
+    document.head.appendChild(el);
+  }
+  const avg = (revs.reduce((s, r) => s + Number(r.rating || 5), 0) / revs.length).toFixed(1);
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'HairSalon',
+    'name': 'Jaga-Studio Splotów',
+    'url': 'https://jaga-sploty.pl',
+    'aggregateRating': {
+      '@type': 'AggregateRating',
+      'ratingValue': avg,
+      'reviewCount': String(revs.length),
+      'bestRating': '5',
+      'worstRating': '1'
+    },
+    'review': revs.slice(0, 15).map(r => ({
+      '@type': 'Review',
+      'author': { '@type': 'Person', 'name': r.author_name },
+      'datePublished': (r.created_at || '').slice(0, 10),
+      'reviewBody': r.comment,
+      'reviewRating': { '@type': 'Rating', 'ratingValue': String(r.rating || 5), 'bestRating': '5' }
+    }))
+  };
+  el.textContent = JSON.stringify(schema);
+};
+
+window.shareReviewExternal = async function(revId) {
+  const r = (window._allReviews || []).find(x => x.id === revId);
+  if (!r) return;
+  const stars = '⭐'.repeat(r.rating || 5);
+  const shareText = `Opinia o Jaga-Studio Splotów (${stars}):\n"${r.comment}" — ${r.author_name}\nZobacz więcej prac i opinii: https://jaga-sploty.pl`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Opinia – Jaga-Studio Splotów', text: shareText, url: 'https://jaga-sploty.pl' });
+      return;
+    } catch (e) {}
+  }
+  try {
+    await navigator.clipboard.writeText(shareText);
+    alert('Skopiowano treść opinii z linkiem! Możesz ją teraz wkleić na Facebooka, Instagrama, WhatsApp lub w Google.');
+  } catch (e) {
+    prompt('Skopiuj swoją opinię, aby udostępnić ją w internecie:', shareText);
+  }
+};
+
+window.ensureAdminStatsTab = function() {
+  const tabsBar = document.querySelector('.admin-tabs');
+  if (tabsBar && !document.getElementById('admBtn-stats')) {
+    tabsBar.insertAdjacentHTML('beforeend',
+      '<button type="button" id="admBtn-stats" class="btn-card btn-card-outline" onclick="switchAdmTab(\'stats\')" style="cursor:pointer;">📊 Statystyki</button>'
+    );
+  }
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('admTab-stats')) {
+    lockTab.insertAdjacentHTML('afterend',
+      '<div id="admTab-stats" style="display:none;margin-top:18px;">' +
+        '<h3 style="color:#d4af37;margin-bottom:14px;">📊 Statystyki strony Jaga-Studio Splotów</h3>' +
+        '<div id="admStatsBox"></div>' +
+      '</div>'
+    );
+  }
+};
+
+window.syncAdminTabHighlight = function(activeTab) {
+  window.ensureAdminStatsTab();
+  document.querySelectorAll('.admin-tabs button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    if (/Zablokuj stron/i.test(btn.textContent)) btn.textContent = 'Ustawienia';
+    const isAct = oc.includes("'" + activeTab + "'") || oc.includes('"' + activeTab + '"');
+    btn.classList.toggle('btn-card-gold', isAct);
+    btn.classList.toggle('btn-card-outline', !isAct);
+    btn.style.setProperty('background-color', isAct ? '#C59B48' : 'rgba(255, 255, 255, 0.03)', 'important');
+    btn.style.setProperty('color', isAct ? '#1A1614' : '#F9F6F0', 'important');
+    btn.style.setProperty('border-color', '#C59B48', 'important');
+  });
+};
+
+window.switchAdmTab = function(n) {
+  window.ensureAdminStatsTab();
+  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  window.syncAdminTabHighlight(n);
+  if (n === 'stats') window.loadAdminStats();
+};
+
+const _prevLoadReviews2 = window.loadReviews;
+window.loadReviews = async function() {
+  await _prevLoadReviews2();
+  const list = window._allReviews || [];
+  window.injectReviewsSchemaForGoogle(list);
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, cIdx) => {
+    const r = list[cIdx];
+    if (!r || card.querySelector('.rev-share-btn')) return;
+    const leftBar = card.querySelector('div[style*="border-top:1px solid"] > div:first-child');
+    if (leftBar) {
+      leftBar.insertAdjacentHTML('beforeend',
+        '<button type="button" class="rev-share-btn" onclick="shareReviewExternal(' + r.id + ')" style="background:#F9F6F0;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">📤 Udostępnij</button>'
+      );
+    }
+  });
+};
+
+window.trackSiteStats();
+window.addEventListener('load', () => { window.ensureAdminStatsTab(); });
+setInterval(() => {
+  window.ensureAdminStatsTab();
+  const stEl = document.getElementById('admTab-stats');
+  if (stEl && stEl.style.display === 'block') window.syncAdminTabHighlight('stats');
+}, 400);
