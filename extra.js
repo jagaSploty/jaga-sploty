@@ -1961,3 +1961,43 @@ window.initPromoBadgeManager = async function() {
     );
   }
 };
+
+// === NAPRAWA UKOŚNIKA W URL FORMSUBMIT (/ajax/) ===
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoLine = info.photo_url
+      ? ('Tak — otwórz zdjęcie fryzury:\n' + info.photo_url)
+      : 'Brak załączonego zdjęcia';
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotów: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'table',
+      _captcha: 'false',
+      Akcja: actionLabel,
+      Klientka: info.author_name || 'Nie podano',
+      Ocena: starsTxt,
+      Tresc_opinii: info.comment || '(brak treści)',
+      Zdjecie_fryzury: photoLine,
+      Data_zgloszenia: new Date().toLocaleString('pl-PL')
+    };
+
+    const endpoint = ['https://formsubmit.co', 'ajax', encodeURIComponent(adminEmail)].join('/');
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload),
+      keepalive: true
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data, adminEmail };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
