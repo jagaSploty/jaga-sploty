@@ -3394,3 +3394,35 @@ window.guardDesktopNav = function() {
 window.addEventListener('resize', window.guardDesktopNav);
 setInterval(window.guardDesktopNav, 300);
 
+
+// === WYMUSZENIE KRÓTKIEGO PRZYCISKU "← Wróć" I POZIOMEGO MENU W FIREFOX / EDGE ===
+window.enforceCleanHeader = function() {
+  document.querySelectorAll('#btnBackTop, .btn-back, button, a').forEach(el => {
+    if (el.children.length === 0 && /Wróć na stronę główną/i.test(el.textContent || '')) {
+      el.textContent = '← Wróć';
+      el.style.setProperty('white-space', 'nowrap', 'important');
+    }
+  });
+  const backBtn = document.getElementById('btnBackTop');
+  if (backBtn) {
+    backBtn.textContent = '← Wróć';
+    backBtn.style.setProperty('white-space', 'nowrap', 'important');
+    backBtn.style.setProperty('flex-shrink', '0', 'important');
+  }
+  if (window.innerWidth > 768) {
+    const navList = document.querySelector('header .nav-links');
+    if (navList) {
+      navList.style.setProperty('display', 'flex', 'important');
+      navList.style.setProperty('flex-direction', 'row', 'important');
+      navList.style.setProperty('width', 'auto', 'important');
+    }
+    const albLi = document.getElementById('nav-album')?.closest('li');
+    if (albLi) {
+      albLi.style.setProperty('display', 'inline-flex', 'important');
+      albLi.style.setProperty('width', 'auto', 'important');
+    }
+  }
+};
+window.addEventListener('DOMContentLoaded', window.enforceCleanHeader);
+window.addEventListener('load', window.enforceCleanHeader);
+setInterval(window.enforceCleanHeader, 250);
