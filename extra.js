@@ -460,3 +460,4 @@ if (typeof window.showPage === 'function' && !window._jagaTopScrollHook) {
     window.scrollTo(0, 0);
   };
 }
+
