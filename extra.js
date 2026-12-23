@@ -3129,3 +3129,35 @@ if ('serviceWorker' in navigator) {
     for (let r of regs) { r.update(); }
   });
 }
+
+// === INTELIGENTNE PRZEWIJANIE TEKSTU W ZŁOTEJ RAMCE NA TELEFONIE ===
+window.fitPromoBadgeText = function() {
+  const badge = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!badge) return;
+  badge.style.setProperty('max-width', '100%', 'important');
+  badge.style.setProperty('box-sizing', 'border-box', 'important');
+  badge.style.setProperty('overflow', 'hidden', 'important');
+
+  let inner = badge.querySelector('.badge-scroll-inner');
+  if (!inner) {
+    const rawTxt = badge.textContent.trim();
+    badge.innerHTML = '<span class="badge-scroll-inner">' + rawTxt.replace(/</g, '&lt;') + '</span>';
+    inner = badge.querySelector('.badge-scroll-inner');
+  }
+  if (!inner) return;
+
+  inner.style.animation = 'none';
+  inner.style.transform = 'none';
+  if (inner.scrollWidth > badge.clientWidth - 16) {
+    inner.style.setProperty('display', 'inline-block', 'important');
+    inner.style.setProperty('white-space', 'nowrap', 'important');
+    inner.style.setProperty('animation', 'jagaMarqueeSafe 10s linear infinite', 'important');
+  } else {
+    inner.style.setProperty('display', 'inline-block', 'important');
+    inner.style.setProperty('white-space', 'nowrap', 'important');
+  }
+};
+
+window.addEventListener('load', () => { setTimeout(window.fitPromoBadgeText, 300); });
+window.addEventListener('resize', window.fitPromoBadgeText);
+setInterval(window.fitPromoBadgeText, 1200);
