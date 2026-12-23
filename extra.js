@@ -461,3 +461,57 @@ if (typeof window.showPage === 'function' && !window._jagaTopScrollHook) {
   };
 }
 
+
+window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
+
+window.applyPromoBadge = function(txt) {
+  const el = document.querySelector('#page-home .badge, .business-card .badge');
+  if (!el) return;
+  const val = (txt && txt.trim()) ? txt.trim() : window.DEFAULT_PROMO_BADGE;
+  el.innerText = val;
+};
+
+window.savePromoBadge = async function() {
+  const inp = document.getElementById('admPromoBadgeInput');
+  if (!inp || typeof sb === 'undefined') return;
+  const val = inp.value.trim();
+  const { error } = await sb.from('site_settings').update({ promo_badge: val || null }).eq('id', 1);
+  if (error) return alert('Błąd zapisu napisu: ' + error.message);
+  window.applyPromoBadge(val);
+  alert(val ? 'Zapisano nowy napis w złotej ramce!' : 'Przywrócono domyślny napis w złotej ramce!');
+};
+
+window.clearPromoBadge = async function() {
+  const inp = document.getElementById('admPromoBadgeInput');
+  if (inp) inp.value = '';
+  await window.savePromoBadge();
+};
+
+window.initPromoBadgeManager = async function() {
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('admPromoBadgeInput')) {
+    lockTab.insertAdjacentHTML('beforeend',
+      '<hr style="border-color:rgba(212,175,55,0.3);margin:25px 0;">' +
+      '<h3>✨ Złota ramka na wizytówce (Promocje / Święta / Bonusy)</h3>' +
+      '<p style="font-size:13px;color:#bbb;margin-bottom:10px;">Wpisz własny tekst (np. ofertę świąteczną). Gdy zostawisz pole puste, wyświetli się domyślny napis z lokalizacją.</p>' +
+      '<div class="form-group"><label>Tekst w złotej ramce:</label><input type="text" id="admPromoBadgeInput" placeholder="58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA"></div>' +
+      '<div style="display:flex;gap:10px;">' +
+        '<button type="button" onclick="savePromoBadge()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Zapisz napis</button>' +
+        '<button type="button" onclick="clearPromoBadge()" class="btn-card btn-card-outline" style="cursor:pointer;">Przywróć domyślny</button>' +
+      '</div>'
+    );
+  }
+  if (typeof sb !== 'undefined') {
+    const { data: st } = await sb.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle();
+    const saved = st ? (st.promo_badge || '') : '';
+    const inp = document.getElementById('admPromoBadgeInput');
+    if (inp) inp.value = saved;
+    window.applyPromoBadge(saved);
+  }
+};
+
+window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
+setInterval(() => {
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
+}, 600);
