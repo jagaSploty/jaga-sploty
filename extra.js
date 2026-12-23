@@ -1750,3 +1750,59 @@ window.deleteOwnReview = async function(id) {
   }
   await loadReviews();
 };
+
+// === DYNAMICZNY E-MAIL POWIADOMIEŃ (DOMYŚLNIE adziuniek@gmail.com + ZMIANA Z PANELU) ===
+window.getAdminNotifyEmail = async function() {
+  const inp = document.getElementById('admEmailInput');
+  if (inp && inp.value && inp.value.includes('@')) {
+    return inp.value.trim();
+  }
+  if (typeof sb !== 'undefined') {
+    const { data } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+    if (data && data.contact_email && data.contact_email.includes('@')) {
+      return data.contact_email.trim();
+    }
+  }
+  const mailLink = document.querySelector('a[href^="mailto:"]');
+  if (mailLink) {
+    const m = mailLink.getAttribute('href').replace('mailto:', '').trim();
+    if (m.includes('@') && m !== 'agnieszka.afro.loki@onet.pl') {
+      return m;
+    }
+  }
+  return 'adziuniek@gmail.com';
+};
+
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return;
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoLine = info.photo_url
+      ? ('Tak — otwórz zdjęcie fryzury:\n' + info.photo_url)
+      : 'Brak załączonego zdjęcia';
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotów: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'table',
+      _captcha: 'false',
+      Akcja: actionLabel,
+      Klientka: info.author_name || 'Nie podano',
+      Ocena: starsTxt,
+      Tresc_opinii: info.comment || '(brak treści)',
+      Zdjecie_fryzury: photoLine,
+      Data_zgloszenia: new Date().toLocaleString('pl-PL')
+    };
+
+    fetch('https://formsubmit.co' + encodeURIComponent(adminEmail), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(() => {});
+  } catch (e) {}
+};
