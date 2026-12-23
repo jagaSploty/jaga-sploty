@@ -2197,3 +2197,41 @@ window.deleteOwnReview = async function(id) {
   }
   await loadReviews();
 };
+
+// === AKTUALIZACJA NAPISU NA PRZYCISKU STATYSTYK ADMINA ===
+window.loadAdminStats = async function() {
+  const box = document.getElementById('admStatsBox');
+  if (!box || typeof sb === 'undefined') return;
+  box.innerHTML = '<p style="color:#d4af37;text-align:center;padding:20px;">Ładowanie statystyk...</p>';
+  const { data: st } = await sb.from('site_settings').select('page_views, contact_clicks').eq('id', 1).maybeSingle();
+  const { data: revs } = await sb.from('reviews').select('id, likes, is_spam').eq('is_spam', false);
+  const views = Number(st?.page_views || 0);
+  const contacts = Number(st?.contact_clicks || 0);
+  const revCount = (revs || []).length;
+  const photoLikes = (typeof allPhotos !== 'undefined') ? allPhotos.reduce((s, p) => s + Number(p.likes || 0), 0) : 0;
+  const revLikes = (revs || []).reduce((s, r) => s + Number(r.likes || 0), 0);
+  const totalLikes = photoLikes + revLikes;
+  const isExcl = window.isOwnerDeviceExcluded();
+
+  const card = (icon, title, val, sub) =>
+    '<div style="background:#1e1916;border:1px solid rgba(212,175,55,0.45);border-radius:12px;padding:18px;text-align:center;">' +
+      '<div style="font-size:28px;margin-bottom:6px;">' + icon + '</div>' +
+      '<div style="font-size:13px;color:#C8BFB6;margin-bottom:6px;">' + title + '</div>' +
+      '<div style="font-size:30px;font-weight:700;color:#facc15;">' + val + '</div>' +
+      '<div style="font-size:11px;color:#8a827a;margin-top:4px;">' + sub + '</div>' +
+    '</div>';
+
+  box.innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px;">' +
+      card('👁️', 'Odwiedziny strony', views, 'Unikalne sesje odwiedzających') +
+      card('💬', 'Dodane opinie', revCount, 'Opublikowane komentarze klientek') +
+      card('👍', 'Łączna liczba lajków', totalLikes, 'Zdjęcia: ' + photoLikes + ' • Opinie: ' + revLikes) +
+      card('📞', 'Kontakt z Adminem', contacts, 'Kliknięcia telefon / SMS / e-mail / formularz') +
+    '</div>' +
+    '<button type="button" onclick="loadAdminStats()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;">🔄 Odśwież statystyki</button>' +
+    '<button type="button" id="btnOwnerDevice" onclick="toggleOwnerDeviceExclude()" style="margin-top:8px;width:100%;padding:11px;border-radius:8px;background:' + (isExcl ? 'rgba(21,128,61,0.22)' : 'rgba(197,155,72,0.18)') + ';border:1px solid ' + (isExcl ? '#22c55e' : '#C59B48') + ';color:' + (isExcl ? '#4ade80' : '#facc15') + ';font-size:13px;font-weight:700;cursor:pointer;">📱 ' + (isExcl ? 'Jesteś wykluczony ze statystyk' : 'Uczestniczysz w statystykach') + '</button>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">' +
+      '<button type="button" id="btnResetViews" onclick="resetPageViewsCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj odwiedziny</button>' +
+      '<button type="button" id="btnResetContact" onclick="resetContactCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj kontakt</button>' +
+    '</div>';
+};
