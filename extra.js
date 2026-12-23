@@ -1449,3 +1449,32 @@ window.renderCustomAlbumsManager = function() {
       }).join('') +
     '</div>';
 };
+
+// === PRZYWRÓCENIE NAPISU NA PRZYCISKU BLOKADY + USUNIĘCIE DOLNYCH PRZYCISKÓW POWROTU ===
+window.fixLockButtonAndBottomReturns = function() {
+  // 1. Czerwony przycisk blokady w zakladce Ustawienia
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab) {
+    lockTab.querySelectorAll('button').forEach(btn => {
+      const oc = btn.getAttribute('onclick') || '';
+      if (oc.includes('setSiteLock(true)') || oc.includes('toggleSiteLock(true)')) {
+        btn.textContent = 'ZABLOKUJ STRONĘ DLA WSZYSTKICH';
+      }
+    });
+  }
+
+  // 2. Usuniecie wylacznie dolnych przyciskow "Powrot do wizytowki / strony glownej" (gorny #btnBackTop zostaje!)
+  document.querySelectorAll('.bottom-return, .btn-return-bottom, .subpage-content a, .subpage-content button, .subpage-dark a, .subpage-dark button').forEach(el => {
+    if (el.id === 'btnBackTop' || el.closest('header')) return;
+    const txt = (el.textContent || '').trim();
+    if (/Powrót do wizytówki|Powrót do strony głównej/i.test(txt)) {
+      const wrap = el.closest('.bottom-return');
+      if (wrap) wrap.remove();
+      else el.remove();
+    }
+  });
+};
+
+window.addEventListener('DOMContentLoaded', window.fixLockButtonAndBottomReturns);
+window.addEventListener('load', window.fixLockButtonAndBottomReturns);
+setInterval(window.fixLockButtonAndBottomReturns, 400);

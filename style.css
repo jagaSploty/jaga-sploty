@@ -211,9 +211,7 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   #nav-admin { display: none; }
 }
 #photoSearchInput { background-color: #ffffff !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; caret-color: #000000 !important; opacity: 1 !important; font-weight: 700 !important; font-size: 18px !important; }
-/* HIDE_BACK_MOB */
-@media (max-width: 768px) {
-  .back-link, a[onclick*="showPage('home')"].btn-back { display: none !important; }
+
 }
 
 /* === JEDEN, CZYSTY ZESTAW REGUŁ RESPONSYWNYCH (LAPTOP VS TELEFON) === */
@@ -548,25 +546,27 @@ html.is-phone #page-home.active .hero-image-box {
   }
 }
 
-/* === MIGANIE I PRZESUWANIE ZŁOTEJ RAMKI Z BONUSEM + UKRYCIE DOLNYCH POWROTÓW NA TELEFONIE === */
+/* === MIGANIE ZŁOTEJ RAMKI + START OD PEŁNEJ POZYCJI + DUŻE LITERY + TYLKO DOLNY POWRÓT USUNIĘTY === */
 @keyframes jagaBonusFlash {
   0%, 100% {
-    background-color: rgba(197, 155, 72, 0.25) !important;
+    background-color: rgba(197, 155, 72, 0.28) !important;
     border-color: #facc15 !important;
     box-shadow: 0 0 10px rgba(250, 204, 21, 0.55) !important;
     color: #fef08a !important;
   }
   50% {
-    background-color: rgba(250, 204, 21, 0.55) !important;
+    background-color: rgba(250, 204, 21, 0.58) !important;
     border-color: #ffffff !important;
-    box-shadow: 0 0 26px rgba(250, 204, 21, 1), 0 0 12px rgba(255, 255, 255, 0.8) !important;
+    box-shadow: 0 0 28px rgba(250, 204, 21, 1), 0 0 14px rgba(255, 255, 255, 0.85) !important;
     color: #ffffff !important;
   }
 }
 
-@keyframes jagaBonusMarquee {
-  0% { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
+@keyframes jagaMarqueeFromFull {
+  0%, 25% { transform: translateX(0%); }
+  80% { transform: translateX(-100%); }
+  80.01% { transform: translateX(100%); }
+  100% { transform: translateX(0%); }
 }
 
 .badge.promo-pulse {
@@ -575,19 +575,32 @@ html.is-phone #page-home.active .hero-image-box {
   max-width: 100% !important;
   overflow: hidden !important;
   white-space: nowrap !important;
-  animation: jagaBonusFlash 1.2s ease-in-out infinite !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.8px !important;
+  animation: jagaBonusFlash 1.15s ease-in-out infinite !important;
 }
 
 .badge.promo-pulse .badge-scroll-inner {
   display: inline-block !important;
   white-space: nowrap !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
   padding-left: 0 !important;
-  animation: jagaBonusMarquee 10s linear infinite !important;
+  animation: jagaMarqueeFromFull 12s ease-in-out infinite !important;
 }
 
-html.is-phone .bottom-return,
-html.is-phone .btn-return-bottom,
-html.is-phone a[onclick*="showPage('home')"],
-html.is-phone button[onclick*="showPage('home')"]:not(#btnBackTop):not(.logo) {
+/* Ukrycie wyłącznie dolnych przycisków powrotu na podstronach (górny #btnBackTop zostaje!) */
+.bottom-return,
+.btn-return-bottom,
+.subpage-content a[onclick*="showPage('home')"].btn-return-bottom,
+.subpage-dark a[onclick*="showPage('home')"].btn-return-bottom {
   display: none !important;
 }
+
+html.is-phone header #btnBackTop {
+  width: 100% !important;
+  text-align: center !important;
+  margin-top: 4px !important;
+}
+

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=20261223182605">
+    <link rel="stylesheet" href="style.css?v=20261223184005">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -122,9 +122,7 @@
                     <a onclick="showPage('kontakt')" class="card-link">Skonsultuj fryzurę →</a>
                 </div>
             </div>
-            <div class="bottom-return">
-                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
-            </div>
+            
         </div>
     </div>
 </section>
@@ -166,19 +164,17 @@
                 <p style="color: #C8BFB6; font-size: 0.95rem; margin-bottom: 20px;">Wizyty stacjonarne w 58-260 Bielawa oraz dojazd do pobliskich miejscowości na Dolnym Śląsku.</p>
                 <img loading="lazy" src="Foto_Systemowe/mapa-dolny-slask.jpeg" alt="Mapa Dolnego Śląska - Bielawa, Dzierżoniów, Pieszyce" style="max-width: 100%; max-height: 460px; border-radius: 8px; border: 1px solid rgba(197,155,72,0.4);">
             </div>
-            <div class="bottom-return">
-                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
-            </div>
+            
         </div>
     </div>
 </section>
-<section id="page-opinie" class="page-view"><div class="subpage-content"><div class="container"><div class="section-header"><h2>Opinie Klientek</h2><p>Podziel się swoją opinią o wizycie w Jaga-Studio Splotów w Bielawie.</p></div><div id="opinieMount"></div><div class="bottom-return"><a class="btn-return-bottom" onclick="showPage('home')">← Powrót do wizytówki</a></div></div></div></section>
+<section id="page-opinie" class="page-view"><div class="subpage-content"><div class="container"><div class="section-header"><h2>Opinie Klientek</h2><p>Podziel się swoją opinią o wizycie w Jaga-Studio Splotów w Bielawie.</p></div><div id="opinieMount"></div></div></div></section>
 <section id="page-album" class="page-view">
   <div class="subpage-content"><div class="container">
     <div class="section-header"><h2>Album Splotów i Realizacji</h2><p>Wybierz album, kliknij zdjęcie aby powiększyć na cały ekran i zostaw 👍.</p></div>
     <div id="albumTabs" class="album-tabs"></div>
     <div id="albumGrid" class="album-grid"></div>
-    <div class="bottom-return"><a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej</a></div>
+    
   </div></div>
 </section>
 <div id="lightbox" class="lightbox" onclick="if(event.target===this)closeLightbox()">
@@ -224,7 +220,7 @@
         <h3 style="color:var(--gold);margin-bottom:12px;">Blokada całej strony dla odwiedzających (poza Adminem)</h3>
         <div class="form-group"><label>Komunikat widoczny dla odwiedzających podczas blokady:</label><textarea id="lockMsgInput" rows="3"></textarea></div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button onclick="setSiteLock(true)" class="btn-submit" style="background:#b91c1c;color:#fff;">Ustawienia</button>
+          <button onclick="setSiteLock(true)" class="btn-card btn-card-gold" style="flex:1;justify-content:center;background:#b91c1c;border-color:#ef4444;color:#fff;">ZABLOKUJ STRONĘ DLA WSZYSTKICH</button>
           <button onclick="setSiteLock(false)" class="btn-submit">ODBLOKUJ STRONĘ</button>
         </div>
       </div>
@@ -284,9 +280,7 @@
                     </form>
                 </div>
             </div>
-            <div class="bottom-return">
-                <a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej (wizytówki)</a>
-            </div>
+            
         </div>
     </div>
 </section>
@@ -397,7 +391,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=20261223153534"></script>
-<script src="extra.js?v=20261223182605"></script>
+<script src="extra.js?v=20261223184005"></script>
 
   
 
@@ -420,6 +414,8 @@ window.showPage = function(id) {
 </script>
 </body>
 </html>
+
+
 
 
 
