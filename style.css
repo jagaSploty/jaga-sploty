@@ -728,3 +728,49 @@ header .nav-links a.active-link {
   color: #C59B48 !important;
   font-weight: 700 !important;
 }
+
+/* === OGRANICZENIE ZŁOTEJ RAMKI NA LAPTOPIE + WOLNIEJSZE PRZEWIJANIE (24S) === */
+html.is-desktop #page-home.active .business-card {
+  max-width: 1100px !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html.is-desktop #page-home.active .card-top-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) !important;
+  gap: 36px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html.is-desktop #page-home.active .card-left-col,
+html.is-desktop #page-home.active .card-left-col > div {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+#page-home .badge,
+.business-card .badge {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+#page-home .badge.promo-pulse,
+.business-card .badge.promo-pulse {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+#page-home .badge.promo-pulse .badge-scroll-inner,
+.business-card .badge.promo-pulse .badge-scroll-inner {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  animation: jagaMarqueeFromFull 24s linear infinite !important;
+}

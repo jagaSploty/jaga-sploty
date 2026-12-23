@@ -1874,7 +1874,7 @@ window.applyPromoBadge = function(txt) {
     el.style.setProperty('animation', 'jagaBonusFlash 0.9s ease-in-out infinite', 'important');
     const inner = el.querySelector('.badge-scroll-inner');
     if (inner) {
-      inner.style.setProperty('animation', 'jagaMarqueeFromFull 11s ease-in-out infinite', 'important');
+      inner.style.setProperty('animation', 'jagaMarqueeFromFull 24s linear infinite', 'important');
     }
   } else {
     el.style.removeProperty('animation');
@@ -1943,3 +1943,4 @@ window.showPage = function(id) {
 window.addEventListener('DOMContentLoaded', () => window.syncActiveNavLink());
 window.addEventListener('load', () => window.syncActiveNavLink());
 setInterval(() => window.syncActiveNavLink(), 300);
+
