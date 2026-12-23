@@ -2827,3 +2827,72 @@ window.sendReviewEmailNotification = async function(actionLabel, info) {
     return { ok: false, msg: String(e) };
   }
 };
+
+// === NIEZAWODNE ZLICZANIE KONTAKTU (TEL, SMS, MAIL, WA, FB, FORMULARZE) ===
+window.sendContactClickBeacon = function() {
+  if (window.isOwnerDeviceExcluded()) return;
+  if (sessionStorage.getItem('jaga_v5_contact')) return;
+  sessionStorage.setItem('jaga_v5_contact', '1');
+
+  try {
+    if (typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') {
+      sb.rpc('inc_contact_click');
+    }
+    const url = (typeof SB_URL !== 'undefined') ? SB_URL : 'https://supabase.co';
+    const key = (typeof SB_KEY !== 'undefined') ? SB_KEY : 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
+    fetch(url + '/rest/v1/rpc/inc_contact_click', {
+      method: 'POST',
+      headers: {
+        'apikey': key,
+        'Authorization': 'Bearer ' + key,
+        'Content-Type': 'application/json'
+      },
+      body: '{}',
+      keepalive: true
+    }).catch(() => {});
+  } catch (e) {}
+};
+
+const _origAdminLogoutStats = window.adminLogout;
+window.adminLogout = async function() {
+  localStorage.setItem('jaga_owner_device', '0');
+  localStorage.removeItem('jaga_adm_dev');
+  sessionStorage.removeItem('jaga_v5_contact');
+  sessionStorage.removeItem('jaga_v4_view');
+  if (typeof _origAdminLogoutStats === 'function') {
+    await _origAdminLogoutStats();
+  }
+};
+
+const _origAdminLoginStats = window.adminLogin;
+window.adminLogin = async function() {
+  if (typeof _origAdminLoginStats === 'function') {
+    await _origAdminLoginStats();
+  }
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) {
+    localStorage.setItem('jaga_owner_device', '1');
+  }
+};
+
+if (!window._jagaUniversalContactHook) {
+  window._jagaUniversalContactHook = true;
+
+  document.addEventListener('click', (e) => {
+    const linkHit = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"], a[href*="wa.me"], a[href*="whatsapp.com"], a[href*="m.me"], a[href*="facebook.com"], .btn-wa, .btn-fb');
+    if (linkHit) {
+      window.sendContactClickBeacon();
+      return;
+    }
+    const formBtn = e.target.closest('#page-kontakt button[type="submit"], #page-kontakt .btn-submit, #page-zamowienia button[type="submit"], #page-zamowienia .btn-submit');
+    if (formBtn) {
+      window.sendContactClickBeacon();
+    }
+  }, true);
+
+  document.addEventListener('submit', (e) => {
+    if (e.target.closest('#page-kontakt, #page-zamowienia')) {
+      window.sendContactClickBeacon();
+    }
+  }, true);
+}
