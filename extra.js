@@ -3231,3 +3231,38 @@ setInterval(() => {
   window.syncMobileTopButtons();
   window.ensureSingleAdminTabs();
 }, 400);
+
+// === STOPKA ZAWSZE NA SAMYM SPODZIE STRONY (NIGDY NA PRZYCISKACH) ===
+window.pinFooterToBottom = function() {
+  const ft = document.querySelector('footer');
+  if (!ft) return;
+  if (ft.parentElement !== document.body) {
+    document.body.appendChild(ft);
+  }
+  document.body.style.setProperty('display', 'flex', 'important');
+  document.body.style.setProperty('flex-direction', 'column', 'important');
+  document.body.style.setProperty('min-height', '100vh', 'important');
+
+  ft.style.setProperty('position', 'static', 'important');
+  ft.style.setProperty('inset', 'auto', 'important');
+  ft.style.setProperty('margin-top', 'auto', 'important');
+  ft.style.setProperty('width', '100%', 'important');
+  ft.style.setProperty('flex-shrink', '0', 'important');
+  ft.style.setProperty('z-index', '1', 'important');
+
+  if (window.innerWidth <= 1024) {
+    ['#page-home', '.home-card-wrapper', '.business-card', '.card-top-grid', '.card-left-col'].forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        if (el.id === 'page-home' && !el.classList.contains('active')) return;
+        el.style.setProperty('height', 'auto', 'important');
+        el.style.setProperty('max-height', 'none', 'important');
+        el.style.setProperty('overflow', 'visible', 'important');
+      });
+    });
+  }
+};
+
+window.addEventListener('DOMContentLoaded', window.pinFooterToBottom);
+window.addEventListener('load', window.pinFooterToBottom);
+window.addEventListener('resize', window.pinFooterToBottom);
+setInterval(window.pinFooterToBottom, 350);
