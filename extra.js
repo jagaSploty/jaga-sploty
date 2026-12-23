@@ -1020,3 +1020,136 @@ window.loadAdminStats = async function() {
     );
   }
 };
+
+// === PRZYWRÓCENIE SYSTEMU BANOWANIA KLIENTÓW ===
+window.getJagaClientId = function() {
+  let cid = localStorage.getItem('jaga_client_id');
+  if (!cid) {
+    cid = 'KL-' + Math.random().toString(36).slice(2, 7).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+    localStorage.setItem('jaga_client_id', cid);
+  }
+  return cid;
+};
+
+window.checkClientBanStatus = async function() {
+  if (typeof sb === 'undefined') return false;
+  const { data: sess } = await sb.auth.getSession();
+  if (sess && sess.session) return false;
+  const cid = window.getJagaClientId();
+  const { data } = await sb.from('blacklist').select('id, reason').eq('ip_or_id', cid).maybeSingle();
+  if (data) {
+    window._isClientBanned = true;
+    const ov = document.getElementById('siteLockOverlay');
+    const txt = document.getElementById('siteLockText');
+    if (ov && txt) {
+      txt.innerText = 'Twój dostęp do strony został zablokowany przez Administratora.';
+      ov.classList.add('active');
+    }
+    return true;
+  }
+  window._isClientBanned = false;
+  return false;
+};
+
+window.loadBlacklist = async function() {
+  const box = document.getElementById('blacklistContainer');
+  if (!box || typeof sb === 'undefined') return;
+  const { data, error } = await sb.from('blacklist').select('*').order('id', { ascending: false });
+  if (error) {
+    box.innerHTML = '<p style="color:#f87171;">Błąd wczytywania czarnej listy: ' + error.message + '</p>';
+    return;
+  }
+  if (!data || !data.length) {
+    box.innerHTML = '<p style="color:#8a827a;padding:10px 0;">Czarna lista jest obecnie pusta.</p>';
+    return;
+  }
+  box.innerHTML = data.map(b =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:8px;">' +
+      '<div>' +
+        '<strong style="color:#facc15;font-size:14px;">' + String(b.ip_or_id || '').replace(/</g, '&lt;') + '</strong>' +
+        '<div style="font-size:12px;color:#bbb;margin-top:2px;">Powód / Klient: ' + String(b.reason || 'Zablokowany przez Admina').replace(/</g, '&lt;') + '</div>' +
+      '</div>' +
+      '<button type="button" onclick="removeBan(' + b.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;">Odblokuj</button>' +
+    '</div>'
+  ).join('');
+};
+
+window.addManualBan = async function() {
+  const inp = document.getElementById('banInput');
+  const val = inp ? inp.value.trim() : '';
+  if (!val) return alert('Wpisz identyfikator klienta, nazwę lub IP do zablokowania!');
+  const reason = prompt('Podaj krótki powód blokady (opcjonalnie):', 'Ręczna blokada Admina');
+  if (reason === null) return;
+  const { error } = await sb.from('blacklist').insert({ ip_or_id: val, reason: reason.trim() || 'Ręczna blokada Admina' });
+  if (error) return alert('Błąd dodawania bana: ' + error.message);
+  if (inp) inp.value = '';
+  await window.loadBlacklist();
+  alert('Dodano wpis na Czarną Listę.');
+};
+
+window.removeBan = async function(id) {
+  if (!confirm('Czy na pewno chcesz odblokować tego klienta?')) return;
+  const { error } = await sb.from('blacklist').delete().eq('id', id);
+  if (error) return alert('Błąd odblokowania: ' + error.message);
+  await window.loadBlacklist();
+};
+
+window.banReviewAuthor = async function(revId) {
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const targetId = rev.client_id || ('AUTOR:' + rev.author_name);
+  const reason = prompt('Zbanować klienta "' + rev.author_name + '" (' + targetId + ')?\nWpisz powód blokady:', 'Spam / naruszenie zasad (' + rev.author_name + ')');
+  if (reason === null) return;
+
+  const { error } = await sb.from('blacklist').insert({
+    ip_or_id: targetId,
+    reason: reason.trim() || ('Zbanowany autor: ' + rev.author_name)
+  });
+  if (error) return alert('Błąd zapisu na Czarnej Liście: ' + error.message);
+
+  if (confirm('Klient został dodany na Czarną Listę!\nCzy od razu ukryć/usunąć tę opinię ze strony?')) {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', revId);
+  }
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+  alert('Klient został zbanowany.');
+};
+
+const _origSubmitReviewBanHook = window.submitReview;
+window.submitReview = async function() {
+  if (await window.checkClientBanStatus()) {
+    return alert('Twoje urządzenie zostało zablokowane przez Administratora.');
+  }
+  const myCid = window.getJagaClientId();
+  await _origSubmitReviewBanHook();
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  if (myIds.length && typeof sb !== 'undefined') {
+    await sb.from('reviews').update({ client_id: myCid }).eq('id', myIds[0]).is('client_id', null);
+  }
+};
+
+const _origLoadReviewsBanHook = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviewsBanHook();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (!isAdm) return;
+
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, cIdx) => {
+    const r = list[cIdx];
+    if (!r || card.querySelector('.rev-ban-btn')) return;
+    const rightBar = card.querySelector('div[style*="border-top:1px solid"] > div:last-child');
+    if (rightBar) {
+      rightBar.insertAdjacentHTML('afterbegin',
+        '<button type="button" class="rev-ban-btn" onclick="banReviewAuthor(' + r.id + ')" style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">🚫 Zbanuj</button>'
+      );
+    }
+  });
+};
+
+window.addEventListener('load', () => {
+  window.getJagaClientId();
+  setTimeout(window.checkClientBanStatus, 400);
+});
