@@ -628,3 +628,36 @@ setInterval(() => {
   else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
   else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
 }, 300);
+
+window.DEFAULT_LOCK_MSG = 'Przerwa techniczna. Zapraszamy wkrótce lub do kontaktu telefonicznego: +48 664 771 539.';
+window.ACTIVE_SITE_MSG = 'Strona Czynna Dla Klijentów';
+
+window.syncLockInputDisplay = async function() {
+  const inp = document.getElementById('lockMsgInput');
+  if (!inp || typeof sb === 'undefined') return;
+  const { data: st } = await sb.from('site_settings').select('is_locked, lock_message').eq('id', 1).maybeSingle();
+  if (!st) return;
+  window._savedLockMsg = (st.lock_message && st.lock_message !== window.ACTIVE_SITE_MSG) ? st.lock_message : window.DEFAULT_LOCK_MSG;
+  inp.value = st.is_locked ? window._savedLockMsg : window.ACTIVE_SITE_MSG;
+};
+
+window.setSiteLock = async function(l) {
+  const inp = document.getElementById('lockMsgInput');
+  let raw = inp ? inp.value.trim() : '';
+  let msgToSave = window._savedLockMsg || window.DEFAULT_LOCK_MSG;
+  if (l) {
+    if (raw && raw !== window.ACTIVE_SITE_MSG) msgToSave = raw;
+    window._savedLockMsg = msgToSave;
+    const { error } = await sb.from('site_settings').update({ is_locked: true, lock_message: msgToSave }).eq('id', 1);
+    if (error) return alert('Błąd blokady: ' + error.message);
+    if (inp) inp.value = msgToSave;
+    alert('Zablokowano stronę dla odwiedzających.');
+  } else {
+    const { error } = await sb.from('site_settings').update({ is_locked: false }).eq('id', 1);
+    if (error) return alert('Błąd odblokowania: ' + error.message);
+    if (inp) inp.value = window.ACTIVE_SITE_MSG;
+    alert('Odblokowano stronę – widoczna dla klientów.');
+  }
+};
+
+window.addEventListener('load', () => { setTimeout(window.syncLockInputDisplay, 350); });
