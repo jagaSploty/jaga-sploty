@@ -2566,3 +2566,165 @@ window.loadReviews = async function() {
     document.querySelectorAll('#opinieMount button[onclick*="replyToReview"]').forEach(btn => btn.remove());
   }
 };
+
+// === NAKŁADKA LOADING PODCZAS ZAPISU OPINII ===
+window.setJagaLoading = function(show, text) {
+  let ov = document.getElementById('jagaSavingOverlay');
+  if (!show) {
+    if (ov) ov.remove();
+    return;
+  }
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'jagaSavingOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(14,11,10,0.72);z-index:2147483646;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);';
+    ov.innerHTML = '<div style="background:#241F1C;border:1.5px solid #C59B48;color:#facc15;padding:16px 28px;border-radius:12px;font-weight:700;font-size:16px;box-shadow:0 12px 35px rgba(0,0,0,0.7);">⏳ <span id="jagaSavingTxt">Zapisywanie...</span></div>';
+    document.body.appendChild(ov);
+  }
+  const t = document.getElementById('jagaSavingTxt');
+  if (t) t.innerText = text || 'Zapisywanie...';
+};
+
+// === SZYBKA EDYCJA I DODAWANIE OPINII Z MAILAMI W TLE ===
+window.sendReviewEmailNotification = function(actionLabel, info) {
+  (async () => {
+    try {
+      const adminEmail = await window.getAdminNotifyEmail();
+      if (!adminEmail) return;
+      const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+      const photoStatus = info.photo_status || 'Brak zdjęcia';
+      const fullMessage = [
+        'AKCJA: ' + actionLabel,
+        'KLIENTKA: ' + (info.author_name || 'Nie podano'),
+        'OCENA: ' + starsTxt,
+        'ZDJĘCIE: ' + photoStatus,
+        'DATA: ' + new Date().toLocaleString('pl-PL'),
+        '',
+        'TREŚĆ OPINII:',
+        info.comment || '(brak treści)'
+      ].join('\n');
+
+      const payload = {
+        _subject: 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+        _template: 'box',
+        _captcha: 'false',
+        name: info.author_name || 'Klientka',
+        Akcja: actionLabel,
+        Ocena: starsTxt,
+        Zdjecie: photoStatus,
+        message: fullMessage
+      };
+
+      const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  })();
+};
+
+window.submitReview = async function() {
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  if (!Number.isInteger(ratingVal) || ratingVal < 1 || ratingVal > 5) {
+    return alert('Musisz własnoręcznie zaznaczyć ocenę od 1 do 5 gwiazdek przed dodaniem opinii!');
+  }
+  if (typeof window.checkClientBanStatus === 'function' && await window.checkClientBanStatus()) {
+    return alert('Twoje urządzenie lub adres IP zostały zablokowane przez Administratora.');
+  }
+
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const comment = document.getElementById('revText')?.value.trim();
+  const file = document.getElementById('revPhotoFile')?.files?.[0];
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+
+  const btn = document.getElementById('btnSendReview');
+  const editId = window._editingRevId;
+  if (btn) btn.disabled = true;
+  window.setJagaLoading(true, editId ? 'Zapisywanie zmian...' : 'Publikowanie opinii...');
+
+  try {
+    let uploadedUrl = null;
+    if (file) {
+      window.setJagaLoading(true, 'Wysyłanie zdjęcia...');
+      const ext = file.name.split('.').pop() || 'jpg';
+      const path = 'reviews/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+      const { error: upErr } = await sb.storage.from('album-photos').upload(path, file);
+      if (upErr) throw new Error('Błąd wysyłania zdjęcia: ' + upErr.message);
+      const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+      uploadedUrl = pub?.publicUrl || null;
+      window.setJagaLoading(true, 'Zapisywanie opinii...');
+    }
+
+    if (editId) {
+      const prevRev = (window._allReviews || []).find(x => String(x.id) === String(editId));
+      const upd = { author_name: name, rating: ratingVal, comment };
+      if (uploadedUrl) upd.photo_url = uploadedUrl;
+
+      const { error } = await sb.from('reviews').update(upd).eq('id', editId);
+      if (error) throw new Error('Błąd zapisu: ' + error.message);
+
+      window._editingRevId = null;
+      let editPhotoMsg = 'Brak zdjęcia';
+      if (uploadedUrl) {
+        editPhotoMsg = prevRev?.photo_url ? 'Klientka podmieniła zdjęcie na nowe' : 'Klientka dodała zdjęcie podczas edycji';
+      } else if (prevRev?.photo_url) {
+        editPhotoMsg = 'Zdjęcie pozostawione bez zmian';
+      }
+
+      window.sendReviewEmailNotification('Edytowano opinie na stronie', {
+        author_name: name,
+        rating: ratingVal,
+        comment: comment,
+        photo_status: editPhotoMsg
+      });
+
+      await loadReviews();
+      window.setJagaLoading(false);
+      alert('Twoja opinia została zaktualizowana!');
+      return;
+    }
+
+    const myCid = (typeof window.getJagaClientId === 'function') ? window.getJagaClientId() : null;
+    const myIp = (typeof window.getJagaClientIp === 'function') ? await window.getJagaClientIp() : null;
+
+    const { data: ins, error } = await sb.from('reviews').insert({
+      author_name: name,
+      rating: ratingVal,
+      comment: comment,
+      photo_url: uploadedUrl,
+      likes: 0,
+      is_spam: false,
+      client_id: myCid,
+      client_ip: myIp
+    }).select('id').single();
+
+    if (error) throw new Error('Nie udało się dodać opinii: ' + error.message);
+
+    if (ins && ins.id) {
+      const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+      if (!myIds.includes(ins.id)) {
+        myIds.unshift(ins.id);
+        localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+      }
+    }
+
+    window.sendReviewEmailNotification('Dodano nowa opinie na stronie', {
+      author_name: name,
+      rating: ratingVal,
+      comment: comment,
+      photo_status: uploadedUrl ? 'Tak — klientka dodała zdjęcie fryzury' : 'Brak zdjęcia'
+    });
+
+    await loadReviews();
+    window.setJagaLoading(false);
+    alert('Dziękujemy za dodanie opinii!');
+  } catch (err) {
+    window.setJagaLoading(false);
+    alert(err.message || 'Wystąpił błąd podczas zapisu.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
