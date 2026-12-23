@@ -3301,3 +3301,35 @@ window.fixBottomBarAndRemoveAlbumBtn = function() {
 window.addEventListener('DOMContentLoaded', window.fixBottomBarAndRemoveAlbumBtn);
 window.addEventListener('load', window.fixBottomBarAndRemoveAlbumBtn);
 setInterval(window.fixBottomBarAndRemoveAlbumBtn, 300);
+
+// === DEFINITYWNE PRZENIESIENIE STOPKI NA SAM DÓŁ I USUNIĘCIE CZARNYCH PASKÓW ZE ŚRODKA ===
+window.finalCleanLayout = function() {
+  // 1. Usun "Zobacz Album Splotow" ze strony glownej
+  document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+    if (/Zobacz Album/i.test(el.textContent || '')) el.remove();
+  });
+
+  // 2. Ukryj ewentualne powiadomienia "Wstecz" wiszace na srodku
+  document.querySelectorAll('div, p, span').forEach(el => {
+    if (el.children.length === 0 && /Naciśnij ponownie Wstecz/i.test(el.textContent || '')) {
+      el.remove();
+    }
+  });
+
+  // 3. Zbierz wszystkie stopki © 2026, zostaw jedna na samym koncu body
+  const footers = Array.from(document.querySelectorAll('footer, .card-footer-info, div')).filter(el => {
+    const t = (el.textContent || '').trim();
+    return el.children.length <= 4 && t.startsWith('©') && /Jaga-Studio Splot/i.test(t);
+  });
+
+  if (footers.length > 0) {
+    const mainFt = footers[0];
+    for (let i = 1; i < footers.length; i++) footers[i].remove();
+    if (mainFt.parentElement !== document.body) document.body.appendChild(mainFt);
+    mainFt.style.cssText = 'position:static !important; inset:auto !important; width:100% !important; margin-top:24px !important; background:#120F0E !important; color:#C8BFB6 !important; text-align:center !important; padding:18px 14px !important; border-top:1px solid rgba(197,155,72,0.35) !important; box-sizing:border-box !important; display:block !important;';
+  }
+};
+
+window.addEventListener('DOMContentLoaded', window.finalCleanLayout);
+window.addEventListener('load', window.finalCleanLayout);
+setInterval(window.finalCleanLayout, 300);
