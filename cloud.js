@@ -56,7 +56,7 @@ window.adminLogin = async function() {
 window.adminLogout = async function() { await sb.auth.signOut(); updateAdminUI(false); };
 window.switchAdmTab = function(n) { ['photos','blacklist','lock'].forEach(t => { const e = document.getElementById('admTab-'+t); if (e) e.style.display = (t===n?'block':'none'); }); };
 window.loadPhotos = async function(keep) {
-  const { data } = await sb.from('photos').select('*').order('likes', { ascending: false }).order('photo_number', { ascending: false });
+  const { data } = await sb.from('photos').select('*').order('photo_number', { ascending: true });
   allPhotos = data || []; updateAlbumDropdown(keep); renderAlbum(); renderAdminPhotos();
 };
 window.renderAlbum = function() {
@@ -182,4 +182,5 @@ async function startApp() {
   updateAdminUI(isA); await loadPhotos();
 }
 startApp();
+
 
