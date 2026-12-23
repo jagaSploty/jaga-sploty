@@ -796,3 +796,12 @@ html, body {
     gap: 12px !important;
   }
 }
+
+/* === PRZYWRÓCENIE GÓRNEJ CZĘŚCI KARTY NA TELEFONIE === */
+@media screen and (max-width: 960px) {
+  .home-card-wrapper {
+    align-items: flex-start !important;
+    padding-top: 14px !important;
+    padding-bottom: 24px !important;
+  }
+}
