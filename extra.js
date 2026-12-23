@@ -3202,3 +3202,120 @@ window.fitPromoBadgeText = function() {
 window.addEventListener('DOMContentLoaded', window.fitPromoBadgeText);
 window.addEventListener('load', () => { setTimeout(window.fitPromoBadgeText, 150); });
 window.addEventListener('resize', window.fitPromoBadgeText);
+
+// === OSTATECZNY ARKUSZ STYLÓW TELEFONU (PIONOWO, BOKIEM, PRZYCISKI, STOPKA) ===
+(function() {
+  const old = document.getElementById('jaga-phone-master-css');
+  if (old) old.remove();
+
+  const st = document.createElement('style');
+  st.id = 'jaga-phone-master-css';
+  st.textContent = `
+    @media screen and (max-width: 1024px) {
+      html, body {
+        height: auto !important;
+        min-height: 100vh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      header {
+        position: relative !important;
+        top: 0 !important;
+        height: auto !important;
+      }
+      #page-home, .home-card-wrapper {
+        display: block !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding: 14px 12px 24px 12px !important;
+        margin: 0 !important;
+      }
+      .business-card {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        padding: 20px 16px !important;
+        box-sizing: border-box !important;
+        height: auto !important;
+        max-height: none !important;
+      }
+      .card-top-grid, .card-left-col {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+      }
+      .business-card .badge {
+        max-width: 100% !important;
+        width: fit-content !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      .card-nav-buttons .btn-card,
+      #homeBtnOpinie {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 48px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 13px 16px !important;
+        box-sizing: border-box !important;
+      }
+      footer {
+        position: static !important;
+        bottom: auto !important;
+        left: auto !important;
+        right: auto !important;
+        width: 100% !important;
+        margin-top: 20px !important;
+        z-index: 1 !important;
+      }
+    }
+
+    @media screen and (max-width: 1024px) and (orientation: portrait) {
+      .business-card h1 {
+        font-size: clamp(1.45rem, 6vw, 2rem) !important;
+        line-height: 1.18 !important;
+      }
+      .card-nav-buttons {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
+    }
+
+    @media screen and (max-width: 1024px) and (orientation: landscape) {
+      .home-card-wrapper {
+        padding: 14px 20px 24px 20px !important;
+      }
+      .business-card {
+        padding: 20px 22px !important;
+      }
+      .business-card h1 {
+        font-size: 1.75rem !important;
+        line-height: 1.18 !important;
+      }
+      .card-nav-buttons {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
+      .card-nav-buttons > *:last-child:nth-child(odd) {
+        grid-column: 1 / -1 !important;
+      }
+    }
+  `;
+  document.head.appendChild(st);
+})();
