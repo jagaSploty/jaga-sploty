@@ -2945,3 +2945,76 @@ document.addEventListener('pointerdown', (e) => {
     window.sendContactClickBeacon();
   }
 }, true);
+
+// === NIEZAWODNY LICZNIK KONTAKTU V7 (WSZYSTKIE PRZYCISKI KONTAKTOWE + TEST) ===
+window.recordAdminContact = async function(forceTest) {
+  if (!forceTest && typeof window.isOwnerDeviceExcluded === 'function' && window.isOwnerDeviceExcluded()) return;
+  const now = Date.now();
+  if (!forceTest && window._lastContactHit && (now - window._lastContactHit) < 4000) return;
+  window._lastContactHit = now;
+
+  try {
+    if (typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') {
+      const { data, error } = await sb.rpc('inc_contact_click');
+      if (!error) return { ok: true, val: data };
+      return { ok: false, msg: error.message };
+    }
+    return { ok: false, msg: 'Brak obiektu sb' };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
+
+window.testContactRpcNow = async function() {
+  const res = await window.recordAdminContact(true);
+  if (res && res.ok) {
+    await window.loadAdminStats();
+    alert('Połączenie z bazą działa! Nowa wartość licznika kontaktu: ' + res.val + '\n(Możesz teraz kliknąć "Wyzeruj kontakt", aby wrócić do 0).');
+  } else {
+    alert('Błąd zapisu kontaktu w bazie Supabase:\n' + (res?.msg || 'Nieznany błąd'));
+  }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('a, button, input[type="submit"]');
+  if (!el) return;
+  if (el.closest('#page-admin')) return;
+
+  const href = (el.getAttribute('href') || '').toLowerCase();
+  const oc = (el.getAttribute('onclick') || '').toLowerCase();
+  const txt = (el.textContent || el.value || '').toLowerCase();
+  const inContactSection = !!el.closest('#page-kontakt, #page-zamowienia');
+
+  const isDirectChannel =
+    href.startsWith('tel:') ||
+    href.startsWith('sms:') ||
+    href.startsWith('mailto:') ||
+    href.includes('wa.me') ||
+    href.includes('whatsapp') ||
+    href.includes('m.me') ||
+    href.includes('facebook.com') ||
+    oc.includes('tel:') ||
+    oc.includes('mailto:');
+
+  const isContactButton = inContactSection && (
+    el.tagName === 'BUTTON' ||
+    el.type === 'submit' ||
+    el.classList.contains('btn-card-gold') ||
+    /wyślij|wyslij|zamów|zamow|zadzwoń|zadzwon|napisz|kontakt/i.test(txt)
+  );
+
+  if (isDirectChannel || isContactButton) {
+    window.recordAdminContact(false);
+  }
+}, true);
+
+const _origLoadAdminStatsV7 = window.loadAdminStats;
+window.loadAdminStats = async function() {
+  await _origLoadAdminStatsV7();
+  const box = document.getElementById('admStatsBox');
+  if (box && !document.getElementById('btnTestContactRpc')) {
+    box.insertAdjacentHTML('beforeend',
+      '<button type="button" id="btnTestContactRpc" onclick="testContactRpcNow()" style="margin-top:8px;width:100%;padding:9px;border-radius:8px;background:rgba(212,175,55,0.1);border:1px dashed #C59B48;color:#d4af37;font-size:12px;font-weight:700;cursor:pointer;">🧪 Testuj połączenie licznika kontaktu (+1)</button>'
+    );
+  }
+};
