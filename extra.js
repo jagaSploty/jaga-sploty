@@ -1945,3 +1945,68 @@ window.addEventListener('load', () => window.syncActiveNavLink());
 setInterval(() => window.syncActiveNavLink(), 300);
 
 
+
+// === LAPTOP: JEDNA LINIA ZAKŁADEK + STAŁY PRZYCISK WRÓĆ POD PASKIEM PODCZAS PRZEWIJANIA ===
+const _origCleanHeaderDesktop = window.cleanHeaderAndLayout;
+window.cleanHeaderAndLayout = function() {
+  if (typeof _origCleanHeaderDesktop === 'function') {
+    _origCleanHeaderDesktop();
+  }
+  if (!window.isRealTouchPhone()) {
+    const navList = document.querySelector('header .nav-links');
+    if (navList) {
+      navList.style.setProperty('display', 'flex', 'important');
+      navList.style.setProperty('flex-direction', 'row', 'important');
+      navList.style.setProperty('flex-wrap', 'nowrap', 'important');
+      navList.style.setProperty('align-items', 'center', 'important');
+      navList.style.setProperty('gap', '15px', 'important');
+      navList.style.setProperty('width', 'auto', 'important');
+    }
+  }
+};
+
+window.syncTopBackButton = function(activePageId) {
+  const navWrap = document.querySelector('header .nav-wrapper');
+  let btn = document.getElementById('btnBackTop');
+  if (!btn && navWrap) {
+    navWrap.insertAdjacentHTML('afterbegin',
+      '<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>'
+    );
+    btn = document.getElementById('btnBackTop');
+  }
+  if (!btn) return;
+
+  const activeSec = activePageId
+    ? document.getElementById('page-' + activePageId)
+    : document.querySelector('.page-view.active');
+  const isHome = !activeSec || activeSec.id === 'page-home';
+
+  btn.textContent = '← Wróć';
+  if (isHome) {
+    btn.style.setProperty('display', 'none', 'important');
+    return;
+  }
+
+  btn.style.setProperty('display', 'inline-flex', 'important');
+  btn.style.setProperty('align-items', 'center', 'important');
+  btn.style.setProperty('justify-content', 'center', 'important');
+  btn.style.setProperty('visibility', 'visible', 'important');
+  btn.style.setProperty('opacity', '1', 'important');
+
+  if (!window.isRealTouchPhone()) {
+    if (btn.parentElement !== document.body) {
+      document.body.appendChild(btn);
+    }
+    btn.style.setProperty('position', 'fixed', 'important');
+    btn.style.setProperty('top', '86px', 'important');
+    btn.style.setProperty('left', '24px', 'important');
+    btn.style.setProperty('z-index', '1100', 'important');
+    btn.style.removeProperty('order');
+  } else {
+    if (navWrap && btn.parentElement !== navWrap) {
+      navWrap.insertBefore(btn, navWrap.firstChild);
+    }
+    btn.style.setProperty('position', 'static', 'important');
+    btn.style.setProperty('order', '-1', 'important');
+  }
+};
