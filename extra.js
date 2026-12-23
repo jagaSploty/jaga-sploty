@@ -539,9 +539,7 @@ window.switchAdmTab = function(n) {
 setInterval(() => {
   const lockEl = document.getElementById('admTab-lock');
   const blEl = document.getElementById('admTab-blacklist');
-  if (lockEl && lockEl.style.display === 'block') window.syncAdminTabHighlight('lock');
-  else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
-  else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
+  
 }, 300);
 
 window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
@@ -624,9 +622,7 @@ setInterval(() => {
   const lockEl = document.getElementById('admTab-lock');
   const blEl = document.getElementById('admTab-blacklist');
   if (lockEl && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
-  if (lockEl && lockEl.style.display === 'block') window.syncAdminTabHighlight('lock');
-  else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
-  else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
+  
 }, 300);
 
 window.DEFAULT_LOCK_MSG = 'Przerwa techniczna. Zapraszamy wkrótce lub do kontaktu telefonicznego: +48 664 771 539.';
@@ -827,8 +823,7 @@ window.trackSiteStats();
 window.addEventListener('load', () => { window.ensureAdminStatsTab(); });
 setInterval(() => {
   window.ensureAdminStatsTab();
-  const stEl = document.getElementById('admTab-stats');
-  if (stEl && stEl.style.display === 'block') window.syncAdminTabHighlight('stats');
+  
 }, 400);
 
 window.trackSiteStats = function() {
@@ -872,3 +867,4 @@ window.loadAdminStats = async function() {
     );
   }
 };
+
