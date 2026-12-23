@@ -3374,3 +3374,22 @@ window.killFooterAndFixBadge = function() {
 window.addEventListener('DOMContentLoaded', window.killFooterAndFixBadge);
 window.addEventListener('load', window.killFooterAndFixBadge);
 setInterval(window.killFooterAndFixBadge, 250);
+
+// === OCHRONA POZIOMEGO MENU NA LAPTOPIE (> 1024PX) ===
+window.guardDesktopNav = function() {
+  if (window.innerWidth > 1024) {
+    const navList = document.querySelector('header .nav-links');
+    if (navList) {
+      navList.style.setProperty('display', 'flex', 'important');
+      navList.style.setProperty('flex-direction', 'row', 'important');
+      navList.style.setProperty('width', 'auto', 'important');
+    }
+    const albLi = document.getElementById('nav-album')?.closest('li');
+    if (albLi) {
+      albLi.style.setProperty('display', 'inline-flex', 'important');
+      albLi.style.setProperty('width', 'auto', 'important');
+    }
+  }
+};
+window.addEventListener('resize', window.guardDesktopNav);
+setInterval(window.guardDesktopNav, 300);

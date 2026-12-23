@@ -866,3 +866,95 @@ footer {
     grid-column: 1 / -1 !important;
   }
 }
+
+/* === OSTATECZNA NAPRAWA WIDOKU LAPTOPA / KOMPUTERA (MIN-WIDTH: 1025PX) === */
+@media screen and (min-width: 1025px) {
+  header {
+    position: sticky !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 76px !important;
+    padding: 0 !important;
+  }
+
+  header .nav-wrapper {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    height: 76px !important;
+    padding: 0 24px !important;
+    max-width: 1200px !important;
+    margin: 0 auto !important;
+  }
+
+  header .logo {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  header .nav-links {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 22px !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+  }
+
+  header .nav-links li {
+    display: inline-flex !important;
+    width: auto !important;
+  }
+
+  #page-home.active {
+    height: calc(100vh - 76px) !important;
+    max-height: calc(100vh - 76px) !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  #page-home.active .home-card-wrapper {
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 20px 24px !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .business-card {
+    max-width: 1100px !important;
+    width: 100% !important;
+    max-height: calc(100vh - 120px) !important;
+    padding: 36px 40px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .card-top-grid {
+    display: grid !important;
+    grid-template-columns: 1.15fr 0.85fr !important;
+    gap: 36px !important;
+    align-items: stretch !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  #page-home.active .card-nav-buttons {
+    display: none !important;
+  }
+
+  #page-home.active .hero-image-box {
+    height: 100% !important;
+    min-height: 300px !important;
+    position: relative !important;
+  }
+}
