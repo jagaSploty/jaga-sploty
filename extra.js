@@ -2039,3 +2039,161 @@ window.sendReviewEmailNotification = async function(actionLabel, info) {
     return { ok: false, msg: String(e) };
   }
 };
+
+// === POWIADOMIENIA E-MAIL Z CZYSTĄ INFORMACJĄ O ZDJĘCIU (BEZ LINKU URL) ===
+window.sendReviewEmailNotification = function(actionLabel, info) {
+  return (async () => {
+    try {
+      const adminEmail = await window.getAdminNotifyEmail();
+      if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+
+      const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+      const photoStatus = info.photo_status || (info.has_photo ? 'Tak — klientka dodała zdjęcie fryzury (do podglądu na stronie w zakładce Opinie)' : 'Brak zdjęcia');
+
+      const fd = new FormData();
+      fd.append('_subject', 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')');
+      fd.append('_template', 'table');
+      fd.append('_captcha', 'false');
+      fd.append('Akcja', actionLabel);
+      fd.append('Klientka', info.author_name || 'Nie podano');
+      fd.append('Ocena', starsTxt);
+      fd.append('Tresc_opinii', info.comment || '(brak treści)');
+      fd.append('Informacja_o_zdjeciu', photoStatus);
+      fd.append('Data_zgloszenia', new Date().toLocaleString('pl-PL'));
+
+      const endpoint = 'https://formsubmit.co' + adminEmail.trim();
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: fd,
+        keepalive: true
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok && (data.success === 'true' || data.success === true || res.status === 200), status: res.status, data, adminEmail };
+    } catch (e) {
+      return { ok: false, msg: String(e) };
+    }
+  })();
+};
+
+window.submitReview = async function() {
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  if (!Number.isInteger(ratingVal) || ratingVal < 1 || ratingVal > 5) {
+    alert('Musisz własnoręcznie zaznaczyć ocenę od 1 do 5 gwiazdek przed dodaniem opinii!');
+    return;
+  }
+
+  if (typeof window.checkClientBanStatus === 'function' && await window.checkClientBanStatus()) {
+    return alert('Twoje urządzenie lub adres IP zostały zablokowane przez Administratora.');
+  }
+
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const comment = document.getElementById('revText')?.value.trim();
+  const file = document.getElementById('revPhotoFile')?.files?.[0];
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+
+  if (typeof sb !== 'undefined') {
+    const { data: bannedName } = await sb.from('blacklist').select('id').ilike('ip_or_id', 'AUTOR:' + name.toLowerCase()).limit(1);
+    if (bannedName && bannedName.length > 0) {
+      return alert('Ten użytkownik został zablokowany przez Administratora.');
+    }
+  }
+
+  const btn = document.getElementById('btnSendReview');
+  if (btn) { btn.disabled = true; btn.innerText = 'Wysyłanie...'; }
+
+  let uploadedUrl = null;
+  if (file) {
+    const ext = file.name.split('.').pop() || 'jpg';
+    const path = 'reviews/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+    const { error: upErr } = await sb.storage.from('album-photos').upload(path, file);
+    if (upErr) {
+      if (btn) { btn.disabled = false; btn.innerText = window._editingRevId ? 'Zapisz zmiany' : 'Opublikuj opinię'; }
+      return alert('Nie udało się wysłać zdjęcia: ' + upErr.message);
+    }
+    const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+    uploadedUrl = pub?.publicUrl || null;
+  }
+
+  const editId = window._editingRevId;
+  if (editId) {
+    const prevRev = (window._allReviews || []).find(x => x.id === editId);
+    const upd = { author_name: name, rating: ratingVal, comment };
+    if (uploadedUrl) upd.photo_url = uploadedUrl;
+
+    const { error } = await sb.from('reviews').update(upd).eq('id', editId);
+    if (btn) { btn.disabled = false; btn.innerText = 'Zapisz zmiany'; }
+    if (error) return alert('Błąd zapisu: ' + error.message);
+
+    window._editingRevId = null;
+    let editPhotoMsg = 'Brak zdjęcia';
+    if (uploadedUrl) {
+      editPhotoMsg = prevRev?.photo_url ? 'Klientka podmieniła zdjęcie fryzury na nowe' : 'Klientka dodała zdjęcie fryzury podczas edycji';
+    } else if (prevRev?.photo_url) {
+      editPhotoMsg = 'Zdjęcie pozostawione bez zmian';
+    }
+
+    window.sendReviewEmailNotification('Edytowano opinie na stronie', {
+      author_name: name,
+      rating: ratingVal,
+      comment: comment,
+      photo_status: editPhotoMsg
+    });
+    await loadReviews();
+    return alert('Twoja opinia została zaktualizowana!');
+  }
+
+  const myCid = (typeof window.getJagaClientId === 'function') ? window.getJagaClientId() : null;
+  const myIp = (typeof window.getJagaClientIp === 'function') ? await window.getJagaClientIp() : null;
+
+  const { data: ins, error } = await sb.from('reviews').insert({
+    author_name: name,
+    rating: ratingVal,
+    comment: comment,
+    photo_url: uploadedUrl,
+    likes: 0,
+    is_spam: false,
+    client_id: myCid,
+    client_ip: myIp
+  }).select('id').single();
+
+  if (btn) { btn.disabled = false; btn.innerText = 'Opublikuj opinię'; }
+  if (error) return alert('Nie udało się dodać opinii: ' + error.message);
+
+  if (ins && ins.id) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    if (!myIds.includes(ins.id)) {
+      myIds.unshift(ins.id);
+      localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+    }
+  }
+
+  window.sendReviewEmailNotification('Dodano nowa opinie na stronie', {
+    author_name: name,
+    rating: ratingVal,
+    comment: comment,
+    photo_status: uploadedUrl ? 'Tak — klientka dodała zdjęcie fryzury' : 'Brak zdjęcia'
+  });
+
+  await loadReviews();
+  alert('Dziękujemy za dodanie opinii!');
+};
+
+window.deleteOwnReview = async function(id) {
+  if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  await sb.from('reviews').delete().eq('id', id);
+
+  let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').filter(x => x !== id);
+  localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+
+  if (rev) {
+    window.sendReviewEmailNotification('Klientka usunela swoja opinie', {
+      author_name: rev.author_name,
+      rating: rev.rating,
+      comment: rev.comment,
+      photo_status: rev.photo_url ? 'Usunięto opinię wraz z dołączonym zdjęciem' : 'Opinia nie zawierała zdjęcia'
+    });
+  }
+  await loadReviews();
+};
