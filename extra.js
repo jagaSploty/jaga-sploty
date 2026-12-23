@@ -2728,3 +2728,39 @@ window.submitReview = async function() {
     if (btn) btn.disabled = false;
   }
 };
+
+// === PRZYWRÓCENIE EDYCJI TELEFONU I E-MAILA ADMINA W ZAKŁADCE USTAWIENIA ===
+window.ensureAdminContactEditor = async function() {
+  const lockTab = document.getElementById('admTab-lock');
+  if (!lockTab) return;
+
+  if (!document.getElementById('admPhoneInput') || !document.getElementById('admEmailInput')) {
+    const boxHtml =
+      '<div id="admContactEditorBox" style="margin-bottom:22px;">' +
+        '<h3>📞 Dane kontaktowe studia (Telefon i E-mail na całej stronie)</h3>' +
+        '<div class="form-group"><label>Numer telefonu:</label><input type="text" id="admPhoneInput" placeholder="+48 664 771 539"></div>' +
+        '<div class="form-group"><label>Adres e-mail:</label><input type="email" id="admEmailInput" placeholder="agnieszka.afro.loki@onet.pl"></div>' +
+        '<button type="button" onclick="saveContactSettings()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">💾 Zapisz dane kontaktowe</button>' +
+        '<hr style="border-color:rgba(212,175,55,0.3);margin:22px 0;">' +
+      '</div>';
+    lockTab.insertAdjacentHTML('afterbegin', boxHtml);
+  }
+
+  if (typeof sb !== 'undefined') {
+    const { data: st } = await sb.from('site_settings').select('contact_phone, contact_email').eq('id', 1).maybeSingle();
+    if (st) {
+      const ph = document.getElementById('admPhoneInput');
+      const em = document.getElementById('admEmailInput');
+      if (ph && !ph.value && st.contact_phone) ph.value = st.contact_phone;
+      if (em && !em.value && st.contact_email) em.value = st.contact_email;
+    }
+  }
+};
+
+window.addEventListener('load', () => { setTimeout(window.ensureAdminContactEditor, 250); });
+setInterval(() => {
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('admPhoneInput')) {
+    window.ensureAdminContactEditor();
+  }
+}, 500);
