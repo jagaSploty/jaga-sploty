@@ -48,118 +48,6 @@ window.likePhoto = async function(id) {
   }
 };
 
-window.openLightbox = function(i) {
-  if (!lbList || !lbList.length) return;
-  const idx = (i + lbList.length) % lbList.length;
-  const url = lbList[idx];
-  const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
-  const old = document.getElementById('jagaZoomBox');
-  if (old) old.remove();
-
-  const titleTxt = ph ? ('Nr ' + (idx + 1) + ' z ' + lbList.length + ' (ID ' + ph.photo_number + ') • ' + ph.album_name) : '';
-  const descTxt = (ph && ph.description && ph.description.trim())
-    ? ph.description.replace(/</g, '&lt;')
-    : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
-
-  const box = document.createElement('div');
-  box.id = 'jagaZoomBox';
-  box.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:#0a0908;z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;';
-  box.innerHTML =
-    '<div id="jagaZoomStage" style="flex:1;min-height:0;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0a0908;touch-action:none;cursor:zoom-out;">' +
-      '<img id="jagaZoomImg" draggable="false" style="max-width:96%;max-height:96%;object-fit:contain;transform-origin:center center;touch-action:none;pointer-events:none;">' +
-    '</div>' +
-    '<div id="jagaZoomLegend" style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;z-index:10;">' +
-      '<div style="max-width:860px;margin:0 auto;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">' +
-          '<strong style="color:#d4af37;font-size:14px;">' + titleTxt + '</strong>' +
-          '<button type="button" id="jagaZoomCloseBtn" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;flex-shrink:0;">✕ Zamknij</button>' +
-        '</div>' +
-        '<div style="font-size:14px;line-height:1.4;max-height:16vh;overflow-y:auto;color:#f5f0ea;">' + descTxt + '</div>' +
-      '</div>' +
-    '</div>';
-
-  document.body.appendChild(box);
-  const img = document.getElementById('jagaZoomImg');
-  img.src = url;
-  window._zState = { scale: 1, x: 0, y: 0, startDist: 0, startScale: 1, startX: 0, startY: 0, moved: false, downTime: 0, dragging: false };
-  document.getElementById('jagaZoomCloseBtn').onclick = window.closeJagaFeed;
-  document.documentElement.style.overflow = 'hidden';
-  document.body.style.overflow = 'hidden';
-};
-
-window.closeJagaFeed = function() {
-  const b = document.getElementById('jagaZoomBox');
-  if (b) b.remove();
-  document.documentElement.style.overflow = '';
-  document.body.style.overflow = '';
-};
-
-(function() {
-  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  const renderImg = () => {
-    const img = document.getElementById('jagaZoomImg'), s = window._zState;
-    if (img && s) img.style.transform = 'translate3d(' + s.x + 'px,' + s.y + 'px,0) scale(' + s.scale + ')';
-  };
-  window.addEventListener('touchstart', e => {
-    const box = document.getElementById('jagaZoomBox');
-    if (!box || !window._zState || e.target.closest('#jagaZoomLegend')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const s = window._zState;
-    if (e.touches.length >= 2) { s.moved = true; s.startDist = dist(e.touches); s.startScale = s.scale; }
-    else if (e.touches.length === 1) { s.downTime = Date.now(); s.moved = false; s.startX = e.touches[0].clientX - s.x; s.startY = e.touches[0].clientY - s.y; }
-  }, { capture: true, passive: false });
-  window.addEventListener('touchmove', e => {
-    const box = document.getElementById('jagaZoomBox');
-    if (!box || !window._zState || e.target.closest('#jagaZoomLegend')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const s = window._zState;
-    if (e.touches.length >= 2) { s.moved = true; s.scale = Math.min(6, Math.max(1, s.startScale * (dist(e.touches) / (s.startDist || 1)))); if (s.scale <= 1.03) { s.scale = 1; s.x = 0; s.y = 0; } renderImg(); }
-    else if (e.touches.length === 1 && s.scale > 1) { const nx = e.touches[0].clientX - s.startX, ny = e.touches[0].clientY - s.startY; if (Math.hypot(nx - s.x, ny - s.y) > 5) s.moved = true; s.x = nx; s.y = ny; renderImg(); }
-  }, { capture: true, passive: false });
-  window.addEventListener('touchend', e => {
-    const box = document.getElementById('jagaZoomBox');
-    if (!box || !window._zState || e.target.closest('#jagaZoomLegend')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const s = window._zState;
-    if (e.touches.length === 0 && !s.moved && (Date.now() - s.downTime) < 350) window.closeJagaFeed();
-    else if (e.touches.length === 1) { s.startX = e.touches[0].clientX - s.x; s.startY = e.touches[0].clientY - s.y; }
-  }, { capture: true, passive: false });
-  window.addEventListener('wheel', e => {
-    if (!e.target.closest('#jagaZoomStage') || !window._zState) return;
-    e.preventDefault();
-    const s = window._zState;
-    s.scale = Math.min(6, Math.max(1, s.scale + (e.deltaY < 0 ? 0.35 : -0.35)));
-    if (s.scale === 1) { s.x = 0; s.y = 0; }
-    renderImg();
-  }, { capture: true, passive: false });
-  window.addEventListener('mousedown', e => {
-    if (!e.target.closest('#jagaZoomStage') || !window._zState) return;
-    const s = window._zState; s.dragging = true; s.moved = false; s.startX = e.clientX - s.x; s.startY = e.clientY - s.y;
-  }, true);
-  window.addEventListener('mousemove', e => {
-    const s = window._zState; if (!s || !s.dragging || s.scale <= 1) return;
-    const nx = e.clientX - s.startX, ny = e.clientY - s.startY;
-    if (Math.hypot(nx - s.x, ny - s.y) > 4) s.moved = true;
-    s.x = nx; s.y = ny; renderImg();
-  }, true);
-  window.addEventListener('mouseup', e => {
-    const s = window._zState; if (!s || !s.dragging) return;
-    s.dragging = false; if (!s.moved && e.target.closest('#jagaZoomStage')) window.closeJagaFeed();
-  }, true);
-})();
-
-if (typeof allPhotos !== 'undefined' && allPhotos.length) renderAlbum();
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs => {
-    for (let r of regs) r.unregister();
-  });
-}
-if ('caches' in window) {
-  caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
-}
-
-
 
 setInterval(() => {
   if (document.getElementById('homeBtnOpinie')) return;
@@ -364,3 +252,207 @@ window.addEventListener('load', () => {
   }
   if (typeof loadReviews === 'function') loadReviews();
 });
+
+
+window.openLightbox = function(i) {
+  if (!window.lbList || !window.lbList.length) return;
+  const idx = (i + window.lbList.length) % window.lbList.length;
+  const url = window.lbList[idx];
+  const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
+  
+  const old = document.getElementById('jagaZoomOverlay');
+  if (old) old.remove();
+
+  const titleTxt = ph ? ('Nr ' + (idx + 1) + ' z ' + window.lbList.length + ' (ID ' + ph.photo_number + ') • ' + ph.album_name) : '';
+  const descTxt = (ph && ph.description && ph.description.trim())
+    ? ph.description.replace(/</g, '&lt;')
+    : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
+
+  const ov = document.createElement('div');
+  ov.id = 'jagaZoomOverlay';
+  ov.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0908;z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;';
+
+  ov.innerHTML =
+    '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:pointer;">' +
+      '<img id="jagaZoomTarget" src="' + url + '" draggable="false" style="max-width:96%;max-height:96%;object-fit:contain;transform-origin:0 0;touch-action:none;pointer-events:none;transition:none;">' +
+    '</div>' +
+    '<div id="jagaZoomFooter" style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;z-index:10;touch-action:auto;">' +
+      '<div style="max-width:860px;margin:0 auto;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">' +
+          '<strong style="color:#d4af37;font-size:14px;">' + titleTxt + '</strong>' +
+          '<button type="button" id="jagaCloseZoomBtn" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;">✕ Zamknij</button>' +
+        '</div>' +
+        '<div style="font-size:14px;line-height:1.4;max-height:15vh;overflow-y:auto;color:#f5f0ea;">' + descTxt + '</div>' +
+      '</div>' +
+    '</div>';
+
+  document.body.appendChild(ov);
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+
+  const vp = document.getElementById('jagaZoomViewport');
+  const img = document.getElementById('jagaZoomTarget');
+  document.getElementById('jagaCloseZoomBtn').onclick = window.closeJagaFeed;
+
+  let scale = 1, posX = 0, posY = 0;
+  let startDist = 0, startScale = 1, startX = 0, startY = 0;
+  let isDragging = false, hasMoved = false, tapStart = 0;
+
+  const updateTransform = () => {
+    img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+  };
+
+  // Obsluga dotyku (Telefon)
+  vp.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      hasMoved = true;
+      startDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      startScale = scale;
+    } else if (e.touches.length === 1) {
+      tapStart = Date.now();
+      hasMoved = false;
+      startX = e.touches[0].clientX - posX;
+      startY = e.touches[0].clientY - posY;
+    }
+  }, { passive: false });
+
+  vp.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      hasMoved = true;
+      const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      const nextScale = Math.min(5, Math.max(1, startScale * (dist / (startDist || 1))));
+      
+      // Centrowanie zoomu wzgledem srodka palcow
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const ratio = nextScale / scale;
+      posX = midX - (midX - posX) * ratio;
+      posY = midY - (midY - posY) * ratio;
+      scale = nextScale;
+
+      if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; }
+      updateTransform();
+    } else if (e.touches.length === 1 && scale > 1) {
+      const nx = e.touches[0].clientX - startX;
+      const ny = e.touches[0].clientY - startY;
+      if (Math.hypot(nx - posX, ny - posY) > 6) hasMoved = true;
+      posX = nx; posY = ny;
+      updateTransform();
+    }
+  }, { passive: false });
+
+  vp.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 0) {
+      if (!hasMoved && (Date.now() - tapStart) < 300) {
+        window.closeJagaFeed();
+      }
+    } else if (e.touches.length === 1) {
+      startX = e.touches[0].clientX - posX;
+      startY = e.touches[0].clientY - posY;
+    }
+  }, { passive: false });
+
+  // Obsluga myszy (Laptop)
+  vp.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.3 : -0.3;
+    const nextScale = Math.min(5, Math.max(1, scale + delta));
+    const ratio = nextScale / scale;
+    posX = e.clientX - (e.clientX - posX) * ratio;
+    posY = e.clientY - (e.clientY - posY) * ratio;
+    scale = nextScale;
+    if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; }
+    updateTransform();
+  }, { passive: false });
+
+  vp.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    hasMoved = false;
+    startX = e.clientX - posX;
+    startY = e.clientY - posY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging || scale <= 1) return;
+    const nx = e.clientX - startX;
+    const ny = e.clientY - startY;
+    if (Math.hypot(nx - posX, ny - posY) > 5) hasMoved = true;
+    posX = nx; posY = ny;
+    updateTransform();
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    if (!hasMoved && e.target.closest('#jagaZoomViewport')) {
+      window.closeJagaFeed();
+    }
+  });
+};
+
+window.closeJagaFeed = function() {
+  const ov = document.getElementById('jagaZoomOverlay');
+  if (ov) ov.remove();
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
+};
+
+window.editAdminReply = async function(revId, msgIdx) {
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+  const item = thread[msgIdx];
+  if (!item) return;
+  const nextTxt = prompt('Edytuj odpowiedź administratora:', item.text || '');
+  if (nextTxt === null || !nextTxt.trim()) return;
+  item.text = nextTxt.trim();
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId);
+  if (error) return alert('Błąd zapisu: ' + error.message);
+  rev.admin_reply = serialized;
+  loadReviews();
+};
+
+window.deleteAdminReply = async function(revId, msgIdx) {
+  if (!confirm('Czy na pewno chcesz usunąć tę odpowiedź?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+  thread.splice(msgIdx, 1);
+  const serialized = thread.length ? JSON.stringify(thread) : null;
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId);
+  if (error) return alert('Błąd usuwania: ' + error.message);
+  rev.admin_reply = serialized;
+  loadReviews();
+};
+
+// Nadpisanie renderowania watku z przyciskami edycji/usuwania dla Admina
+const _origLoadReviews = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviews();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (!isAdm) return;
+
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, cIdx) => {
+    const r = list[cIdx];
+    if (!r) return;
+    const thread = parseReviewThread(r.admin_reply);
+    if (!thread.length) return;
+    const msgBoxes = card.querySelectorAll('div[style*="border-left:3px solid"]');
+    msgBoxes.forEach((box, mIdx) => {
+      if (box.querySelector('.adm-msg-tools')) return;
+      const tools = '<span class="adm-msg-tools" style="float:right;display:inline-flex;gap:6px;">' +
+        '<button type="button" onclick="editAdminReply(' + r.id + ',' + mIdx + ')" style="background:transparent;border:none;color:#9a7328;cursor:pointer;font-size:12px;font-weight:700;" title="Edytuj">✏️</button>' +
+        '<button type="button" onclick="deleteAdminReply(' + r.id + ',' + mIdx + ')" style="background:transparent;border:none;color:#b91c1c;cursor:pointer;font-size:12px;font-weight:700;" title="Usuń">🗑️</button>' +
+      '</span>';
+      const header = box.querySelector('strong');
+      if (header) header.insertAdjacentHTML('afterend', tools);
+    });
+  });
+};
