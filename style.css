@@ -212,8 +212,6 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 }
 #photoSearchInput { background-color: #ffffff !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; caret-color: #000000 !important; opacity: 1 !important; font-weight: 700 !important; font-size: 18px !important; }
 
-}
-
 /* === JEDEN, CZYSTY ZESTAW REGUŁ RESPONSYWNYCH (LAPTOP VS TELEFON) === */
 .page-view:not(.active),
 #page-home:not(.active) {
@@ -602,5 +600,14 @@ html.is-phone header #btnBackTop {
   width: 100% !important;
   text-align: center !important;
   margin-top: 4px !important;
+}
+
+
+/* === ODBLOKOWANIE GÓRNEGO PRZYCISKU #btnBackTop NA LAPTOPIE I TELEFONIE === */
+header #btnBackTop {
+  visibility: visible !important;
+  opacity: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
 }
 

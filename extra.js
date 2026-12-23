@@ -1765,3 +1765,36 @@ window.adminLogout = async function() {
 window.addEventListener('DOMContentLoaded', window.syncAdminNavVisibility);
 window.addEventListener('load', window.syncAdminNavVisibility);
 window.addEventListener('hashchange', window.syncAdminNavVisibility);
+
+// === GWARANCJA WIDOCZNOŚCI GÓRNEGO PRZYCISKU "← Wróć" NA KAŻDEJ PODSTRONIE ===
+window.syncTopBackButton = function(activePageId) {
+  const btn = document.getElementById('btnBackTop');
+  if (!btn) return;
+  const activeSec = activePageId
+    ? document.getElementById('page-' + activePageId)
+    : document.querySelector('.page-view.active');
+  const isHome = !activeSec || activeSec.id === 'page-home';
+
+  btn.textContent = '← Wróć';
+  if (isHome) {
+    btn.style.setProperty('display', 'none', 'important');
+  } else {
+    btn.style.setProperty('display', window.isRealTouchPhone() ? 'block' : 'inline-flex', 'important');
+    btn.style.setProperty('align-items', 'center', 'important');
+    btn.style.setProperty('justify-content', 'center', 'important');
+    btn.style.setProperty('visibility', 'visible', 'important');
+    btn.style.setProperty('opacity', '1', 'important');
+  }
+};
+
+const _origShowPageBackSync = window.showPage;
+window.showPage = function(id) {
+  if (typeof _origShowPageBackSync === 'function') {
+    _origShowPageBackSync(id);
+  }
+  window.syncTopBackButton(id);
+};
+
+window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
+window.addEventListener('load', () => window.syncTopBackButton());
+setInterval(() => window.syncTopBackButton(), 300);
