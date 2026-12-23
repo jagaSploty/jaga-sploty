@@ -1337,3 +1337,31 @@ window.addEventListener('load', () => {
   window.checkClientBanStatus();
   setInterval(window.checkClientBanStatus, 8000);
 });
+
+// === OBOWIĄZKOWY WYBÓR GWIAZDEK (1-5) PRZED DODANIEM OPINII ===
+window.setReviewStars = function(val) {
+  const num = Number(val || 0);
+  const inp = document.getElementById('revRating');
+  if (inp) inp.value = String(num);
+  document.querySelectorAll('#revStarPicker span').forEach(s => {
+    const v = Number(s.getAttribute('data-v'));
+    s.style.color = (num > 0 && v <= num) ? '#facc15' : '#57504a';
+  });
+};
+
+const _origToggleReviewFormStars = window.toggleReviewForm;
+window.toggleReviewForm = function(editId) {
+  _origToggleReviewFormStars(editId);
+  if (!editId) {
+    window.setReviewStars(0);
+  }
+};
+
+const _origSubmitReviewRequireStars = window.submitReview;
+window.submitReview = async function() {
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  if (ratingVal < 1 || ratingVal > 5) {
+    return alert('Wybierz ocenę w gwiazdkach (od 1 do 5) przed opublikowaniem opinii!');
+  }
+  await _origSubmitReviewRequireStars();
+};
