@@ -2481,3 +2481,88 @@ window.submitReview = async function() {
   await loadReviews();
   alert('Dziękujemy za dodanie opinii!');
 };
+
+// === KROK 1: PEŁNA TREŚĆ MAILA (JSON BOX) ===
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoStatus = info.photo_status || 'Brak zdjęcia';
+    const fullMessage = [
+      'AKCJA: ' + actionLabel,
+      'KLIENTKA: ' + (info.author_name || 'Nie podano'),
+      'OCENA: ' + starsTxt,
+      'ZDJĘCIE: ' + photoStatus,
+      'DATA: ' + new Date().toLocaleString('pl-PL'),
+      '',
+      'TREŚĆ OPINII:',
+      info.comment || '(brak treści)'
+    ].join('\n');
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'box',
+      _captcha: 'false',
+      name: info.author_name || 'Klientka',
+      Akcja: actionLabel,
+      Ocena: starsTxt,
+      Zdjecie: photoStatus,
+      message: fullMessage
+    };
+
+    const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+      keepalive: true
+    });
+    clearTimeout(timer);
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data, adminEmail };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
+
+// === KROK 2: PRZYCISK ODPOWIEDZ TYLKO DLA ADMINA ===
+window.replyToReview = async function(id, isClient) {
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess || !sess.session) return;
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const label = 'Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):';
+  const txt = prompt(label, '');
+  if (txt === null || !txt.trim()) return;
+  if (txt.trim().toUpperCase() === 'CZYŚĆ') {
+    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
+    rev.admin_reply = null;
+    return loadReviews();
+  }
+  const thread = parseReviewThread(rev.admin_reply);
+  thread.push({
+    role: 'admin',
+    author: 'Jaga-Studio Splotów',
+    text: txt.trim(),
+    date: new Date().toLocaleDateString('pl-PL')
+  });
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
+  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+  rev.admin_reply = serialized;
+  loadReviews();
+};
+
+const _origLoadReviewsHideClientReply = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviewsHideClientReply();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (!isAdm) {
+    document.querySelectorAll('#opinieMount button[onclick*="replyToReview"]').forEach(btn => btn.remove());
+  }
+};
