@@ -2442,3 +2442,108 @@ window.applyAlbumFix = function() {
 
 window.renderAlbum = window.applyAlbumFix;
 if (typeof allPhotos !== 'undefined' && allPhotos.length) window.applyAlbumFix();
+
+window.openLightbox = function(i) {
+  if (!lbList || !lbList.length) return;
+  const idx = (i + lbList.length) % lbList.length;
+  const url = lbList[idx];
+  const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.image_url === url) : null;
+  let box = document.getElementById('jagaZoomBox');
+  if (!box) {
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="jagaZoomBox" style="display:none;position:fixed;inset:0;background:#0a0908;z-index:99999;overflow:hidden;touch-action:none;user-select:none;">' +
+        '<div id="jagaZoomBar" style="position:fixed;top:0;left:0;right:0;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(to bottom,rgba(10,9,8,0.88),transparent);z-index:100002;pointer-events:none;">' +
+          '<span id="jagaZoomInfo" style="color:#d4af37;font-weight:700;font-size:14px;text-shadow:0 1px 4px #000;"></span>' +
+          '<button type="button" onclick="closeJagaFeed()" style="pointer-events:auto;background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;">✕ Zamknij</button>' +
+        '</div>' +
+        '<div id="jagaZoomStage" style="width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
+          '<img id="jagaZoomImg" draggable="false" style="max-width:100vw;max-height:100vh;width:auto;height:auto;object-fit:contain;transform-origin:center center;will-change:transform;">' +
+        '</div>' +
+        '<div id="jagaZoomDesc" style="position:fixed;bottom:0;left:0;right:0;padding:10px 14px 14px;background:linear-gradient(to top,rgba(10,9,8,0.9),transparent);color:#eee;font-size:13px;text-align:center;z-index:100002;pointer-events:none;"></div>' +
+      '</div>'
+    );
+    box = document.getElementById('jagaZoomBox');
+  }
+  const img = document.getElementById('jagaZoomImg');
+  document.getElementById('jagaZoomInfo').innerText = ph ? ('Nr ' + ph.photo_number + ' • ' + ph.album_name) : '';
+  const descEl = document.getElementById('jagaZoomDesc');
+  descEl.innerText = (ph && ph.description) ? ph.description : '';
+  descEl.style.display = (ph && ph.description) ? 'block' : 'none';
+  img.src = url;
+  window._zState = { scale: 1, x: 0, y: 0, startDist: 0, startScale: 1, startX: 0, startY: 0, moved: false, pinchUsed: false, downTime: 0 };
+  img.style.transform = 'translate(0px, 0px) scale(1)';
+  box.style.display = 'block';
+  document.body.style.overflow = 'hidden';
+};
+
+window.closeJagaFeed = function() {
+  const b = document.getElementById('jagaZoomBox');
+  if (b) b.style.display = 'none';
+  document.body.style.overflow = '';
+};
+
+(function initPinchZoom() {
+  const getDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const applyTransform = () => {
+    const img = document.getElementById('jagaZoomImg');
+    const s = window._zState;
+    if (img && s) img.style.transform = 'translate(' + s.x + 'px, ' + s.y + 'px) scale(' + s.scale + ')';
+  };
+
+  document.addEventListener('touchstart', (e) => {
+    const stage = e.target.closest('#jagaZoomStage');
+    if (!stage || !window._zState) return;
+    const s = window._zState;
+    if (e.touches.length === 2) {
+      s.pinchUsed = true;
+      s.moved = true;
+      s.startDist = getDist(e.touches);
+      s.startScale = s.scale;
+    } else if (e.touches.length === 1) {
+      s.downTime = Date.now();
+      s.moved = false;
+      s.startX = e.touches[0].clientX - s.x;
+      s.startY = e.touches[0].clientY - s.y;
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchmove', (e) => {
+    const stage = e.target.closest('#jagaZoomStage');
+    if (!stage || !window._zState) return;
+    e.preventDefault();
+    const s = window._zState;
+    if (e.touches.length === 2) {
+      s.moved = true;
+      const dist = getDist(e.touches);
+      s.scale = Math.min(6, Math.max(1, s.startScale * (dist / (s.startDist || 1))));
+      if (s.scale === 1) { s.x = 0; s.y = 0; }
+      applyTransform();
+    } else if (e.touches.length === 1 && s.scale > 1) {
+      const nx = e.touches[0].clientX - s.startX;
+      const ny = e.touches[0].clientY - s.startY;
+      if (Math.hypot(nx - s.x, ny - s.y) > 6) s.moved = true;
+      s.x = nx;
+      s.y = ny;
+      applyTransform();
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchend', (e) => {
+    const stage = e.target.closest('#jagaZoomStage');
+    if (!stage || !window._zState) return;
+    const s = window._zState;
+    if (e.touches.length === 0 && !s.moved && (Date.now() - s.downTime) < 350) {
+      closeJagaFeed();
+    }
+    if (e.touches.length === 1) {
+      s.startX = e.touches[0].clientX - s.x;
+      s.startY = e.touches[0].clientY - s.y;
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'jagaZoomImg' && !('ontouchstart' in window)) {
+      closeJagaFeed();
+    }
+  });
+})();
