@@ -977,3 +977,46 @@ window.trackSiteStats = async function() {
 };
 
 setTimeout(window.trackSiteStats, 600);
+
+window.isJagaAdminLogged = async function() {
+  if (localStorage.getItem('jaga_owner_device') === '1') return true;
+  try {
+    if (typeof sb !== 'undefined' && sb && sb.auth) {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) {
+        localStorage.setItem('jaga_owner_device', '1');
+        return true;
+      }
+    }
+  } catch (e) {}
+  if (Object.keys(localStorage).some(k => k.includes('auth-token'))) {
+    localStorage.setItem('jaga_owner_device', '1');
+    return true;
+  }
+  return false;
+};
+
+window.toggleOwnerDeviceExclude = function() {
+  const cur = localStorage.getItem('jaga_owner_device') === '1';
+  if (cur) {
+    localStorage.removeItem('jaga_owner_device');
+    alert('Wyłączono blokadę — to urządzenie będzie teraz zliczane w statystykach.');
+  } else {
+    localStorage.setItem('jaga_owner_device', '1');
+    alert('Zapisano — to urządzenie jest wykluczone ze statystyk na stałe.');
+  }
+  window.loadAdminStats();
+};
+
+const _prevLoadStatsV3 = window.loadAdminStats;
+window.loadAdminStats = async function() {
+  localStorage.setItem('jaga_owner_device', '1');
+  await _prevLoadStatsV3();
+  const box = document.getElementById('admStatsBox');
+  if (box && !document.getElementById('btnOwnerDevice')) {
+    const isExcl = localStorage.getItem('jaga_owner_device') === '1';
+    box.insertAdjacentHTML('beforeend',
+      '<button type="button" id="btnOwnerDevice" onclick="toggleOwnerDeviceExclude()" style="margin-top:8px;width:100%;padding:10px;border-radius:8px;background:rgba(197,155,72,0.12);border:1px solid #C59B48;color:#facc15;font-size:13px;font-weight:700;cursor:pointer;">📱 To urządzenie: ' + (isExcl ? 'WYKLUCZONE ze statystyk (OK)' : 'ZLICZANE w statystykach') + '</button>'
+    );
+  }
+};
