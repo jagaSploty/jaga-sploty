@@ -3333,3 +3333,44 @@ window.finalCleanLayout = function() {
 window.addEventListener('DOMContentLoaded', window.finalCleanLayout);
 window.addEventListener('load', window.finalCleanLayout);
 setInterval(window.finalCleanLayout, 300);
+
+// === LIKWIDACJA CZARNEJ STOPKI + 2 RZĘDY W ZŁOTEJ RAMCE ===
+window.killFooterAndFixBadge = function() {
+  // 1. Calkowita likwidacja stopki (footer) i czarnych paskow z © 2026 oraz Wstecz
+  document.querySelectorAll('footer').forEach(el => el.remove());
+  document.querySelectorAll('div, p, span, section').forEach(el => {
+    const t = (el.textContent || '').trim();
+    if (el.children.length <= 4 && (
+      (t.startsWith('©') && /Jaga-Studio Splot/i.test(t)) ||
+      /Naciśnij ponownie Wstecz/i.test(t)
+    )) {
+      el.remove();
+    }
+  });
+
+  // 2. Zlota ramka: gdy domyslny napis (bez .promo-pulse) -> zawijanie na 2 rzedy
+  const badge = document.querySelector('#page-home .badge, .business-card .badge');
+  if (badge) {
+    if (!badge.classList.contains('promo-pulse')) {
+      badge.style.setProperty('white-space', 'normal', 'important');
+      badge.style.setProperty('line-height', '1.35', 'important');
+      badge.style.setProperty('text-align', 'center', 'important');
+      badge.style.setProperty('width', 'fit-content', 'important');
+      badge.style.setProperty('max-width', '100%', 'important');
+      badge.innerHTML = '58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA';
+    } else {
+      badge.style.setProperty('white-space', 'nowrap', 'important');
+      badge.style.setProperty('max-width', '100%', 'important');
+      badge.style.setProperty('overflow', 'hidden', 'important');
+    }
+  }
+
+  // 3. Usuniecie przycisku "Zobacz Album Splotow"
+  document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+    if (/Zobacz Album/i.test(el.textContent || '')) el.remove();
+  });
+};
+
+window.addEventListener('DOMContentLoaded', window.killFooterAndFixBadge);
+window.addEventListener('load', window.killFooterAndFixBadge);
+setInterval(window.killFooterAndFixBadge, 250);
