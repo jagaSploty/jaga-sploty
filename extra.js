@@ -3266,3 +3266,38 @@ window.addEventListener('DOMContentLoaded', window.pinFooterToBottom);
 window.addEventListener('load', window.pinFooterToBottom);
 window.addEventListener('resize', window.pinFooterToBottom);
 setInterval(window.pinFooterToBottom, 350);
+
+// === PRZENIESIENIE PASKA © 2026 NA SAM DÓŁ STRONY + USUNIĘCIE "ZOBACZ ALBUM SPLOTÓW" ===
+window.fixBottomBarAndRemoveAlbumBtn = function() {
+  // 1. Usuniecie przycisku "Zobacz Album Splotów" ze strony glownej
+  document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+    if (/Zobacz Album/i.test(el.textContent || '')) {
+      el.remove();
+    }
+  });
+
+  // 2. Znalezienie elementu z napisem "© 2026" lub "Jaga-Studio Splotów • 58-260" i przeniesienie go na sam dol strony
+  document.querySelectorAll('footer, .card-footer-info, div, p').forEach(el => {
+    const txt = (el.textContent || '').trim();
+    if (el.children.length <= 4 && txt.startsWith('©') && /Jaga-Studio Splot/i.test(txt)) {
+      if (el.parentElement !== document.body) {
+        document.body.appendChild(el);
+      }
+      el.style.setProperty('position', 'static', 'important');
+      el.style.setProperty('inset', 'auto', 'important');
+      el.style.setProperty('width', '100%', 'important');
+      el.style.setProperty('margin-top', '24px', 'important');
+      el.style.setProperty('background', '#120F0E', 'important');
+      el.style.setProperty('color', '#C8BFB6', 'important');
+      el.style.setProperty('text-align', 'center', 'important');
+      el.style.setProperty('padding', '18px 14px', 'important');
+      el.style.setProperty('border-top', '1px solid rgba(197,155,72,0.35)', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+      el.style.setProperty('display', 'block', 'important');
+    }
+  });
+};
+
+window.addEventListener('DOMContentLoaded', window.fixBottomBarAndRemoveAlbumBtn);
+window.addEventListener('load', window.fixBottomBarAndRemoveAlbumBtn);
+setInterval(window.fixBottomBarAndRemoveAlbumBtn, 300);
