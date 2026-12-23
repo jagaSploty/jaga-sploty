@@ -397,3 +397,15 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
   padding-left: 10px;
   animation: jagaMarqueeScroll 12s linear infinite;
 }
+
+/* === NAJPIERW CALY TEKST WIDOCZNY, PO CHWILI PRZEWIJANIE === */
+@keyframes jagaMarqueeWithPause {
+  0%, 22% { transform: translateX(0%); }
+  72% { transform: translateX(-100%); }
+  72.01% { transform: translateX(100%); }
+  100% { transform: translateX(0%); }
+}
+.badge.promo-pulse .badge-scroll-inner {
+  padding-left: 0 !important;
+  animation: jagaMarqueeWithPause 13s ease-in-out infinite !important;
+}

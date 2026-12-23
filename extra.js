@@ -830,3 +830,45 @@ setInterval(() => {
   const stEl = document.getElementById('admTab-stats');
   if (stEl && stEl.style.display === 'block') window.syncAdminTabHighlight('stats');
 }, 400);
+
+window.trackSiteStats = function() {
+  if (typeof sb === 'undefined') return;
+  if (!sessionStorage.getItem('jaga_view_counted')) {
+    sessionStorage.setItem('jaga_view_counted', '1');
+    sb.rpc('inc_page_view');
+  }
+  if (!window._jagaRealContactListener) {
+    window._jagaRealContactListener = true;
+    document.addEventListener('click', (e) => {
+      const realAction = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+      if (realAction && !sessionStorage.getItem('jaga_contact_counted')) {
+        sessionStorage.setItem('jaga_contact_counted', '1');
+        sb.rpc('inc_contact_click');
+      }
+    });
+    document.addEventListener('submit', (e) => {
+      if (e.target.closest('#page-kontakt, #page-zamowienia') && !sessionStorage.getItem('jaga_contact_counted')) {
+        sessionStorage.setItem('jaga_contact_counted', '1');
+        sb.rpc('inc_contact_click');
+      }
+    });
+  }
+};
+
+window.resetContactCounter = async function() {
+  if (!confirm('Czy na pewno chcesz wyzerować licznik kontaktu z Adminem?')) return;
+  const { error } = await sb.from('site_settings').update({ contact_clicks: 0 }).eq('id', 1);
+  if (error) return alert('Błąd zerowania: ' + error.message);
+  window.loadAdminStats();
+};
+
+const _origLoadAdminStats = window.loadAdminStats;
+window.loadAdminStats = async function() {
+  await _origLoadAdminStats();
+  const box = document.getElementById('admStatsBox');
+  if (box && !document.getElementById('btnResetContact')) {
+    box.insertAdjacentHTML('beforeend',
+      '<button type="button" id="btnResetContact" onclick="resetContactCounter()" style="margin-top:10px;width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj licznik kontaktu</button>'
+    );
+  }
+};
