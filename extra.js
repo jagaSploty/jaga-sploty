@@ -2764,3 +2764,66 @@ setInterval(() => {
     window.ensureAdminContactEditor();
   }
 }, 500);
+
+// === NAPRAWA PRZYCISKU TESTU MAILA PO ZMIANIE ADRESU NA ONET.PL ===
+window.getAdminNotifyEmail = async function() {
+  const inp = document.getElementById('admEmailInput');
+  if (inp && inp.value && inp.value.includes('@')) {
+    return inp.value.trim();
+  }
+  if (typeof sb !== 'undefined') {
+    const { data } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+    if (data && data.contact_email && data.contact_email.includes('@')) {
+      return data.contact_email.trim();
+    }
+  }
+  return 'agnieszka.afro.loki@onet.pl';
+};
+
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoStatus = info.photo_status || 'Brak zdjęcia';
+    const fullMessage = [
+      'AKCJA: ' + actionLabel,
+      'KLIENTKA: ' + (info.author_name || 'Nie podano'),
+      'OCENA: ' + starsTxt,
+      'ZDJĘCIE: ' + photoStatus,
+      'DATA: ' + new Date().toLocaleString('pl-PL'),
+      '',
+      'TREŚĆ OPINII:',
+      info.comment || '(brak treści)'
+    ].join('\n');
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'box',
+      _captcha: 'false',
+      name: info.author_name || 'Klientka',
+      Akcja: actionLabel,
+      Ocena: starsTxt,
+      Zdjecie: photoStatus,
+      message: fullMessage
+    };
+
+    const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      ok: res.ok && (data.success === 'true' || data.success === true || res.status === 200),
+      status: res.status,
+      data,
+      adminEmail
+    };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
