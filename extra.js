@@ -3161,3 +3161,44 @@ window.fitPromoBadgeText = function() {
 window.addEventListener('load', () => { setTimeout(window.fitPromoBadgeText, 300); });
 window.addEventListener('resize', window.fitPromoBadgeText);
 setInterval(window.fitPromoBadgeText, 1200);
+
+// === CZYSTE DOPASOWANIE ZŁOTEJ RAMKI WEWNĄTRZ .card-left-col ===
+window.fitPromoBadgeText = function() {
+  const badge = document.querySelector('#page-home .badge, .business-card .badge');
+  const col = document.querySelector('.card-left-col');
+  if (!badge) return;
+
+  if (col) {
+    col.style.setProperty('min-width', '0', 'important');
+    col.style.setProperty('max-width', '100%', 'important');
+    col.style.setProperty('width', '100%', 'important');
+  }
+
+  badge.style.setProperty('display', 'block', 'important');
+  badge.style.setProperty('width', 'fit-content', 'important');
+  badge.style.setProperty('max-width', '100%', 'important');
+  badge.style.setProperty('box-sizing', 'border-box', 'important');
+  badge.style.setProperty('overflow', 'hidden', 'important');
+
+  let inner = badge.querySelector('.badge-scroll-inner');
+  if (!inner) {
+    const rawTxt = badge.textContent.trim();
+    badge.innerHTML = '<span class="badge-scroll-inner">' + rawTxt.replace(/</g, '&lt;') + '</span>';
+    inner = badge.querySelector('.badge-scroll-inner');
+  }
+  if (!inner) return;
+
+  inner.style.setProperty('display', 'inline-block', 'important');
+  inner.style.setProperty('white-space', 'nowrap', 'important');
+
+  if (inner.scrollWidth > badge.clientWidth - 16) {
+    inner.style.setProperty('animation', 'jagaMarqueeSafe 11s ease-in-out infinite', 'important');
+  } else {
+    inner.style.removeProperty('animation');
+    inner.style.transform = 'none';
+  }
+};
+
+window.addEventListener('DOMContentLoaded', window.fitPromoBadgeText);
+window.addEventListener('load', () => { setTimeout(window.fitPromoBadgeText, 150); });
+window.addEventListener('resize', window.fitPromoBadgeText);
