@@ -819,7 +819,7 @@ window.loadReviews = async function() {
   });
 };
 
-window.trackSiteStats();
+
 window.addEventListener('load', () => { window.ensureAdminStatsTab(); });
 setInterval(() => {
   window.ensureAdminStatsTab();
@@ -892,6 +892,34 @@ window.trackSiteStats = async function() {
         if (error) sessionStorage.removeItem('jaga_contact_counted');
       }
     });
+  }
+};
+
+
+
+window.trackSiteStats = async function() {
+  if (typeof sb === 'undefined') return;
+  if (!sessionStorage.getItem('jaga_v2_view')) {
+    const { data, error } = await sb.rpc('inc_page_view');
+    if (!error && data !== null) {
+      sessionStorage.setItem('jaga_v2_view', '1');
+    }
+  }
+  if (!window._jagaRealContactListenerV2) {
+    window._jagaRealContactListenerV2 = true;
+    document.addEventListener('click', (e) => {
+      const realAction = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+      if (realAction && !sessionStorage.getItem('jaga_v2_contact')) {
+        sessionStorage.setItem('jaga_v2_contact', '1');
+        sb.rpc('inc_contact_click');
+      }
+    }, true);
+    document.addEventListener('submit', (e) => {
+      if (e.target.closest('#page-kontakt, #page-zamowienia') && !sessionStorage.getItem('jaga_v2_contact')) {
+        sessionStorage.setItem('jaga_v2_contact', '1');
+        sb.rpc('inc_contact_click');
+      }
+    }, true);
   }
 };
 window.trackSiteStats();
