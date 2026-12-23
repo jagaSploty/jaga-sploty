@@ -515,3 +515,31 @@ setInterval(() => {
   const lockTab = document.getElementById('admTab-lock');
   if (lockTab && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
 }, 600);
+
+window.syncAdminTabHighlight = function(activeTab) {
+  document.querySelectorAll('.admin-tabs button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    const isAct = oc.includes("'" + activeTab + "'") || oc.includes('"' + activeTab + '"');
+    btn.classList.toggle('btn-card-gold', isAct);
+    btn.classList.toggle('btn-card-outline', !isAct);
+    btn.style.setProperty('background-color', isAct ? '#C59B48' : 'rgba(255, 255, 255, 0.03)', 'important');
+    btn.style.setProperty('color', isAct ? '#1A1614' : '#F9F6F0', 'important');
+    btn.style.setProperty('border-color', '#C59B48', 'important');
+  });
+};
+
+window.switchAdmTab = function(n) {
+  ['photos', 'blacklist', 'lock'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  window.syncAdminTabHighlight(n);
+};
+
+setInterval(() => {
+  const lockEl = document.getElementById('admTab-lock');
+  const blEl = document.getElementById('admTab-blacklist');
+  if (lockEl && lockEl.style.display === 'block') window.syncAdminTabHighlight('lock');
+  else if (blEl && blEl.style.display === 'block') window.syncAdminTabHighlight('blacklist');
+  else if (document.getElementById('admTab-photos')) window.syncAdminTabHighlight('photos');
+}, 300);
