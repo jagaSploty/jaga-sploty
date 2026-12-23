@@ -572,3 +572,147 @@ footer {
   right: auto !important;
   width: 100% !important;
 }
+
+/* === CZYSTY UKŁAD STRONY GŁÓWNEJ (#page-home.active) NA TELEFONIE === */
+@media screen and (max-width: 1024px) {
+  header {
+    position: relative !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 8px 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  header .container,
+  header .nav-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  #page-home.active .home-card-wrapper {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    padding: 12px 12px 20px 12px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .business-card {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 20px 16px !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+
+  #page-home.active .card-top-grid,
+  #page-home.active .card-left-col,
+  #page-home.active .hero-image-box,
+  #page-home.active .card-footer-info {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .badge {
+    display: block !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    padding: 7px 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .business-card h1 {
+    font-size: clamp(1.45rem, 6vw, 2rem) !important;
+    line-height: 1.18 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-wrap: break-word !important;
+  }
+
+  #page-home.active .business-card p {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 0.95rem !important;
+    line-height: 1.5 !important;
+    overflow-wrap: break-word !important;
+  }
+
+  #page-home.active .card-nav-buttons .btn-card,
+  #page-home.active #homeBtnOpinie {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+    padding: 13px 16px !important;
+    box-sizing: border-box !important;
+  }
+
+  #page-home.active .hero-image-box {
+    min-height: 280px !important;
+    margin-top: 16px !important;
+  }
+}
+
+@media screen and (max-width: 1024px) and (orientation: portrait) {
+  #page-home.active .card-nav-buttons {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+}
+
+@media screen and (max-width: 1024px) and (orientation: landscape) {
+  header {
+    padding: 8px 18px !important;
+  }
+  #page-home.active .home-card-wrapper {
+    padding: 12px 18px 20px 18px !important;
+  }
+  #page-home.active .card-nav-buttons {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+  #page-home.active .card-nav-buttons > *:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+}
