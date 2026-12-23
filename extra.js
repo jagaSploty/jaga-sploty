@@ -2024,7 +2024,7 @@ window.sendReviewEmailNotification = async function(actionLabel, info) {
     fd.append('Zdjecie_fryzury', photoLine);
     fd.append('Data_zgloszenia', new Date().toLocaleString('pl-PL'));
 
-    const endpoint = 'https://formsubmit.co' + adminEmail.trim();
+    const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -2061,7 +2061,7 @@ window.sendReviewEmailNotification = function(actionLabel, info) {
       fd.append('Informacja_o_zdjeciu', photoStatus);
       fd.append('Data_zgloszenia', new Date().toLocaleString('pl-PL'));
 
-      const endpoint = 'https://formsubmit.co' + adminEmail.trim();
+      const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Accept': 'application/json' },
@@ -2234,4 +2234,67 @@ window.loadAdminStats = async function() {
       '<button type="button" id="btnResetViews" onclick="resetPageViewsCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj odwiedziny</button>' +
       '<button type="button" id="btnResetContact" onclick="resetContactCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj kontakt</button>' +
     '</div>';
+};
+
+
+// === NIEZAWODNA WYSYŁKA MAILA PRZY DODANIU, EDYCJI I USUNIĘCIU OPINII ===
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoStatus = info.photo_status || 'Brak zdjęcia';
+
+    const fd = new FormData();
+    fd.append('_subject', 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')');
+    fd.append('_template', 'table');
+    fd.append('_captcha', 'false');
+    fd.append('Akcja', actionLabel);
+    fd.append('Klientka', info.author_name || 'Nie podano');
+    fd.append('Ocena', starsTxt);
+    fd.append('Tresc_opinii', info.comment || '(brak treści)');
+    fd.append('Informacja_o_zdjeciu', photoStatus);
+    fd.append('Data_zgloszenia', new Date().toLocaleString('pl-PL'));
+
+    const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+      body: fd,
+      signal: ctrl.signal,
+      keepalive: true
+    });
+    clearTimeout(timer);
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && (data.success === 'true' || data.success === true || res.status === 200), status: res.status, data, adminEmail };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
+
+const _origSubmitReviewWithAwaitMail = window.submitReview;
+window.submitReview = async function() {
+  const isEdit = !!window._editingRevId;
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  const comment = document.getElementById('revText')?.value.trim();
+  const hasFile = !!(document.getElementById('revPhotoFile')?.files?.[0]);
+
+  await _origSubmitReviewWithAwaitMail();
+
+  if (name && comment && ratingVal >= 1 && ratingVal <= 5) {
+    await window.sendReviewEmailNotification(
+      isEdit ? 'Edytowano opinie na stronie' : 'Dodano nowa opinie na stronie',
+      {
+        author_name: name,
+        rating: ratingVal,
+        comment: comment,
+        photo_status: hasFile ? 'Tak — klientka dodała zdjęcie fryzury' : 'Brak zdjęcia'
+      }
+    );
+  }
 };
