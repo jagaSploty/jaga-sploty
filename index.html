@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=20261223173931">
+    <link rel="stylesheet" href="style.css?v=20261223174046">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -34,7 +34,8 @@
 </style>
 <style>footer { display: none !important; }</style>
 </head>
-<div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div><body>
+<body>
+  <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
 <header>
     <div class="container nav-wrapper">
         <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
@@ -167,7 +168,7 @@
 <section id="page-album" class="page-view">
   <div class="subpage-content"><div class="container">
     <div class="section-header"><h2>Album Splotów i Realizacji</h2><p>Wybierz album, kliknij zdjęcie aby powiększyć na cały ekran i zostaw 👍.</p></div>
-    `<div id="albumTabs" class="album-tabs"></div>
+    <div id="albumTabs" class="album-tabs"></div>
     <div id="albumGrid" class="album-grid"></div>
     <div class="bottom-return"><a onclick="showPage('home')" class="btn-return-bottom">← Powrót do strony głównej</a></div>
   </div></div>
@@ -196,7 +197,7 @@
       <div id="admTab-photos" class="admin-box">
         <h3 style="color:var(--gold);margin-bottom:14px;">Dodaj nowe zdjęcia z telefonu lub dysku</h3>
         <div class="form-group"><label>Wybierz album lub utworz nowy:</label><select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid var(--border-gold);margin-bottom:8px;"><option value="Ogolny">Ogolny</option><option value="__NEW__">+ Utworz nowy album...</option></select><input type="text" id="newAlbumName" placeholder="Nazwa nowego albumu, np. Afroloki" style="display:none;"></div>
-        <div class="form-group"><label>Krotka legenda / opis (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>`<div class="form-group"><label>Wybierz zdjęcia (dowolne nazwy — numeracja nada się sama)</label><input type="file" id="newPhotoFiles" multiple accept="image/*"></div>
+        <div class="form-group"><label>Krotka legenda / opis (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div><div class="form-group"><label>Wybierz zdjęcia (dowolne nazwy — numeracja nada się sama)</label><input type="file" id="newPhotoFiles" multiple accept="image/*"></div>
         <button onclick="uploadAdminPhotos()" id="btnUpload" class="btn-submit">Wyślij zdjęcia do albumu</button>
         <hr style="border-color:var(--border-gold);margin:24px 0;">
         <h3 style="color:var(--gold);margin-bottom:14px;">Moderacja zdjęć (przenoszenie i usuwanie)</h3>
@@ -347,19 +348,19 @@
     document.getElementById('bookingForm').addEventListener('submit', function(e) {
         e.preventDefault();
         const d = getFormData(); if (!d) return;
-        const text = `Cześć Jaga-Studio! Mam na imię ${d.name}.\nTemat: ${d.service}\nWiadomość: ${d.message}`;
-        window.open(`https://wa.me/48664771539?text=${encodeURIComponent(text)}`, '_blank');
+        const text = Cześć Jaga-Studio! Mam na imię ${d.name}.\nTemat: ${d.service}\nWiadomość: ${d.message};
+        window.open(https://wa.me/48664771539?text=${encodeURIComponent(text)}, '_blank');
     });
     function sendEmail() {
         const d = getFormData(); if (!d) return;
-        const subject = `${d.service} - ${d.name}`;
-        const body = `Dzień dobry,\n\nImię: ${d.name}\nTemat: ${d.service}\n\nWiadomość:\n${d.message}`;
-        window.location.href = `mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        const subject = ${d.service} - ${d.name};
+        const body = Dzień dobry,\n\nImię: ${d.name}\nTemat: ${d.service}\n\nWiadomość:\n${d.message};
+        window.location.href = mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)};
     }
     function sendSMS() {
         const d = getFormData(); if (!d) return;
-        const text = `Cześć Jaga-Studio! Mam na imię ${d.name}. Temat: ${d.service}. Wiadomość: ${d.message}`;
-        window.location.href = `sms:+48664771539?body=${encodeURIComponent(text)}`;
+        const text = Cześć Jaga-Studio! Mam na imię ${d.name}. Temat: ${d.service}. Wiadomość: ${d.message};
+        window.location.href = sms:+48664771539?body=${encodeURIComponent(text)};
     }    
 </script>
 <script>
@@ -388,13 +389,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=20261223153534"></script>
-<script src="extra.js?v=20261223173931"></script>
+<script src="extra.js?v=20261223174046"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
