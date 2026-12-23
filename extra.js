@@ -1365,3 +1365,60 @@ window.submitReview = async function() {
   }
   await _origSubmitReviewRequireStars();
 };
+
+// === TWARDY WYMAGANY WYBÓR GWIAZDEK (0 NA STARCIE) ===
+window.setReviewStars = function(val) {
+  const num = Number(val || 0);
+  const inp = document.getElementById('revRating');
+  if (inp) inp.value = String(num);
+  document.querySelectorAll('#revStarPicker span').forEach(s => {
+    const v = Number(s.getAttribute('data-v'));
+    s.style.setProperty('color', (num >= 1 && v <= num) ? '#facc15' : '#57504a', 'important');
+  });
+};
+
+const _origLoadReviewsStrictStars = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviewsStrictStars();
+  if (!window._editingRevId) {
+    window.setReviewStars(0);
+  }
+};
+
+window.toggleReviewForm = function(editId) {
+  const box = document.getElementById('revFormBox');
+  const txt = document.getElementById('revText');
+  if (!box) return;
+  if (editId) {
+    const r = (window._allReviews || []).find(x => x.id === editId);
+    if (!r) return;
+    window._editingRevId = editId;
+    document.getElementById('revAuthor').value = r.author_name;
+    window.setReviewStars(Number(r.rating || 0));
+    txt.value = r.comment;
+    document.getElementById('revFormTitle').innerText = 'Edytuj swoją opinię';
+    document.getElementById('btnSendReview').innerText = 'Zapisz zmiany';
+    box.style.display = 'block';
+    txt.focus();
+    return;
+  }
+  window._editingRevId = null;
+  document.getElementById('revAuthor').value = '';
+  window.setReviewStars(0);
+  txt.value = '';
+  const fInp = document.getElementById('revPhotoFile');
+  if (fInp) fInp.value = '';
+  document.getElementById('revFormTitle').innerText = 'Dodaj swoją opinię';
+  document.getElementById('btnSendReview').innerText = 'Opublikuj opinię';
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+};
+
+const _origSubmitStrictStars = window.submitReview;
+window.submitReview = async function() {
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  if (!Number.isInteger(ratingVal) || ratingVal < 1 || ratingVal > 5) {
+    alert('Musisz własnoręcznie zaznaczyć ocenę od 1 do 5 gwiazdek przed dodaniem opinii!');
+    return;
+  }
+  await _origSubmitStrictStars();
+};
