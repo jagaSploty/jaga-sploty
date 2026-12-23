@@ -1005,3 +1005,96 @@ footer {
     width: auto !important;
   }
 }
+
+/* === CZYSTY, STABILNY UKŁAD LAPTOPA (BEZ ZGNIATANIA, BEZ MIGANIA, PEŁNE ZDJĘCIE) === */
+@media screen and (min-width: 769px) {
+  html, body {
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  #page-home.active {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: calc(100vh - 76px) !important;
+    overflow: visible !important;
+  }
+
+  #page-home.active .home-card-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: calc(100vh - 76px) !important;
+    padding: 28px 24px !important;
+    overflow: visible !important;
+  }
+
+  #page-home.active .business-card {
+    max-width: 1100px !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 36px 40px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 24px !important;
+    overflow: visible !important;
+  }
+
+  #page-home.active .card-top-grid {
+    display: grid !important;
+    grid-template-columns: 1.15fr 0.85fr !important;
+    gap: 36px !important;
+    align-items: center !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #page-home.active .card-left-col {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #page-home.active .card-nav-buttons,
+  #page-home.active #homeBtnOpinie {
+    display: none !important;
+  }
+
+  #page-home.active .hero-image-box {
+    position: relative !important;
+    width: 100% !important;
+    height: 390px !important;
+    max-height: 390px !important;
+    min-height: 320px !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    background: #141110 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  #page-home.active .hero-image-box img {
+    position: static !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    display: block !important;
+  }
+
+  #page-home.active .card-footer-info {
+    position: static !important;
+    margin-top: 8px !important;
+    padding-top: 16px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  }
+}

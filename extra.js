@@ -3426,3 +3426,47 @@ window.enforceCleanHeader = function() {
 window.addEventListener('DOMContentLoaded', window.enforceCleanHeader);
 window.addEventListener('load', window.enforceCleanHeader);
 setInterval(window.enforceCleanHeader, 250);
+
+// === ZATRZYMANIE MIGANIA W FIREFOXIE (JEDNOLITY PRÓG 768PX) ===
+window.syncMobileTopButtons = function() {
+  if (window.innerWidth > 768) {
+    const navList = document.querySelector('header .nav-links');
+    if (navList) {
+      navList.style.setProperty('display', 'flex', 'important');
+      navList.style.setProperty('flex-direction', 'row', 'important');
+      navList.style.setProperty('width', 'auto', 'important');
+    }
+    document.querySelectorAll('header .nav-links li').forEach(li => {
+      if (li.querySelector('#nav-admin')) return;
+      li.style.setProperty('display', 'inline-flex', 'important');
+      li.style.setProperty('width', 'auto', 'important');
+    });
+    return;
+  }
+
+  const admBtn = document.getElementById('nav-admin');
+  const admLi = admBtn ? admBtn.closest('li') : null;
+  const isAdminVisible = !!(admBtn && (
+    localStorage.getItem('jaga_adm_dev') === '1' ||
+    location.hash === '#admin' ||
+    admBtn.style.display === 'inline-block' ||
+    admBtn.style.display === 'flex'
+  ));
+
+  if (admLi) admLi.style.setProperty('display', isAdminVisible ? 'flex' : 'none', 'important');
+  if (admBtn) admBtn.style.setProperty('display', isAdminVisible ? 'flex' : 'none', 'important');
+
+  const navList = document.querySelector('header .nav-links');
+  const albLi = document.getElementById('nav-album')?.closest('li');
+  if (navList) {
+    navList.style.setProperty('display', 'grid', 'important');
+    navList.style.setProperty('grid-template-columns', isAdminVisible ? '1fr 1fr' : '1fr', 'important');
+    navList.style.setProperty('gap', '8px', 'important');
+    navList.style.setProperty('width', '100%', 'important');
+  }
+  if (albLi) {
+    albLi.style.setProperty('display', 'flex', 'important');
+    albLi.style.setProperty('width', '100%', 'important');
+    albLi.style.setProperty('grid-column', isAdminVisible ? 'auto' : '1 / -1', 'important');
+  }
+};
