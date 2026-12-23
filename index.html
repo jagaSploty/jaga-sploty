@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=20261223175739">
+    <link rel="stylesheet" href="style.css?v=20261223180707">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -33,6 +33,14 @@
   }
 </style>
 <style>footer { display: none !important; }</style>
+<script>
+(function() {
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  const cls = isMobileUA ? 'is-phone' : 'is-desktop';
+  document.documentElement.classList.remove('is-phone', 'is-desktop');
+  document.documentElement.classList.add(cls);
+})();
+</script>
 </head>
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
@@ -191,7 +199,7 @@
       <div class="admin-tabs">
         <button class="btn-card btn-card-gold" onclick="switchAdmTab('photos')">Zdjęcia i Albumy</button>
         <button class="btn-card btn-card-outline" onclick="switchAdmTab('blacklist')">Czarna Lista / Anty-Spam</button>
-        <button class="btn-card btn-card-outline" onclick="switchAdmTab('lock')">Ustawienia</button>
+        <button class="btn-card btn-card-outline" onclick="switchAdmTab('lock')">Ustawienia</button><button type="button" id="admBtn-stats" class="btn-card btn-card-outline" onclick="switchAdmTab('stats')" style="cursor:pointer;">📊 Statystyki</button>
         <button class="btn-card btn-card-outline" onclick="adminLogout()">Wyloguj</button>
       </div>
       <div id="admTab-photos" class="admin-box">
@@ -389,7 +397,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=20261223153534"></script>
-<script src="extra.js?v=20261223175739"></script>
+<script src="extra.js?v=20261223180707"></script>
 
   
 
@@ -412,6 +420,7 @@ window.showPage = function(id) {
 </script>
 </body>
 </html>
+
 
 
 

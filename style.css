@@ -226,256 +226,306 @@ footer {
   display: none !important;
 }
 
-/* 1. LAPTOP / KOMPUTER (MYSZ - NIEZALEŻNIE OD BOCZNEGO PANELU W EDGE CZY POWIĘKSZENIA W FIREFOX) */
-@media screen and (hover: hover) and (pointer: fine) {
-  html, body {
-    height: auto !important;
-    min-height: 100vh !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-
-  header {
-    position: sticky !important;
-    top: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 72px !important;
-    padding: 8px 0 !important;
-  }
-
-  header .nav-wrapper {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    height: auto !important;
-    gap: 12px !important;
-    padding: 0 20px !important;
-    max-width: 1200px !important;
-    margin: 0 auto !important;
-  }
-
-  header .logo {
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-  }
-
-  header .nav-links {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    gap: 16px !important;
-    width: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    list-style: none !important;
-  }
-
-  header .nav-links li {
-    display: inline-flex !important;
-    width: auto !important;
-  }
-
-  #nav-album, #nav-admin {
-    width: auto !important;
-    border: none !important;
-    padding: 6px 10px !important;
-    background: transparent !important;
-  }
-
-  #btnBackTop, .btn-back {
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-    width: auto !important;
-    padding: 8px 14px !important;
-  }
-
-  #page-home.active {
-    display: block !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: calc(100vh - 76px) !important;
-    overflow: visible !important;
-  }
-
-  #page-home.active .home-card-wrapper {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: calc(100vh - 76px) !important;
-    padding: 28px 24px !important;
-  }
-
-  #page-home.active .business-card {
-    max-width: 1100px !important;
-    width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    padding: 36px 40px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 24px !important;
-  }
-
-  #page-home.active .card-top-grid {
-    display: grid !important;
-    grid-template-columns: 1.15fr 0.85fr !important;
-    gap: 36px !important;
-    align-items: center !important;
-    width: 100% !important;
-  }
-
-  #page-home.active .card-left-col {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    width: 100% !important;
-  }
-
-  #page-home.active .card-nav-buttons,
-  #page-home.active #homeBtnOpinie {
-    display: none !important;
-  }
-
-  #page-home.active .hero-image-box {
-    position: relative !important;
-    width: 100% !important;
-    height: 390px !important;
-    max-height: 390px !important;
-    min-height: 320px !important;
-    border-radius: 12px !important;
-    overflow: hidden !important;
-    background: #141110 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    margin-top: 0 !important;
-  }
-
-  #page-home.active .hero-image-box img {
-    position: static !important;
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: contain !important;
-    object-position: center !important;
-    display: block !important;
-  }
-
-  #page-home.active .card-footer-info {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    gap: 22px !important;
-    width: 100% !important;
-    margin-top: 8px !important;
-    padding-top: 16px !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
-  }
+/* 1. LAPTOP / KOMPUTER (FIREFOX, EDGE, CHROME) */
+html.is-desktop, html.is-desktop body {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
 }
 
-/* 2. TELEFON / SMARTFON (DOTYK - PIONOWO I BOKIEM) */
-@media screen and (pointer: coarse) and (max-width: 1024px) {
-  html, body {
-    height: auto !important;
-    min-height: 100vh !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-
-  header {
-    position: relative !important;
-    top: auto !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    padding: 8px 12px !important;
-    box-sizing: border-box !important;
-  }
-
-  header .container,
-  header .nav-wrapper {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home.active,
-  #page-home.active .home-card-wrapper {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    padding: 12px 12px 24px 12px !important;
-    margin: 0 !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home.active .business-card {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    padding: 20px 16px !important;
-    margin: 0 auto !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-  }
-
-  #page-home.active .card-top-grid,
-  #page-home.active .card-left-col,
-  #page-home.active .hero-image-box,
-  #page-home.active .card-footer-info {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    height: auto !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home.active .badge {
-    max-width: 100% !important;
-    width: fit-content !important;
-    overflow: hidden !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home.active .card-nav-buttons .btn-card,
-  #page-home.active #homeBtnOpinie {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 48px !important;
-    margin: 0 !important;
-    padding: 13px 16px !important;
-    box-sizing: border-box !important;
-  }
-
-  #page-home.active .hero-image-box {
-    min-height: 280px !important;
-    margin-top: 16px !important;
-  }
+html.is-desktop header {
+  position: sticky !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 72px !important;
+  padding: 8px 0 !important;
 }
 
-@media screen and (pointer: coarse) and (max-width: 1024px) and (orientation: portrait) {
-  #page-home.active .business-card h1 {
+html.is-desktop header .nav-wrapper {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  height: auto !important;
+  gap: 12px !important;
+  padding: 0 20px !important;
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+}
+
+html.is-desktop header .logo {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+html.is-desktop header .nav-links {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 16px !important;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+html.is-desktop header .nav-links li {
+  display: inline-flex !important;
+  width: auto !important;
+}
+
+html.is-desktop #nav-album,
+html.is-desktop #nav-admin {
+  width: auto !important;
+  border: none !important;
+  padding: 6px 10px !important;
+  background: transparent !important;
+}
+
+html.is-desktop #btnBackTop,
+html.is-desktop .btn-back {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+  padding: 8px 14px !important;
+}
+
+html.is-desktop #page-home.active {
+  display: block !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: calc(100vh - 76px) !important;
+  overflow: visible !important;
+}
+
+html.is-desktop #page-home.active .home-card-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: calc(100vh - 76px) !important;
+  padding: 28px 24px !important;
+}
+
+html.is-desktop #page-home.active .business-card {
+  max-width: 1100px !important;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  padding: 36px 40px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 24px !important;
+}
+
+html.is-desktop #page-home.active .card-top-grid {
+  display: grid !important;
+  grid-template-columns: 1.15fr 0.85fr !important;
+  gap: 36px !important;
+  align-items: center !important;
+  width: 100% !important;
+}
+
+html.is-desktop #page-home.active .card-left-col {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  width: 100% !important;
+}
+
+html.is-desktop #page-home.active .card-nav-buttons,
+html.is-desktop #page-home.active #homeBtnOpinie {
+  display: none !important;
+}
+
+html.is-desktop #page-home.active .hero-image-box {
+  position: relative !important;
+  width: 100% !important;
+  height: 390px !important;
+  max-height: 390px !important;
+  min-height: 320px !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: #141110 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-top: 0 !important;
+}
+
+html.is-desktop #page-home.active .hero-image-box img {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  display: block !important;
+}
+
+html.is-desktop #page-home.active .card-footer-info {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  gap: 22px !important;
+  width: 100% !important;
+  margin-top: 8px !important;
+  padding-top: 16px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* 2. TELEFON / SMARTFON (PIONOWO I BOKIEM) */
+html.is-phone, html.is-phone body {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+html.is-phone header {
+  position: relative !important;
+  top: auto !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  padding: 8px 12px !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone header .container,
+html.is-phone header .nav-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  height: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone header .logo {
+  text-align: center !important;
+  font-size: 1.25rem !important;
+}
+
+html.is-phone header .nav-links {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+html.is-phone header .nav-links li {
+  display: none !important;
+}
+
+html.is-phone header .nav-links li:has(#nav-album),
+html.is-phone header .nav-links li:has(#nav-admin) {
+  display: flex !important;
+  width: 100% !important;
+}
+
+html.is-phone #nav-album,
+html.is-phone #nav-admin {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 9px 10px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  border: 1px solid #C59B48 !important;
+  border-radius: 8px !important;
+  background: rgba(197, 155, 72, 0.12) !important;
+  color: #F9F6F0 !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone #btnBackTop {
+  width: 100% !important;
+  text-align: center !important;
+  margin-top: 4px !important;
+}
+
+html.is-phone #page-home.active,
+html.is-phone #page-home.active .home-card-wrapper {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  padding: 12px 12px 24px 12px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone #page-home.active .business-card {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  padding: 20px 16px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+html.is-phone #page-home.active .card-top-grid,
+html.is-phone #page-home.active .card-left-col,
+html.is-phone #page-home.active .hero-image-box,
+html.is-phone #page-home.active .card-footer-info {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone #page-home.active .badge {
+  max-width: 100% !important;
+  width: fit-content !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone #page-home.active .card-nav-buttons .btn-card,
+html.is-phone #page-home.active #homeBtnOpinie {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 48px !important;
+  margin: 0 !important;
+  padding: 13px 16px !important;
+  box-sizing: border-box !important;
+}
+
+html.is-phone #page-home.active .hero-image-box {
+  min-height: 280px !important;
+  margin-top: 16px !important;
+}
+
+@media (orientation: portrait) {
+  html.is-phone #page-home.active .business-card h1 {
     font-size: clamp(1.45rem, 6vw, 2rem) !important;
     line-height: 1.18 !important;
   }
-  #page-home.active .card-nav-buttons {
+  html.is-phone #page-home.active .card-nav-buttons {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
@@ -483,84 +533,17 @@ footer {
   }
 }
 
-@media screen and (pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
-  header { padding: 8px 18px !important; }
-  #page-home.active .home-card-wrapper { padding: 12px 18px 24px 18px !important; }
-  #page-home.active .business-card h1 { font-size: 1.75rem !important; line-height: 1.18 !important; }
-  #page-home.active .card-nav-buttons {
+@media (orientation: landscape) {
+  html.is-phone header { padding: 8px 18px !important; }
+  html.is-phone #page-home.active .home-card-wrapper { padding: 12px 18px 24px 18px !important; }
+  html.is-phone #page-home.active .business-card h1 { font-size: 1.75rem !important; line-height: 1.18 !important; }
+  html.is-phone #page-home.active .card-nav-buttons {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 12px !important;
     width: 100% !important;
   }
-  #page-home.active .card-nav-buttons > *:last-child {
+  html.is-phone #page-home.active .card-nav-buttons > *:last-child {
     grid-column: 1 / -1 !important;
-  }
-}
-
-
-/* === PRZYWRÓCENIE PRAWIDŁOWEGO ROZSTAWIENIA NA TELEFONIE === */
-@media screen and (pointer: coarse) and (max-width: 1024px) {
-  header {
-    position: relative !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    padding: 8px 12px !important;
-    box-sizing: border-box !important;
-  }
-
-  header .nav-wrapper {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-    height: auto !important;
-    width: 100% !important;
-  }
-
-  header .logo {
-    text-align: center !important;
-    font-size: 1.25rem !important;
-  }
-
-  header .nav-links {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    list-style: none !important;
-  }
-
-  header .nav-links li {
-    display: none !important;
-  }
-
-  header .nav-links li:has(#nav-album),
-  header .nav-links li:has(#nav-admin) {
-    display: flex !important;
-    width: 100% !important;
-  }
-
-  #nav-album, #nav-admin {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 100% !important;
-    padding: 9px 10px !important;
-    font-size: 14px !important;
-    font-weight: 700 !important;
-    border: 1px solid #C59B48 !important;
-    border-radius: 8px !important;
-    background: rgba(197, 155, 72, 0.12) !important;
-    color: #F9F6F0 !important;
-    box-sizing: border-box !important;
-  }
-
-  #btnBackTop {
-    width: 100% !important;
-    text-align: center !important;
-    margin-top: 4px !important;
   }
 }

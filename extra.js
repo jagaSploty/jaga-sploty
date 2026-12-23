@@ -1230,3 +1230,44 @@ window.loadReviews = async function() {
   });
 };
 
+
+// === OBSŁUGA ZAKŁADKI STATYSTYKI + ROZPOZNAWANIE LAPTOP/TELEFON DLA FIREFOX ===
+window.isRealTouchPhone = function() {
+  return document.documentElement.classList.contains('is-phone');
+};
+
+window.ensureAdminStatsTab = function() {
+  const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+  const lockTab = document.getElementById('admTab-lock');
+  if (tabsBar && !document.getElementById('admBtn-stats')) {
+    const logoutBtn = tabsBar.querySelector('button[onclick*="adminLogout"]');
+    const btnHtml = '<button type="button" id="admBtn-stats" class="btn-card btn-card-outline" onclick="switchAdmTab(\'stats\')" style="cursor:pointer;">📊 Statystyki</button>';
+    if (logoutBtn) logoutBtn.insertAdjacentHTML('beforebegin', btnHtml);
+    else tabsBar.insertAdjacentHTML('beforeend', btnHtml);
+  }
+  if (lockTab && !document.getElementById('admTab-stats')) {
+    lockTab.insertAdjacentHTML('afterend',
+      '<div id="admTab-stats" style="display:none;margin-top:18px;">' +
+        '<h3 style="color:#d4af37;margin-bottom:14px;">📊 Statystyki strony Jaga-Studio Splotów</h3>' +
+        '<div id="admStatsBox"></div>' +
+      '</div>'
+    );
+  }
+};
+
+const _origSwitchAdmTabWithStats = window.switchAdmTab;
+window.switchAdmTab = function(n) {
+  window.ensureAdminStatsTab();
+  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  if (typeof window.syncAdminTabHighlight === 'function') window.syncAdminTabHighlight(n);
+  if (n === 'stats' && typeof window.loadAdminStats === 'function') window.loadAdminStats();
+  if (n === 'lock' && typeof window.buildFullSettingsTab === 'function') window.buildFullSettingsTab();
+};
+
+window.addEventListener('load', () => {
+  window.ensureAdminStatsTab();
+  window.cleanHeaderAndLayout();
+});
