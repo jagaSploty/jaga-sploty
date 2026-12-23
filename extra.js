@@ -3066,14 +3066,24 @@ if (typeof sb !== 'undefined' && sb && sb.auth && !window._jagaAuthStatsSync) {
   }, { capture: true, passive: true });
 });
 
-// === DOPASOWANIE SZEROKOŚCI ALBUM / ADMIN DO GŁÓWNEJ RAMKI ===
-window.syncMobileTopButtons = function() {
-  const ft = document.querySelector('footer');
-  if (ft && window.innerWidth <= 1024) {
+// === OSTATECZNY, CZYSTY MODUŁ (STATYSTYKI, MAILS, ADMIN TABS, TELEFON) ===
+window.moveFooterToBottomSafe = function() {
+  document.querySelectorAll('footer').forEach(ft => {
+    if (ft.parentElement !== document.body) document.body.appendChild(ft);
     ft.style.setProperty('position', 'static', 'important');
     ft.style.setProperty('bottom', 'auto', 'important');
-  }
+    ft.style.setProperty('width', '100%', 'important');
+    ft.style.setProperty('margin-top', '20px', 'important');
+  });
+  document.querySelectorAll('div, p, span').forEach(el => {
+    if (el.children.length === 0 && /Naciśnij ponownie Wstecz/i.test(el.textContent || '')) {
+      el.style.setProperty('display', 'none', 'important');
+    }
+  });
+};
 
+window.syncMobileTopButtons = function() {
+  window.moveFooterToBottomSafe();
   if (window.innerWidth <= 1024) {
     const admBtn = document.getElementById('nav-admin');
     const admLi = admBtn ? admBtn.closest('li') : null;
@@ -3103,74 +3113,72 @@ window.syncMobileTopButtons = function() {
   }
 };
 
-window.addEventListener('DOMContentLoaded', window.syncMobileTopButtons);
-window.addEventListener('load', window.syncMobileTopButtons);
-window.addEventListener('resize', window.syncMobileTopButtons);
-setInterval(window.syncMobileTopButtons, 500);
+window.ensureSingleAdminTabs = function() {
+  const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+  const lockTab = document.getElementById('admTab-lock');
+  if (!tabsBar || !lockTab) return;
 
-// === BEZPOŚREDNIE UPEWNIENIE SIĘ O PRZYCISKU OPINIE I STOPCE ===
-window.ensureCleanHomeMobile = function() {
-  const ft = document.querySelector('footer');
-  if (ft && window.innerWidth <= 1024) {
-    ft.style.setProperty('position', 'static', 'important');
-    ft.style.setProperty('bottom', 'auto', 'important');
-  }
-  document.querySelectorAll('#page-home a[onclick*="showPage(\'album\')"], #page-home button[onclick*="showPage(\'album\')"]').forEach(el => el.remove());
-  if (!document.getElementById('homeBtnOpinie')) {
-    const locBtn = Array.from(document.querySelectorAll('#page-home a, #page-home button')).find(el => /Lokalnie czy wysyłkowo/i.test(el.textContent));
-    if (locBtn) {
-      locBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
+  // Usuniecie duplikatow zakladki statystyk jesli powstaly
+  const statBtns = Array.from(tabsBar.querySelectorAll('button')).filter(b => /Statystyki/i.test(b.textContent || ''));
+  statBtns.slice(1).forEach(b => b.remove());
+
+  const statDivs = document.querySelectorAll('#admTab-stats');
+  for (let i = 1; i < statDivs.length; i++) statDivs[i].remove();
+
+  // Naprawa nazwy przycisku "Ustawienia" (zeby nie bylo dwoch nazw)
+  tabsBar.querySelectorAll('button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    if (oc.includes("'lock'") || oc.includes('"lock"') || /Zablokuj stron/i.test(btn.textContent || '')) {
+      btn.textContent = 'Ustawienia';
+      btn.setAttribute('onclick', "switchAdmTab('lock')");
     }
-  }
-};
-window.addEventListener('DOMContentLoaded', window.ensureCleanHomeMobile);
-window.addEventListener('load', window.ensureCleanHomeMobile);
-setInterval(window.ensureCleanHomeMobile, 300);
+  });
 
-// === PRZYWRÓCENIE KOMPLETU FUNKCJI ADMINA (STATYSTYKI, BANY, USTAWIENIA, STOPKA) ===
-window.moveFooterToBottomSafe = function() {
-  const ft = document.querySelector('footer');
-  if (ft && ft.parentElement !== document.body) {
-    document.body.appendChild(ft);
+  if (!document.getElementById('admBtn-stats')) {
+    const logoutBtn = tabsBar.querySelector('button[onclick*="adminLogout"]');
+    const btnHtml = '<button type="button" id="admBtn-stats" class="btn-card btn-card-outline" onclick="switchAdmTab(\'stats\')" style="cursor:pointer;">📊 Statystyki</button>';
+    if (logoutBtn) logoutBtn.insertAdjacentHTML('beforebegin', btnHtml);
+    else tabsBar.insertAdjacentHTML('beforeend', btnHtml);
   }
-  if (ft) {
-    ft.style.setProperty('position', 'static', 'important');
-    ft.style.setProperty('width', '100%', 'important');
-    ft.style.setProperty('margin-top', '24px', 'important');
-  }
-};
-window.addEventListener('DOMContentLoaded', window.moveFooterToBottomSafe);
-window.addEventListener('load', window.moveFooterToBottomSafe);
 
-window.isOwnerDeviceExcluded = function() {
-  if (localStorage.getItem('jaga_owner_device') === '0') return false;
-  if (localStorage.getItem('jaga_owner_device') === '1') return true;
-  if (localStorage.getItem('jaga_adm_dev') === '1') return true;
-  if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-'))) return true;
-  return false;
+  if (!document.getElementById('admTab-stats')) {
+    lockTab.insertAdjacentHTML('afterend',
+      '<div id="admTab-stats" style="display:none;margin-top:18px;">' +
+        '<h3 style="color:#d4af37;margin-bottom:14px;">📊 Statystyki strony Jaga-Studio Splotów</h3>' +
+        '<div id="admStatsBox"></div>' +
+      '</div>'
+    );
+  }
 };
 
-window.toggleOwnerDeviceExclude = function() {
-  const cur = window.isOwnerDeviceExcluded();
-  if (cur) {
-    localStorage.setItem('jaga_owner_device', '0');
-    alert('Uczestniczysz w statystykach');
-  } else {
-    localStorage.setItem('jaga_owner_device', '1');
-    alert('Jesteś wykluczony ze statystyk');
+window.switchAdmTab = function(n) {
+  window.ensureSingleAdminTabs();
+  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
+    const e = document.getElementById('admTab-' + t);
+    if (e) e.style.display = (t === n ? 'block' : 'none');
+  });
+  document.querySelectorAll('#adminPanelBox .admin-tabs button').forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    const isAct = oc.includes("'" + n + "'") || oc.includes('"' + n + '"');
+    btn.classList.toggle('btn-card-gold', isAct);
+    btn.classList.toggle('btn-card-outline', !isAct);
+    btn.style.setProperty('background-color', isAct ? '#C59B48' : 'rgba(255, 255, 255, 0.03)', 'important');
+    btn.style.setProperty('color', isAct ? '#1A1614' : '#F9F6F0', 'important');
+    btn.style.setProperty('border-color', '#C59B48', 'important');
+  });
+  if (n === 'stats' && typeof window.loadAdminStats === 'function') window.loadAdminStats();
+  if (n === 'blacklist' && typeof window.loadBlacklist === 'function') window.loadBlacklist();
+  if (n === 'lock') {
+    if (typeof window.ensureAdminContactEditor === 'function') window.ensureAdminContactEditor();
+    if (typeof window.initPromoBadgeManager === 'function') window.initPromoBadgeManager();
   }
-  window.loadAdminStats();
 };
+window.switchAdminTab = window.switchAdmTab;
+window.showAdminTab = window.switchAdmTab;
 
 window.resetPageViewsCounter = async function() {
   if (!confirm('Czy na pewno chcesz wyzerować licznik odwiedzin strony?')) return;
   await sb.from('site_settings').update({ page_views: 0 }).eq('id', 1);
-  window.loadAdminStats();
-};
-
-window.resetContactCounter = async function() {
-  if (!confirm('Czy na pewno chcesz wyzerować licznik kontaktu?')) return;
-  await sb.from('site_settings').update({ contact_clicks: 0 }).eq('id', 1);
   window.loadAdminStats();
 };
 
@@ -3207,98 +3215,19 @@ window.loadAdminStats = async function() {
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">' +
       '<button type="button" onclick="resetPageViewsCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj odwiedziny</button>' +
       '<button type="button" onclick="resetContactCounter()" style="padding:10px;border-radius:8px;background:transparent;border:1px solid #7f1d1d;color:#f87171;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Wyzeruj kontakt</button>' +
-    '</div>';
+    '</div>' +
+    '<button type="button" id="btnTestContactRpc" onclick="testContactRpcNow()" style="margin-top:8px;width:100%;padding:9px;border-radius:8px;background:rgba(212,175,55,0.1);border:1px dashed #C59B48;color:#d4af37;font-size:12px;font-weight:700;cursor:pointer;">🧪 Testuj połączenie licznika kontaktu (+1)</button>';
 };
 
-window.injectAdminTabsIfMissing = function() {
-  const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
-  const panelBox = document.getElementById('adminPanelBox');
-  if (!tabsBar || !panelBox) return;
-  if (!document.getElementById('admTab-stats')) {
-    const logoutBtn = tabsBar.querySelector('button[onclick*="adminLogout"]');
-    const statsBtn = '<button type="button" id="tabBtn-stats" class="btn-card btn-card-outline" onclick="switchAdminTab(\'stats\')">📊 Statystyki</button>';
-    if (logoutBtn) logoutBtn.insertAdjacentHTML('beforebegin', statsBtn);
-    panelBox.insertAdjacentHTML('beforeend', '<div id="admTab-stats" style="display:none;"><h3 style="margin-bottom:14px;color:var(--gold);">Statystyki odwiedzin i aktywności</h3><div id="admStatsBox"></div></div>');
-  }
-};
-setInterval(window.injectAdminTabsIfMissing, 500);
-
-// === PRZYWRÓCENIE BANOWANIA, USTAWIEŃ KONTAKTOWYCH, RAMKI ORAZ MAILI Z OPINII ===
-window.switchAdminTab = function(tabName) {
-  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
-    const el = document.getElementById('admTab-' + t);
-    if (el) el.style.display = (t === tabName) ? 'block' : 'none';
-  });
-  if (tabName === 'blacklist' && typeof window.loadBlacklist === 'function') window.loadBlacklist();
-  if (tabName === 'stats' && typeof window.loadAdminStats === 'function') window.loadAdminStats();
-  if (tabName === 'lock' && typeof window.ensureAdminContactEditor === 'function') window.ensureAdminContactEditor();
-};
-window.showAdminTab = window.switchAdminTab;
-
-window.publishReviewBack = async function(revId) {
-  await sb.from('reviews').update({ is_spam: false }).eq('id', revId);
-  await window.loadBlacklist();
-  if (typeof window.loadReviews === 'function') await window.loadReviews();
-  alert('Opinia została ponownie opublikowana na stronie!');
-};
-window.unspamReview = window.publishReviewBack;
-window.publishReview = window.publishReviewBack;
-
-window.loadBlacklist = async function() {
-  const box = document.getElementById('blacklistContainer');
-  if (!box || typeof sb === 'undefined') return;
-  const { data: bans } = await sb.from('blacklist').select('*').order('id', { ascending: false });
-  const { data: hiddenRevs } = await sb.from('reviews').select('*').eq('is_spam', true).order('created_at', { ascending: false });
-
-  let html = '<h4 style="color:#d4af37;margin:12px 0 8px;">🚫 Zablokowane adresy IP i urządzenia</h4>';
-  html += (!bans || !bans.length) ? '<p style="color:#8a827a;">Brak aktywnych banów.</p>' : bans.map(b =>
-    '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:8px;">' +
-      '<div><strong style="color:#facc15;">' + String(b.ip_or_id || '').replace(/</g, '&lt;') + '</strong><div style="font-size:12px;color:#bbb;">' + String(b.reason || '').replace(/</g, '&lt;') + '</div></div>' +
-      '<button type="button" onclick="removeBan(' + b.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Odblokuj</button>' +
-    '</div>'
-  ).join('');
-
-  html += '<hr style="border-color:rgba(212,175,55,0.25);margin:16px 0;"><h4 style="color:#d4af37;margin:0 0 8px;">🙈 Ukryte opinie (Kwarantanna)</h4>';
-  html += (!hiddenRevs || !hiddenRevs.length) ? '<p style="color:#8a827a;">Brak ukrytych opinii.</p>' : hiddenRevs.map(r =>
-    '<div style="background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;padding:12px;margin-bottom:8px;">' +
-      '<strong style="color:#F9F6F0;">' + String(r.author_name || '').replace(/</g, '&lt;') + '</strong>' +
-      '<div style="font-size:13px;color:#ccc;margin:6px 0;">' + String(r.comment || '').replace(/</g, '&lt;') + '</div>' +
-      '<button type="button" onclick="publishReviewBack(' + r.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">✅ Upublicznij</button>' +
-    '</div>'
-  ).join('');
-  box.innerHTML = html;
-};
-
-window.removeBan = async function(id) {
-  if (!confirm('Odblokować tego klienta?')) return;
-  await sb.from('blacklist').delete().eq('id', id);
-  await window.loadBlacklist();
-};
-
-window.addManualBan = async function() {
-  const val = document.getElementById('banInput')?.value.trim();
-  const rsn = document.getElementById('banReasonInput')?.value.trim() || 'Ręczna blokada Admina';
-  if (!val) return alert('Wpisz IP, ID lub nazwę!');
-  await sb.from('blacklist').insert({ ip_or_id: val, reason: rsn });
-  document.getElementById('banInput').value = '';
-  await window.loadBlacklist();
-};
-
-window.banReviewAuthor = async function(revId) {
-  const rev = (window._allReviews || []).find(x => x.id === revId);
-  if (!rev) return;
-  const targets = [];
-  if (rev.client_ip) targets.push(rev.client_ip);
-  if (rev.client_id) targets.push(rev.client_id);
-  if (!targets.length) targets.push('AUTOR:' + rev.author_name);
-  const reason = prompt('Zbanować klienta "' + rev.author_name + '"? Wpisz powód:', 'Spam (' + rev.author_name + ')');
-  if (reason === null) return;
-  for (const t of targets) {
-    await sb.from('blacklist').insert({ ip_or_id: t, reason: reason || ('Zbanowany: ' + rev.author_name) });
-  }
-  if (confirm('Przenieść tę opinię do Kwarantanny?')) {
-    await sb.from('reviews').update({ is_spam: true }).eq('id', revId);
-  }
-  await window.loadBlacklist();
-  if (typeof window.loadReviews === 'function') await window.loadReviews();
-};
+window.addEventListener('DOMContentLoaded', () => {
+  window.syncMobileTopButtons();
+  window.ensureSingleAdminTabs();
+});
+window.addEventListener('load', () => {
+  window.syncMobileTopButtons();
+  window.ensureSingleAdminTabs();
+});
+setInterval(() => {
+  window.syncMobileTopButtons();
+  window.ensureSingleAdminTabs();
+}, 400);
