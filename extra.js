@@ -1917,3 +1917,29 @@ window.syncTopBackButton = function(activePageId) {
 window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
 window.addEventListener('load', () => window.syncTopBackButton());
 setInterval(() => window.syncTopBackButton(), 250);
+
+// === PODŚWIETLANIE WYŁĄCZNIE AKTYWNEJ ZAKŁADKI (ADMIN NIE ŚWIECI NA ŻÓŁTO GDY JESTEŚ GDZIE INDZIEJ) ===
+window.syncActiveNavLink = function(activePageId) {
+  const activeSec = activePageId
+    ? document.getElementById('page-' + activePageId)
+    : document.querySelector('.page-view.active');
+  const currentId = activeSec ? activeSec.id.replace('page-', '') : 'home';
+
+  document.querySelectorAll('header .nav-links a').forEach(a => {
+    const isAct = (a.id === 'nav-' + currentId);
+    a.classList.toggle('active-link', isAct);
+    a.style.setProperty('color', isAct ? '#C59B48' : '#F9F6F0', 'important');
+  });
+};
+
+const _origShowPageActiveHighlight = window.showPage;
+window.showPage = function(id) {
+  if (typeof _origShowPageActiveHighlight === 'function') {
+    _origShowPageActiveHighlight(id);
+  }
+  window.syncActiveNavLink(id);
+};
+
+window.addEventListener('DOMContentLoaded', () => window.syncActiveNavLink());
+window.addEventListener('load', () => window.syncActiveNavLink());
+setInterval(() => window.syncActiveNavLink(), 300);

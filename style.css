@@ -679,3 +679,52 @@ html.is-phone header .nav-links {
   flex-basis: 100% !important;
   width: 100% !important;
 }
+
+/* === LAPTOP: JEDEN RÓWNY RZĄD NAWIGACJI (WRÓĆ + LOGO PO LEWEJ, ZAKŁADKI PO PRAWEJ) === */
+html.is-desktop header .nav-wrapper {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 16px !important;
+  height: 76px !important;
+  padding: 0 24px !important;
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+}
+
+html.is-desktop header #btnBackTop {
+  order: -2 !important;
+  margin-right: 12px !important;
+  margin-left: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+html.is-desktop header .logo {
+  order: -1 !important;
+  margin-right: auto !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+html.is-desktop header .nav-links {
+  order: 1 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 18px !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+
+header .nav-links a:not(.active-link) {
+  color: #F9F6F0 !important;
+}
+
+header .nav-links a.active-link {
+  color: #C59B48 !important;
+  font-weight: 700 !important;
+}
