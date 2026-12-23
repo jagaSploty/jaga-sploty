@@ -1806,3 +1806,158 @@ window.sendReviewEmailNotification = async function(actionLabel, info) {
     }).catch(() => {});
   } catch (e) {}
 };
+
+// === POPRAWKA ADRESU FORMSUBMIT (/ajax/) DLA POWIADOMIEŃ E-MAIL ===
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return;
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoLine = info.photo_url
+      ? ('Tak — otwórz zdjęcie fryzury:\n' + info.photo_url)
+      : 'Brak załączonego zdjęcia';
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotów: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'table',
+      _captcha: 'false',
+      Akcja: actionLabel,
+      Klientka: info.author_name || 'Nie podano',
+      Ocena: starsTxt,
+      Tresc_opinii: info.comment || '(brak treści)',
+      Zdjecie_fryzury: photoLine,
+      Data_zgloszenia: new Date().toLocaleString('pl-PL')
+    };
+
+    const res = await fetch('https://formsubmit.co' + encodeURIComponent(adminEmail), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload),
+      keepalive: true
+    });
+    if (!res.ok) console.warn('FormSubmit status:', res.status);
+  } catch (e) {
+    console.warn('FormSubmit error:', e);
+  }
+};
+
+// === OSTATECZNA NAPRAWA MAILI (/ajax/ + TEST) ORAZ BLOKADY STATYSTYK ADMINA ===
+window.isOwnerDeviceExcluded = function() {
+  if (localStorage.getItem('jaga_owner_device') === '0') return false;
+  if (localStorage.getItem('jaga_owner_device') === '1') return true;
+  if (localStorage.getItem('jaga_adm_dev') === '1') return true;
+  if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-'))) return true;
+  return false;
+};
+
+window.trackSiteStats = async function() {
+  if (window.isOwnerDeviceExcluded()) return;
+  if (typeof sb !== 'undefined' && sb && sb.auth) {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session && localStorage.getItem('jaga_owner_device') !== '0') {
+        localStorage.setItem('jaga_owner_device', '1');
+        return;
+      }
+    } catch (e) {}
+  }
+
+  if (!sessionStorage.getItem('jaga_v4_view')) {
+    const val = await window.callJagaRpc('inc_page_view');
+    if (val !== null) {
+      sessionStorage.setItem('jaga_v4_view', '1');
+    }
+  }
+  if (!window._jagaRealContactListenerV4) {
+    window._jagaRealContactListenerV4 = true;
+    document.addEventListener('click', (e) => {
+      if (window.isOwnerDeviceExcluded()) return;
+      const realAction = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+      if (realAction && !sessionStorage.getItem('jaga_v4_contact')) {
+        sessionStorage.setItem('jaga_v4_contact', '1');
+        window.callJagaRpc('inc_contact_click');
+      }
+    }, true);
+    document.addEventListener('submit', (e) => {
+      if (window.isOwnerDeviceExcluded()) return;
+      if (e.target.closest('#page-kontakt, #page-zamowienia') && !sessionStorage.getItem('jaga_v4_contact')) {
+        sessionStorage.setItem('jaga_v4_contact', '1');
+        window.callJagaRpc('inc_contact_click');
+      }
+    }, true);
+  }
+};
+
+window.sendReviewEmailNotification = async function(actionLabel, info) {
+  try {
+    const adminEmail = await window.getAdminNotifyEmail();
+    if (!adminEmail) return { ok: false, msg: 'Brak adresu e-mail' };
+
+    const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+    const photoLine = info.photo_url
+      ? ('Tak — otwórz zdjęcie fryzury:\n' + info.photo_url)
+      : 'Brak załączonego zdjęcia';
+
+    const payload = {
+      _subject: 'Jaga-Studio Splotów: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+      _template: 'table',
+      _captcha: 'false',
+      Akcja: actionLabel,
+      Klientka: info.author_name || 'Nie podano',
+      Ocena: starsTxt,
+      Tresc_opinii: info.comment || '(brak treści)',
+      Zdjecie_fryzury: photoLine,
+      Data_zgloszenia: new Date().toLocaleString('pl-PL')
+    };
+
+    const endpoint = 'https://formsubmit.co' + encodeURIComponent(adminEmail);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload),
+      keepalive: true
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data, adminEmail };
+  } catch (e) {
+    return { ok: false, msg: String(e) };
+  }
+};
+
+window.testAdminEmailNotification = async function() {
+  const btn = document.getElementById('btnTestAdmEmail');
+  if (btn) { btn.disabled = true; btn.innerText = 'Wysyłanie testu...'; }
+  const res = await window.sendReviewEmailNotification('🧪 Test powiadomień ze strony', {
+    author_name: 'Test Systemu',
+    rating: 5,
+    comment: 'To jest testowa wiadomość z panelu Jaga-Studio Splotów.',
+    photo_url: null
+  });
+  if (btn) { btn.disabled = false; btn.innerText = '✉️ Wyślij testowego maila teraz'; }
+  if (res && res.ok) {
+    alert('Wysłano na: ' + res.adminEmail + '\nOdpowiedź serwera: ' + (res.data?.message || 'OK') + '\n\nSprawdź skrzynkę odbiorczą (oraz folder Spam) na ' + res.adminEmail + '!');
+  } else {
+    alert('Błąd wysyłki na ' + (res?.adminEmail || 'e-mail') + ':\n' + (res?.data?.message || res?.msg || 'Błąd połączenia'));
+  }
+};
+
+const _origInitPromoBadgeMailBtn = window.initPromoBadgeManager;
+window.initPromoBadgeManager = async function() {
+  if (typeof _origInitPromoBadgeMailBtn === 'function') await _origInitPromoBadgeMailBtn();
+  const lockTab = document.getElementById('admTab-lock');
+  if (lockTab && !document.getElementById('btnTestAdmEmail')) {
+    lockTab.insertAdjacentHTML('beforeend',
+      '<hr style="border-color:rgba(212,175,55,0.3);margin:22px 0;">' +
+      '<h3>✉️ Test powiadomień e-mail o opiniach</h3>' +
+      '<p style="font-size:13px;color:#bbb;margin-bottom:10px;">Kliknij poniżej, aby wysłać testową wiadomość na aktualny adres e-mail zapisany w panelu i aktywować powiadomienia.</p>' +
+      '<button type="button" id="btnTestAdmEmail" onclick="testAdminEmailNotification()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;">✉️ Wyślij testowego maila teraz</button>'
+    );
+  }
+};
