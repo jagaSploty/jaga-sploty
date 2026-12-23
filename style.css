@@ -285,7 +285,7 @@ footer { background-color: #120F0E; color: var(--text-muted-light); text-align: 
 }
 
 /* === KOMPUTER/LAPTOP: WYROWNANIE ZDJECIA Z RAMKA I JEDNA STALA STRONA === */
-@media (min-width: 901px) {
+@media (min-width: 1025px) {
   #page-home .cta-group, #page-home .hero-actions, #page-home .btn-grid,
   #page-home .btn-card, #page-home #homeBtnOpinie {
     display: none !important;
@@ -803,5 +803,32 @@ html, body {
     align-items: flex-start !important;
     padding-top: 14px !important;
     padding-bottom: 24px !important;
+  }
+}
+
+
+/* === PEŁNA WIDOCZNOŚĆ GÓRY WIZYTÓWKI NA TELEFONIE (PIONOWO I POZIOMO) === */
+@media screen and (max-width: 1024px) {
+  header {
+    position: relative !important;
+    top: auto !important;
+  }
+
+  #page-home,
+  #page-home .home-card-wrapper,
+  .home-card-wrapper {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 16px 12px 28px 12px !important;
+    margin-top: 0 !important;
+  }
+
+  #page-home .business-card,
+  .business-card {
+    margin-top: 0 !important;
+    padding: 22px 16px !important;
   }
 }
