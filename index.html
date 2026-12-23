@@ -5,7 +5,65 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=20261223132837">
+    <link rel="stylesheet" href="style.css?v=20261223133107">
+<style id="jaga-mobile-emergency-fix">
+@media screen and (max-width: 1024px) {
+  html, body {
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  header {
+    position: relative !important;
+    top: 0 !important;
+    height: auto !important;
+  }
+  #page-home, .home-card-wrapper {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 16px 12px 28px 12px !important;
+    margin: 0 !important;
+  }
+  .business-card {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 20px 16px !important;
+    box-sizing: border-box !important;
+  }
+  .card-top-grid, .card-left-col {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .business-card .badge {
+    max-width: 100% !important;
+    width: fit-content !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .business-card h1 {
+    font-size: clamp(1.45rem, 6vw, 2rem) !important;
+    line-height: 1.18 !important;
+  }
+}
+</style>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+}
+if ('caches' in window) {
+  caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+}
+</script>
 </head>
 <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div><body>
 <header>
@@ -357,9 +415,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=1797989774"></script>
-<script src="extra.js?v=20261223132837"></script>
+<script src="extra.js?v=20261223133107"></script>
 </body>
 </html>
+
 
 
 
