@@ -902,3 +902,331 @@ window.switchAdmTab = function(n) {
 
 window.addEventListener('load', () => { setTimeout(window.buildFullSettingsTab, 300); });
 
+
+
+// === PRZYWRÓCENIE: BANOWANIE (IP+ID), KWARANTANNA, ODWIEDZINY I KONTAKT ===
+window.getJagaClientId = function() {
+  let cid = localStorage.getItem('jaga_client_id');
+  if (!cid) {
+    cid = 'KL-' + Math.random().toString(36).slice(2, 7).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+    localStorage.setItem('jaga_client_id', cid);
+  }
+  return cid;
+};
+
+window.getJagaClientIp = async function() {
+  if (window._cachedJagaIp) return window._cachedJagaIp;
+  try {
+    const r = await fetch('https://api.ipify.org?format=json');
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.ip) { window._cachedJagaIp = d.ip; return d.ip; }
+    }
+  } catch (e) {}
+  return '';
+};
+
+window.checkClientBanStatus = async function() {
+  if (typeof sb === 'undefined') return false;
+  const { data: sess } = await sb.auth.getSession();
+  if (sess && sess.session) return false;
+  const cid = window.getJagaClientId();
+  const cip = await window.getJagaClientIp();
+  const checks = cip ? [cid, cip] : [cid];
+  const { data } = await sb.from('blacklist').select('id').in('ip_or_id', checks).limit(1);
+  if (data && data.length > 0) {
+    const ov = document.getElementById('siteLockOverlay');
+    const txt = document.getElementById('siteLockText');
+    if (ov && txt) {
+      txt.innerText = 'Twój dostęp do strony został zablokowany przez Administratora.';
+      ov.classList.add('active');
+    }
+    return true;
+  }
+  return false;
+};
+
+window.publishReviewBack = async function(revId) {
+  await sb.from('reviews').update({ is_spam: false }).eq('id', revId);
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+  alert('Opinia została ponownie opublikowana!');
+};
+window.unspamReview = window.publishReviewBack;
+window.publishReview = window.publishReviewBack;
+
+window.loadBlacklist = async function() {
+  const box = document.getElementById('blacklistContainer');
+  if (!box || typeof sb === 'undefined') return;
+  const { data: bans } = await sb.from('blacklist').select('*').order('id', { ascending: false });
+  const { data: hiddenRevs } = await sb.from('reviews').select('*').eq('is_spam', true).order('created_at', { ascending: false });
+
+  let html = '<h4 style="color:#d4af37;margin:12px 0 8px;">🚫 Zablokowane adresy IP i urządzenia</h4>';
+  html += (!bans || !bans.length) ? '<p style="color:#8a827a;">Brak aktywnych banów.</p>' : bans.map(b =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;margin-bottom:8px;">' +
+      '<div><strong style="color:#facc15;">' + String(b.ip_or_id || '').replace(/</g, '&lt;') + '</strong><div style="font-size:12px;color:#bbb;">' + String(b.reason || '').replace(/</g, '&lt;') + '</div></div>' +
+      '<button type="button" onclick="removeBan(' + b.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Odblokuj</button>' +
+    '</div>'
+  ).join('');
+
+  html += '<hr style="border-color:rgba(212,175,55,0.25);margin:16px 0;"><h4 style="color:#d4af37;margin:0 0 8px;">🙈 Ukryte opinie (Kwarantanna)</h4>';
+  html += (!hiddenRevs || !hiddenRevs.length) ? '<p style="color:#8a827a;">Brak ukrytych opinii.</p>' : hiddenRevs.map(r =>
+    '<div style="background:#141110;border:1px solid rgba(212,175,55,0.3);border-radius:8px;padding:12px;margin-bottom:8px;">' +
+      '<strong style="color:#F9F6F0;">' + String(r.author_name || '').replace(/</g, '&lt;') + '</strong>' +
+      '<div style="font-size:13px;color:#ccc;margin:6px 0;">' + String(r.comment || '').replace(/</g, '&lt;') + '</div>' +
+      '<button type="button" onclick="publishReviewBack(' + r.id + ')" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">✅ Upublicznij</button>' +
+    '</div>'
+  ).join('');
+  box.innerHTML = html;
+};
+
+window.addManualBan = async function() {
+  const val = document.getElementById('banInput')?.value.trim();
+  const rsn = document.getElementById('banReasonInput')?.value.trim() || 'Ręczna blokada Admina';
+  if (!val) return alert('Wpisz IP, ID lub nazwę!');
+  await sb.from('blacklist').insert({ ip_or_id: val, reason: rsn });
+  document.getElementById('banInput').value = '';
+  await window.loadBlacklist();
+};
+window.addBan = window.addManualBan;
+
+window.banReviewAuthor = async function(revId) {
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const targets = [];
+  if (rev.client_ip) targets.push(rev.client_ip);
+  if (rev.client_id) targets.push(rev.client_id);
+  if (!targets.length) targets.push('AUTOR:' + rev.author_name);
+  const reason = prompt('Zbanować klienta "' + rev.author_name + '"? Wpisz powód:', 'Spam (' + rev.author_name + ')');
+  if (reason === null) return;
+  for (const t of targets) {
+    await sb.from('blacklist').insert({ ip_or_id: t, reason: reason || ('Zbanowany: ' + rev.author_name) });
+  }
+  if (confirm('Przenieść tę opinię do Kwarantanny?')) {
+    await sb.from('reviews').update({ is_spam: true }).eq('id', revId);
+  }
+  await window.loadBlacklist();
+  if (typeof window.loadReviews === 'function') await window.loadReviews();
+};
+
+window.trackSiteStats = async function() {
+  if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded()) return;
+  if (!sessionStorage.getItem('jaga_view_ok')) {
+    const { error } = await sb.rpc('inc_page_view');
+    if (!error) sessionStorage.setItem('jaga_view_ok', '1');
+  }
+};
+
+['touchstart', 'pointerdown', 'click'].forEach(evt => {
+  document.addEventListener(evt, (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const href = (el.getAttribute('href') || '').toLowerCase();
+    const inContact = !!el.closest('#page-kontakt, #page-zamowienia');
+    if (href.startsWith('tel:') || href.startsWith('sms:') || href.startsWith('mailto:') || href.includes('wa.me') || href.includes('whatsapp') || (inContact && (el.type === 'submit' || el.classList.contains('btn-submit')))) {
+      window.recordAdminContact(false);
+    }
+  }, { capture: true, passive: true });
+});
+
+window.addEventListener('load', () => {
+  window.getJagaClientId();
+  window.checkClientBanStatus();
+  window.trackSiteStats();
+});
+
+// === PRZYWRÓCENIE: OBOWIĄZKOWE GWIAZDKI, LOADING, MAILS Z OPINII, BRAK ODPOWIEDZI DLA KLIENTA ===
+window.setJagaLoading = function(show, text) {
+  let ov = document.getElementById('jagaSavingOverlay');
+  if (!show) { if (ov) ov.remove(); return; }
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'jagaSavingOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(14,11,10,0.72);z-index:2147483646;display:flex;align-items:center;justify-content:center;';
+    ov.innerHTML = '<div style="background:#241F1C;border:1.5px solid #C59B48;color:#facc15;padding:16px 28px;border-radius:12px;font-weight:700;font-size:16px;">⏳ <span id="jagaSavingTxt">Zapisywanie...</span></div>';
+    document.body.appendChild(ov);
+  }
+  const t = document.getElementById('jagaSavingTxt');
+  if (t) t.innerText = text || 'Zapisywanie...';
+};
+
+window.setReviewStars = function(val) {
+  const num = Number(val || 0);
+  const inp = document.getElementById('revRating');
+  if (inp) inp.value = String(num);
+  document.querySelectorAll('#revStarPicker span').forEach(s => {
+    const v = Number(s.getAttribute('data-v'));
+    s.style.setProperty('color', (num >= 1 && v <= num) ? '#facc15' : '#57504a', 'important');
+  });
+};
+
+window.toggleReviewForm = function(editId) {
+  const box = document.getElementById('revFormBox');
+  const txt = document.getElementById('revText');
+  if (!box) return;
+  if (editId) {
+    const r = (window._allReviews || []).find(x => x.id === editId);
+    if (!r) return;
+    window._editingRevId = editId;
+    document.getElementById('revAuthor').value = r.author_name;
+    window.setReviewStars(Number(r.rating || 0));
+    txt.value = r.comment;
+    document.getElementById('revFormTitle').innerText = 'Edytuj swoją opinię';
+    document.getElementById('btnSendReview').innerText = 'Zapisz zmiany';
+    box.style.display = 'block';
+    txt.focus();
+    return;
+  }
+  window._editingRevId = null;
+  document.getElementById('revAuthor').value = '';
+  window.setReviewStars(0);
+  txt.value = '';
+  const fInp = document.getElementById('revPhotoFile');
+  if (fInp) fInp.value = '';
+  document.getElementById('revFormTitle').innerText = 'Dodaj swoją opinię';
+  document.getElementById('btnSendReview').innerText = 'Opublikuj opinię';
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+};
+
+window.getAdminNotifyEmail = async function() {
+  const inp = document.getElementById('admEmailInput');
+  if (inp && inp.value && inp.value.includes('@')) return inp.value.trim();
+  if (typeof sb !== 'undefined') {
+    const { data } = await sb.from('site_settings').select('contact_email').eq('id', 1).maybeSingle();
+    if (data && data.contact_email && data.contact_email.includes('@')) return data.contact_email.trim();
+  }
+  return 'agnieszka.afro.loki@onet.pl';
+};
+
+window.sendReviewEmailNotification = function(actionLabel, info) {
+  (async () => {
+    try {
+      const adminEmail = await window.getAdminNotifyEmail();
+      if (!adminEmail) return;
+      const starsTxt = info.rating ? ('★'.repeat(info.rating) + ' (' + info.rating + '/5)') : 'Brak';
+      const photoStatus = info.photo_status || 'Brak zdjęcia';
+      const fullMessage = [
+        'AKCJA: ' + actionLabel,
+        'KLIENTKA: ' + (info.author_name || 'Nie podano'),
+        'OCENA: ' + starsTxt,
+        'ZDJĘCIE: ' + photoStatus,
+        'DATA: ' + new Date().toLocaleString('pl-PL'),
+        '',
+        'TREŚĆ OPINII:',
+        info.comment || '(brak treści)'
+      ].join('\n');
+
+      const endpoint = ['https://formsubmit.co', 'ajax', adminEmail.trim()].join('/');
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          _subject: 'Jaga-Studio Splotow: ' + actionLabel + ' (' + (info.author_name || 'Klientka') + ')',
+          _template: 'box',
+          _captcha: 'false',
+          name: info.author_name || 'Klientka',
+          message: fullMessage
+        }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  })();
+};
+
+window.submitReview = async function() {
+  const ratingVal = Number(document.getElementById('revRating')?.value || 0);
+  if (!Number.isInteger(ratingVal) || ratingVal < 1 || ratingVal > 5) {
+    return alert('Musisz własnoręcznie zaznaczyć ocenę od 1 do 5 gwiazdek przed dodaniem opinii!');
+  }
+  if (await window.checkClientBanStatus()) return alert('Twoje urządzenie lub IP zostały zablokowane.');
+  const name = document.getElementById('revAuthor')?.value.trim();
+  const comment = document.getElementById('revText')?.value.trim();
+  const file = document.getElementById('revPhotoFile')?.files?.[0];
+  if (!name || !comment) return alert('Wpisz swoje imię oraz treść opinii!');
+
+  const btn = document.getElementById('btnSendReview');
+  const editId = window._editingRevId;
+  if (btn) btn.disabled = true;
+  window.setJagaLoading(true, editId ? 'Zapisywanie zmian...' : 'Publikowanie opinii...');
+
+  try {
+    let uploadedUrl = null;
+    if (file) {
+      const ext = file.name.split('.').pop() || 'jpg';
+      const path = 'reviews/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+      const { error: upErr } = await sb.storage.from('album-photos').upload(path, file);
+      if (upErr) throw new Error('Błąd wysyłania zdjęcia: ' + upErr.message);
+      const { data: pub } = sb.storage.from('album-photos').getPublicUrl(path);
+      uploadedUrl = pub?.publicUrl || null;
+    }
+
+    if (editId) {
+      const prevRev = (window._allReviews || []).find(x => String(x.id) === String(editId));
+      const upd = { author_name: name, rating: ratingVal, comment };
+      if (uploadedUrl) upd.photo_url = uploadedUrl;
+      const { error } = await sb.from('reviews').update(upd).eq('id', editId);
+      if (error) throw new Error(error.message);
+      window._editingRevId = null;
+      const pMsg = uploadedUrl ? 'Klientka dodała/zmieniła zdjęcie' : (prevRev?.photo_url ? 'Zdjęcie bez zmian' : 'Brak zdjęcia');
+      window.sendReviewEmailNotification('Edytowano opinie na stronie', { author_name: name, rating: ratingVal, comment, photo_status: pMsg });
+      await loadReviews();
+      window.setJagaLoading(false);
+      return alert('Twoja opinia została zaktualizowana!');
+    }
+
+    const myCid = window.getJagaClientId();
+    const myIp = await window.getJagaClientIp();
+    const { data: ins, error } = await sb.from('reviews').insert({
+      author_name: name, rating: ratingVal, comment, photo_url: uploadedUrl, likes: 0, is_spam: false, client_id: myCid, client_ip: myIp
+    }).select('id').single();
+    if (error) throw new Error(error.message);
+    if (ins && ins.id) {
+      const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+      if (!myIds.includes(ins.id)) { myIds.unshift(ins.id); localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds)); }
+    }
+    window.sendReviewEmailNotification('Dodano nowa opinie na stronie', { author_name: name, rating: ratingVal, comment, photo_status: uploadedUrl ? 'Tak — dodano zdjęcie' : 'Brak zdjęcia' });
+    await loadReviews();
+    window.setJagaLoading(false);
+    alert('Dziękujemy za dodanie opinii!');
+  } catch (err) {
+    window.setJagaLoading(false);
+    alert(err.message || 'Błąd zapisu.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.deleteOwnReview = async function(id) {
+  if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  await sb.from('reviews').delete().eq('id', id);
+  let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').filter(x => x !== id);
+  localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
+  if (rev) {
+    window.sendReviewEmailNotification('Klientka usunela swoja opinie', { author_name: rev.author_name, rating: rev.rating, comment: rev.comment, photo_status: rev.photo_url ? 'Usunięto ze zdjęciem' : 'Bez zdjęcia' });
+  }
+  await loadReviews();
+};
+
+const _origReviewsAdminButtons = window.loadReviews;
+window.loadReviews = async function() {
+  await _origReviewsAdminButtons();
+  if (!window._editingRevId) window.setReviewStars(0);
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (!isAdm) {
+    document.querySelectorAll('#opinieMount button[onclick*="replyToReview"]').forEach(b => b.remove());
+    return;
+  }
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+  cards.forEach((card, idx) => {
+    const r = list[idx];
+    if (!r || card.querySelector('.rev-ban-btn')) return;
+    const rightBar = card.querySelector('div[style*="border-top:1px solid"] > div:last-child');
+    if (rightBar) {
+      rightBar.insertAdjacentHTML('afterbegin', '<button type="button" class="rev-ban-btn" onclick="banReviewAuthor(' + r.id + ')" style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;border-radius:6px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;">🚫 Zbanuj</button>');
+    }
+  });
+};
+

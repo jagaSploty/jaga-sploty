@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=20261223174046">
+    <link rel="stylesheet" href="style.css?v=20261223175739">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -191,7 +191,7 @@
       <div class="admin-tabs">
         <button class="btn-card btn-card-gold" onclick="switchAdmTab('photos')">Zdjęcia i Albumy</button>
         <button class="btn-card btn-card-outline" onclick="switchAdmTab('blacklist')">Czarna Lista / Anty-Spam</button>
-        <button class="btn-card btn-card-outline" onclick="switchAdmTab('lock')">Zablokuj stronę dla wszystkich</button>
+        <button class="btn-card btn-card-outline" onclick="switchAdmTab('lock')">Ustawienia</button>
         <button class="btn-card btn-card-outline" onclick="adminLogout()">Wyloguj</button>
       </div>
       <div id="admTab-photos" class="admin-box">
@@ -216,7 +216,7 @@
         <h3 style="color:var(--gold);margin-bottom:12px;">Blokada całej strony dla odwiedzających (poza Adminem)</h3>
         <div class="form-group"><label>Komunikat widoczny dla odwiedzających podczas blokady:</label><textarea id="lockMsgInput" rows="3"></textarea></div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button onclick="setSiteLock(true)" class="btn-submit" style="background:#b91c1c;color:#fff;">ZABLOKUJ STRONĘ DLA WSZYSTKICH</button>
+          <button onclick="setSiteLock(true)" class="btn-submit" style="background:#b91c1c;color:#fff;">Ustawienia</button>
           <button onclick="setSiteLock(false)" class="btn-submit">ODBLOKUJ STRONĘ</button>
         </div>
       </div>
@@ -389,13 +389,32 @@ window.addEventListener('DOMContentLoaded', () => {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=20261223153534"></script>
-<script src="extra.js?v=20261223174046"></script>
+<script src="extra.js?v=20261223175739"></script>
 
   
 
   
+<script id="jaga-nav-guarantee">
+window.showPage = function(id) {
+  document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById('page-' + id);
+  if (target) target.classList.add('active');
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active-link'));
+  const navA = document.getElementById('nav-' + id);
+  if (navA) navA.classList.add('active-link');
+  const backBtn = document.getElementById('btnBackTop');
+  if (backBtn) backBtn.style.display = (id === 'home') ? 'none' : 'inline-block';
+  window.scrollTo(0, 0);
+  if (id === 'opinie' && typeof window.loadReviews === 'function') window.loadReviews();
+  if (id === 'album' && typeof window.renderAlbum === 'function') window.renderAlbum();
+  if (id === 'admin' && typeof window.buildFullSettingsTab === 'function') window.buildFullSettingsTab();
+};
+</script>
 </body>
 </html>
+
+
+
 
 
 
