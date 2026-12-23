@@ -2896,3 +2896,52 @@ if (!window._jagaUniversalContactHook) {
     }
   }, true);
 }
+
+// === PANCERNY LICZNIK KONTAKTU Z ADMINEM (RPC + RETRY + WSZYSTKIE PRZYCISKI) ===
+window.sendContactClickBeacon = async function() {
+  if (typeof window.isOwnerDeviceExcluded === 'function' && window.isOwnerDeviceExcluded()) return;
+  if (sessionStorage.getItem('jaga_contact_done_v6')) return;
+  sessionStorage.setItem('jaga_contact_done_v6', '1');
+
+  try {
+    if (typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') {
+      const { error } = await sb.rpc('inc_contact_click');
+      if (!error) return;
+    }
+    const url = 'https://supabase.co';
+    const key = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
+    await fetch(url, {
+      method: 'POST',
+      headers: {
+        'apikey': key,
+        'Authorization': 'Bearer ' + key,
+        'Content-Type': 'application/json'
+      },
+      body: '{}',
+      keepalive: true
+    });
+  } catch (e) {
+    sessionStorage.removeItem('jaga_contact_done_v6');
+  }
+};
+
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('a, button, input[type="submit"]');
+  if (!el) return;
+  const href = (el.getAttribute('href') || '').toLowerCase();
+  const txt = (el.textContent || el.value || '').toLowerCase();
+  const inContactPage = !!el.closest('#page-kontakt, #page-zamowienia');
+
+  const isDirectLink = href.startsWith('tel:') || href.startsWith('sms:') || href.startsWith('mailto:') ||
+    href.includes('wa.me') || href.includes('whatsapp') || href.includes('m.me') || href.includes('facebook.com');
+
+  const isSubmitAction = inContactPage && (
+    el.type === 'submit' ||
+    el.classList.contains('btn-submit') ||
+    /wyślij|wyslij|zamów|zamow|zadzwoń|zadzwon|napisz|whatsapp|messenger/i.test(txt)
+  );
+
+  if (isDirectLink || isSubmitAction) {
+    window.sendContactClickBeacon();
+  }
+}, true);
