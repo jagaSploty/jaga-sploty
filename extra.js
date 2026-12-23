@@ -1567,3 +1567,201 @@ window.loadReviews = async function() {
     }
   });
 };
+
+// === 1. JEDNA ODPOWIEDŹ KLIENTKI PO WPISIE ADMINA + EDYCJA/USUWANIE WŁASNEJ ODPOWIEDZI ===
+window.editOwnReply = async function(revId, msgIdx) {
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  if (!myIds.includes(revId)) return;
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+  const item = thread[msgIdx];
+  if (!item || item.role !== 'client') return;
+
+  const nextTxt = prompt('Edytuj swoją odpowiedź:', item.text || '');
+  if (nextTxt === null || !nextTxt.trim()) return;
+  item.text = nextTxt.trim();
+
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId);
+  if (error) return alert('Błąd zapisu: ' + error.message);
+  rev.admin_reply = serialized;
+
+  if (typeof window.sendReviewEmailNotification === 'function') {
+    window.sendReviewEmailNotification('Klientka edytowala swoja odpowiedz', {
+      author_name: rev.author_name,
+      rating: rev.rating,
+      comment: nextTxt.trim(),
+      photo_status: 'Edycja odpowiedzi w wątku'
+    });
+  }
+  await loadReviews();
+};
+
+window.deleteOwnReply = async function(revId, msgIdx) {
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  if (!myIds.includes(revId)) return;
+  if (!confirm('Czy na pewno chcesz usunąć swoją odpowiedź?')) return;
+  const rev = (window._allReviews || []).find(x => x.id === revId);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+  const item = thread[msgIdx];
+  if (!item || item.role !== 'client') return;
+
+  const deletedText = item.text || '';
+  thread.splice(msgIdx, 1);
+  const serialized = thread.length ? JSON.stringify(thread) : null;
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId);
+  if (error) return alert('Błąd usuwania: ' + error.message);
+  rev.admin_reply = serialized;
+
+  if (typeof window.sendReviewEmailNotification === 'function') {
+    window.sendReviewEmailNotification('Klientka usunela swoja odpowiedz', {
+      author_name: rev.author_name,
+      rating: rev.rating,
+      comment: deletedText,
+      photo_status: 'Usunięto odpowiedź z wątku'
+    });
+  }
+  await loadReviews();
+};
+
+window.replyToReview = async function(id, isClient) {
+  const rev = (window._allReviews || []).find(x => x.id === id);
+  if (!rev) return;
+  const thread = parseReviewThread(rev.admin_reply);
+
+  if (isClient) {
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const lastMsg = thread.length ? thread[thread.length - 1] : null;
+    if (!myIds.includes(id) || !lastMsg || lastMsg.role !== 'admin') {
+      return alert('Możesz odpowiedzieć tylko raz po wpisie Administratora (lub edytować/usunąć swoją odpowiedź).');
+    }
+  }
+
+  const label = isClient
+    ? 'Twoja odpowiedź do Jaga-Studio Splotów:'
+    : ('Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):');
+  const txt = prompt(label, '');
+  if (txt === null || !txt.trim()) return;
+
+  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
+    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
+    rev.admin_reply = null;
+    return loadReviews();
+  }
+
+  thread.push({
+    role: isClient ? 'client' : 'admin',
+    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
+    text: txt.trim(),
+    date: new Date().toLocaleDateString('pl-PL')
+  });
+
+  const serialized = JSON.stringify(thread);
+  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
+  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+  rev.admin_reply = serialized;
+
+  if (isClient && typeof window.sendReviewEmailNotification === 'function') {
+    window.sendReviewEmailNotification('Klientka odpowiedziala na wpis Admina', {
+      author_name: rev.author_name,
+      rating: rev.rating,
+      comment: txt.trim(),
+      photo_status: 'Odpowiedź w wątku pod opinią'
+    });
+  }
+  await loadReviews();
+};
+
+const _origLoadReviewsSingleClientTurn = window.loadReviews;
+window.loadReviews = async function() {
+  await _origLoadReviewsSingleClientTurn();
+  const { data: sess } = await sb.auth.getSession();
+  const isAdm = !!(sess && sess.session);
+  if (isAdm) return;
+
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+  const list = window._allReviews || [];
+  const cards = document.querySelectorAll('#opinieMount > div:last-child > div');
+
+  cards.forEach((card, idx) => {
+    const r = list[idx];
+    if (!r) return;
+    const isMine = myIds.includes(r.id);
+    const thread = parseReviewThread(r.admin_reply);
+    const lastMsg = thread.length ? thread[thread.length - 1] : null;
+    const canClientReply = isMine && lastMsg && lastMsg.role === 'admin';
+
+    const actionBar = card.querySelector('div[style*="border-top:1px solid"] > div:first-child');
+    if (actionBar) {
+      actionBar.querySelectorAll('button[onclick*="replyToReview"]').forEach(b => b.remove());
+      if (canClientReply) {
+        actionBar.insertAdjacentHTML('beforeend',
+          '<button type="button" onclick="replyToReview(' + r.id + ', true)" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">💬 Odpowiedz</button>'
+        );
+      }
+    }
+
+    if (isMine && thread.length) {
+      const msgBoxes = card.querySelectorAll('div[style*="border-left:3px solid"]');
+      msgBoxes.forEach((box, mIdx) => {
+        const item = thread[mIdx];
+        if (!item || item.role !== 'client' || box.querySelector('.client-msg-tools')) return;
+        const header = box.querySelector('strong');
+        if (header) {
+          header.insertAdjacentHTML('afterend',
+            '<span class="client-msg-tools" style="float:right;display:inline-flex;gap:6px;">' +
+              '<button type="button" onclick="editOwnReply(' + r.id + ',' + mIdx + ')" style="background:transparent;border:none;color:#9a7328;cursor:pointer;font-size:12px;font-weight:700;" title="Edytuj odpowiedź">✏️</button>' +
+              '<button type="button" onclick="deleteOwnReply(' + r.id + ',' + mIdx + ')" style="background:transparent;border:none;color:#b91c1c;cursor:pointer;font-size:12px;font-weight:700;" title="Usuń odpowiedź">🗑️</button>' +
+            '</span>'
+          );
+        }
+      });
+    }
+  });
+};
+
+// === 2. UKRYWANIE PRZYCISKU ADMINA PO WYLOGOWANIU PRZY KOLEJNYM WEJŚCIU ===
+window.syncAdminNavVisibility = async function() {
+  const admBtn = document.getElementById('nav-admin');
+  const admLi = admBtn ? admBtn.closest('li') : null;
+  if (!admBtn) return;
+
+  let isLogged = false;
+  if (typeof sb !== 'undefined' && sb && sb.auth) {
+    try {
+      const { data } = await sb.auth.getSession();
+      isLogged = !!(data && data.session);
+    } catch (e) {}
+  }
+
+  const hasHashSecret = (location.hash === '#admin');
+  if (hasHashSecret) {
+    localStorage.setItem('jaga_adm_dev', '1');
+  }
+
+  const shouldShow = isLogged || hasHashSecret || (localStorage.getItem('jaga_adm_dev') === '1');
+  admBtn.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-block') : 'none', 'important');
+  if (admLi) {
+    admLi.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-flex') : 'none', 'important');
+  }
+  if (typeof window.cleanHeaderAndLayout === 'function') window.cleanHeaderAndLayout();
+};
+
+const _origAdminLogoutHideTab = window.adminLogout;
+window.adminLogout = async function() {
+  localStorage.removeItem('jaga_adm_dev');
+  localStorage.setItem('jaga_owner_device', '0');
+  if (location.hash === '#admin') {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (typeof _origAdminLogoutHideTab === 'function') {
+    await _origAdminLogoutHideTab();
+  }
+  await window.syncAdminNavVisibility();
+};
+
+window.addEventListener('DOMContentLoaded', window.syncAdminNavVisibility);
+window.addEventListener('load', window.syncAdminNavVisibility);
+window.addEventListener('hashchange', window.syncAdminNavVisibility);
