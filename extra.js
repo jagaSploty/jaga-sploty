@@ -2133,9 +2133,52 @@ window.syncTopBackButton = function(activePageId) {
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
 
+// === NAPRAWA KLAWIATURY I COFANIA W OPINIACH (TELEFON) ===
+(function(){
+  if (window._jagaOpinieKeyboardFix) return;
+  window._jagaOpinieKeyboardFix = true;
 
+  const hideKeyboard = () => {
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+    } catch (e) {}
+  };
 
+  // Zamykanie klawiatury przy przełączaniu stron i cofaniu
+  window.addEventListener('hashchange', hideKeyboard, true);
+  window.addEventListener('popstate', () => {
+    hideKeyboard();
+    const box = document.getElementById('revFormBox');
+    if (box && box.style.display === 'block' && !history.state?.revForm) {
+      box.style.display = 'none';
+      window._editingRevId = null;
+    }
+  }, true);
 
+  // Podpięcie otwierania/zamykania formularza opinii pod historię, aby Wstecz najpierw chował klawiaturę i formularz
+  const origToggle = window.toggleReviewForm;
+  window.toggleReviewForm = function(editId) {
+    const box = document.getElementById('revFormBox');
+    const wasVisible = !!(box && box.style.display === 'block');
+    if (typeof origToggle === 'function') origToggle(editId);
+    const isNowVisible = !!(box && box.style.display === 'block');
 
+    if (!wasVisible && isNowVisible) {
+      try { history.pushState({ revForm: true }, '', location.href); } catch (e) {}
+    } else if (wasVisible && !isNowVisible) {
+      hideKeyboard();
+      if (history.state?.revForm) {
+        try { history.back(); } catch (e) {}
+      }
+    }
+  };
 
+  // Chowanie klawiatury natychmiast po kliknięciu "Opublikuj opinię" lub "Anuluj"
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('#btnSendReview, #revFormBox button');
+    if (btn) hideKeyboard();
+  }, true);
+})();
 
