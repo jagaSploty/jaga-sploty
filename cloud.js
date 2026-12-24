@@ -59,7 +59,7 @@ window.adminLogin = async function() {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return alert('Błąd logowania: ' + error.message);
   document.getElementById('siteLockOverlay')?.classList.remove('active');
-  updateAdminUI(true); await loadPhotos();
+  document.documentElement.classList.add('jaga-adm-ok'); window._jagaAdminUnlockedInTab = true; updateAdminUI(true); window.syncAdminNavVisibility?.(); await loadPhotos(); window.buildFullSettingsTab?.();
 };
 window.adminLogout = async function() { await sb.auth.signOut(); updateAdminUI(false); };
 window.switchAdmTab = function(n) { ['photos','blacklist','lock'].forEach(t => { const e = document.getElementById('admTab-'+t); if (e) e.style.display = (t===n?'block':'none'); }); };
@@ -188,6 +188,7 @@ if(st){try{localStorage.setItem('jaga_promo_cache',(st.promo_badge||'').trim());
 updateAdminUI(isA);await loadPhotos();
 }
 startApp();
+
 
 
 

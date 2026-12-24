@@ -895,7 +895,7 @@ window.getJagaClientId = function() {
   return cid;
 };
 
-window.getJagaClientIp = async function() {
+window.getJagaClientIp = async function() { return window._cachedJagaIp || ''; }; window.fetchJagaClientIpNow = async function() {
   if (window._cachedJagaIp) return window._cachedJagaIp;
   try {
     const r = await fetch('https://api.ipify.org?format=json');
@@ -1156,7 +1156,7 @@ window.submitReview = async function() {
     }
 
     const myCid = window.getJagaClientId();
-    const myIp = await window.getJagaClientIp();
+    const myIp = await (window.fetchJagaClientIpNow ? window.fetchJagaClientIpNow() : '');
     const { data: ins, error } = await sb.from('reviews').insert({
       author_name: name, rating: ratingVal, comment, photo_url: uploadedUrl, likes: 0, is_spam: false, client_id: myCid, client_ip: myIp
     }).select('id').single();
@@ -2234,4 +2234,5 @@ window.syncTopBackButton = function(activePageId) {
   };
   ['touchstart','pointerdown','click'].forEach(ev => window.addEventListener(ev, arm, {capture:true,passive:true,once:true}));
 })();
+
 
