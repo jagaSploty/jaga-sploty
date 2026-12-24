@@ -2011,15 +2011,13 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === STABILNA NAWIGACJA WSTECZ (HISTORIA ZAKŁADEK + 2x WSTECZ NA GŁÓWNEJ) + LAJKI OPINII ===
+// === STABILNA NAWIGACJA WSTECZ (2x WSTECZ NA GŁÓWNEJ) + ŻÓŁTY KCIUK W OPINIACH ===
 (function initBulletproofBackAndLikes() {
   if (window._jagaBulletproofReady) return;
   window._jagaBulletproofReady = true;
 
   let exitArmed = false;
   let exitTimer = null;
-  let stackInitialized = false;
-  let lastPage = 'home';
 
   function getActivePage() {
     const act = document.querySelector('.page-view.active');
@@ -2043,11 +2041,12 @@ window.syncTopBackButton = function(activePageId) {
     }, 2600);
   }
 
-  function armHomeTrap() {
+  function pushHomeGuardIfNeeded() {
+    if (exitArmed) return;
     try {
-      history.replaceState({ jagaTrap: true }, '', location.pathname);
-      history.pushState({ jagaPage: 'home' }, '', location.pathname);
-      stackInitialized = true;
+      if (!history.state || !history.state.jagaGuard) {
+        history.pushState({ jagaGuard: true, jagaPage: 'home' }, '', location.pathname);
+      }
     } catch (e) {}
   }
 
@@ -2057,7 +2056,6 @@ window.syncTopBackButton = function(activePageId) {
       sec.classList.toggle('active', sec.id === 'page-' + target);
     });
     window.scrollTo(0, 0);
-    lastPage = target;
     if (typeof window.syncTopBackButton === 'function') window.syncTopBackButton(target);
     if (typeof window.syncActiveNavLink === 'function') window.syncActiveNavLink(target);
     if (target === 'opinie' && typeof window.loadReviews === 'function') window.loadReviews();
@@ -2071,60 +2069,81 @@ window.syncTopBackButton = function(activePageId) {
 
     if (!fromPop && nextId !== curId) {
       exitArmed = false;
-      if (!stackInitialized) armHomeTrap();
+      pushHomeGuardIfNeeded();
       try {
         history.pushState({ jagaPage: nextId }, '', nextId === 'home' ? location.pathname : ('#' + nextId));
       } catch (e) {}
     }
   };
 
-  // Uzbrojenie historii po zaladowaniu i przy pierwszym dotknieciu ekranu (wymagane przez Chrome Android)
+  // Uzbrojenie pulapki przy kazdym dotknieciu ekranu na stronie glownej (dziala w Chrome Android)
+  ['pointerdown', 'touchstart', 'click'].forEach(ev => {
+    document.addEventListener(ev, () => {
+      if (getActivePage() === 'home' && !exitArmed) {
+        pushHomeGuardIfNeeded();
+      }
+    }, { passive: true });
+  });
+
   window.addEventListener('DOMContentLoaded', () => {
     const hashPage = (location.hash || '').replace('#', '');
     const startPage = (hashPage && document.getElementById('page-' + hashPage)) ? hashPage : 'home';
-    armHomeTrap();
     if (startPage !== 'home') {
       renderPageOnly(startPage);
-      try { history.pushState({ jagaPage: startPage }, '', '#' + startPage); } catch (e) {}
     }
-  });
-
-  ['pointerdown', 'touchstart', 'click'].forEach(ev => {
-    document.addEventListener(ev, () => {
-      if (!stackInitialized) armHomeTrap();
-    }, { once: true, passive: true });
   });
 
   window.addEventListener('popstate', (e) => {
     const st = e.state || {};
     const cur = getActivePage();
 
-    if (st.jagaPage && st.jagaPage !== cur) {
-      exitArmed = false;
-      renderPageOnly(st.jagaPage);
-      return;
-    }
-
     if (cur !== 'home') {
       exitArmed = false;
-      renderPageOnly('home');
-      armHomeTrap();
+      const prevTarget = (st.jagaPage && st.jagaPage !== cur) ? st.jagaPage : 'home';
+      renderPageOnly(prevTarget);
+      if (prevTarget === 'home') {
+        pushHomeGuardIfNeeded();
+      }
       return;
     }
 
+    // Jestesmy na stronie glownej: 1. klikniecie pokazuje notke i NIE dodaje kolejnego pushState (2. klikniecie wyjdzie z apki)
     if (!exitArmed) {
       exitArmed = true;
       showExitToast();
-      try {
-        history.pushState({ jagaPage: 'home' }, '', location.pathname);
-      } catch (err) {}
-    } else {
-      exitArmed = false;
-      history.go(-2);
     }
   });
 
-  // Niezawodne lajkowanie opinii na kazdym urzadzeniu (blokada podwojnego klikniecia + normalizacja ID)
+  // Renderowanie plaskiego kciuka SVG (szary #8a827a -> zolty #facc15) bez ramki i fokusa
+  function getThumbSvg(isLiked) {
+    const fill = isLiked ? '#facc15' : '#8a827a';
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + fill + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  }
+
+  function styleReviewLikeButtons() {
+    let liked = [];
+    try { liked = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (e) {}
+    document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(btn => {
+      const m = (btn.getAttribute('onclick') || '').match(/likeReview\((\d+)\)/);
+      if (!m) return;
+      const id = Number(m[1]);
+      const rev = (window._allReviews || []).find(x => Number(x.id) === id);
+      const isL = liked.includes(id);
+      const count = rev ? Number(rev.likes || 0) : Number((btn.textContent || '').replace(/\D/g, '') || 0);
+      btn.setAttribute('onfocus', 'this.blur()');
+      btn.style.cssText = 'background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:' + (isL ? '#facc15' : '#5C524B') + ';';
+      btn.innerHTML = getThumbSvg(isL) + '<span>' + count + '</span>';
+    });
+  }
+
+  const prevLoadRevs = window.loadReviews;
+  window.loadReviews = async function() {
+    if (typeof prevLoadRevs === 'function') {
+      await prevLoadRevs();
+    }
+    styleReviewLikeButtons();
+  };
+
   const _likeBusy = new Set();
   window.likeReview = async function(rawId) {
     const id = Number(rawId);
@@ -2135,9 +2154,7 @@ window.syncTopBackButton = function(activePageId) {
     _likeBusy.add(id);
     try {
       let liked = [];
-      try {
-        liked = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number);
-      } catch (e) { liked = []; }
+      try { liked = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (e) {}
 
       const wasLiked = liked.includes(id);
       const prevCount = Number(r.likes || 0);
@@ -2146,29 +2163,29 @@ window.syncTopBackButton = function(activePageId) {
         liked = liked.filter(x => x !== id);
         localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
         r.likes = Math.max(0, prevCount - 1);
-        if (typeof window.loadReviews === 'function') await window.loadReviews();
+        styleReviewLikeButtons();
         const { error } = await sb.rpc('unlike_review', { r_id: id });
         if (error) {
           liked.push(id);
           localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
           r.likes = prevCount;
-          if (typeof window.loadReviews === 'function') await window.loadReviews();
+          styleReviewLikeButtons();
         }
       } else {
         liked.push(id);
         localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
         r.likes = prevCount + 1;
-        if (typeof window.loadReviews === 'function') await window.loadReviews();
+        styleReviewLikeButtons();
         const { error } = await sb.rpc('like_review', { r_id: id });
         if (error) {
           liked = liked.filter(x => x !== id);
           localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
           r.likes = prevCount;
-          if (typeof window.loadReviews === 'function') await window.loadReviews();
+          styleReviewLikeButtons();
         }
       }
     } finally {
-      setTimeout(() => _likeBusy.delete(id), 350);
+      setTimeout(() => _likeBusy.delete(id), 300);
     }
   };
 })();
