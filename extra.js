@@ -2309,7 +2309,7 @@ window.syncTopBackButton = function(activePageId) {
     const had = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(id);
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.id === id) : null;
     await origLikePhoto?.(id);
-    if (!had && ph) window.recordVisitorActivity('Polubił(a) zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + ')');
+    if (!had && ph) window.recordVisitorActivity('👍 Polubił(a) zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + (ph.description ? ' – ' + ph.description.slice(0, 35) : '') + ')');
   };
 
   const origLikeRev = window.likeReview;
@@ -2318,7 +2318,7 @@ window.syncTopBackButton = function(activePageId) {
     const had = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number).includes(id);
     const r = (window._allReviews || []).find(x => Number(x.id) === id);
     await origLikeRev?.(raw);
-    if (!had && r) window.recordVisitorActivity('Polubił(a) opinię od: ' + r.author_name);
+    if (!had && r) window.recordVisitorActivity('👍 Polubił(a) opinię od: ' + r.author_name + ' (' + (r.rating || 5) + '★)');
   };
 
   const oSub = window.submitReview;
@@ -2511,7 +2511,7 @@ window.syncTopBackButton = function(activePageId) {
     mount.innerHTML =
       '<div style="background:#1e1916;border:1px solid ' + (newList.length ? '#ef4444' : 'rgba(197,155,72,0.4)') + ';border-radius:12px;padding:14px;margin-bottom:18px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
-          '<h4 style="color:#facc15;margin:0;">🆕 Nowe i ponowne odwiedziny (' + newList.length + ')</h4>' +
+          '<div style="display:flex;align-items:center;gap:10px;"><h4 style="color:#facc15;margin:0;">🆕 Nowe i ponowne odwiedziny (' + newList.length + ')</h4><button type="button" onclick="renderVisitorsHistoryTab()" style="background:transparent;border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">🔄 Odśwież</button></div>' +
           (newList.length ? '<button type="button" onclick="markVisitsAsSeen()" class="btn-card btn-card-gold" style="padding:8px 14px;font-size:13px;cursor:pointer;">✅ Zapoznałem się (przenieś do starej listy)</button>' : '') +
         '</div>' +
         (newList.length ? '<div style="overflow-x:auto;max-height:280px;border:1px solid rgba(197,155,72,0.3);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + newList.map(v => window._renderVisitorRow(v, true)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
@@ -2544,4 +2544,7 @@ window.syncTopBackButton = function(activePageId) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(window.checkUnreadVisitsBadge, 700), { once: true });
   else setTimeout(window.checkUnreadVisitsBadge, 700);
 })();
+
+
+
 
