@@ -2442,7 +2442,7 @@ window.syncTopBackButton = function(activePageId) {
       if (!sess?.session) { drawVisitBadges(0); return; }
       const [{ data: st }, { data: logs }] = await Promise.all([
         sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
-        sb.from('visitor_logs').select('id, last_seen')
+        sb.rpc('jaga_get_visitor_logs')
       ]);
       const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
       drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
@@ -2491,7 +2491,7 @@ window.syncTopBackButton = function(activePageId) {
     mount.innerHTML = '<p style="color:#d4af37;text-align:center;padding:16px;">Wczytywanie rejestru odwiedzin...</p>';
     const [{ data: st }, { data: logs, error }] = await Promise.all([
       sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
-      sb.from('visitor_logs').select('*').order('last_seen', { ascending: false }).limit(300)
+      sb.rpc('jaga_get_visitor_logs')
     ]);
     if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
 
@@ -2544,6 +2544,7 @@ window.syncTopBackButton = function(activePageId) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(window.checkUnreadVisitsBadge, 700), { once: true });
   else setTimeout(window.checkUnreadVisitsBadge, 700);
 })();
+
 
 
 
