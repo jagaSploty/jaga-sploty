@@ -2182,126 +2182,6 @@ window.syncTopBackButton = function(activePageId) {
   }, true);
 })();
 
-// === PAMIĘĆ NAZWY KLIENTKI + LICZNIK NIEPRZECZYTANYCH OPINII ===
-(function(){
-  if (window._jagaSocialV21) return;
-  window._jagaSocialV21 = true;
-
-  window.getLockedClientAuthorName = async function() {
-    if (typeof sb !== 'undefined') {
-      try { const { data } = await sb.auth.getSession(); if (data?.session) return ''; } catch (x) {}
-    }
-    let s = (localStorage.getItem('jaga_saved_author_name') || '').trim();
-    if (s) return s;
-    const cid = window.getJagaClientId?.() || '';
-    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
-    const hit = (window._allReviews || []).find(r => (cid && r.client_id === cid) || myIds.includes(r.id));
-    if (hit?.author_name) { s = hit.author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
-    if (cid && typeof sb !== 'undefined') {
-      try {
-        const { data } = await sb.from('reviews').select('author_name').eq('client_id', cid).order('created_at', { ascending: true }).limit(1);
-        if (data?.[0]?.author_name) { s = data[0].author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
-      } catch (x) {}
-    }
-    return '';
-  };
-
-  window.applyAuthorLockToForm = async function() {
-    const inp = document.getElementById('revAuthor'); if (!inp) return;
-    const locked = await window.getLockedClientAuthorName();
-    let hint = document.getElementById('revAuthorLockHint');
-    if (locked) {
-      inp.value = locked; inp.readOnly = true; inp.style.opacity = '0.82'; inp.style.cursor = 'not-allowed';
-      if (!hint) inp.insertAdjacentHTML('afterend', '<div id="revAuthorLockHint" style="font-size:11px;color:#C59B48;margin:-6px 0 10px 2px;">🔒 Nazwa przypisana do Twojego urządzenia</div>');
-    } else {
-      inp.readOnly = false; inp.style.opacity = ''; inp.style.cursor = ''; if (hint) hint.remove();
-    }
-  };
-
-  const oTog = window.toggleReviewForm;
-  window.toggleReviewForm = function(id) { oTog?.(id); window.applyAuthorLockToForm(); };
-
-  const oSub = window.submitReview;
-  window.submitReview = async function() {
-    const inp = document.getElementById('revAuthor');
-    const locked = await window.getLockedClientAuthorName();
-    const typed = (inp?.value || '').trim();
-    if (locked && inp) inp.value = locked;
-    await oSub?.();
-    if (!locked && typed) {
-      const cid = window.getJagaClientId?.() || '';
-      if ((window._allReviews || []).some(r => (cid && r.client_id === cid) || r.author_name === typed)) localStorage.setItem('jaga_saved_author_name', typed);
-    }
-  };
-
-  const oRep = window.replyToReview;
-  window.replyToReview = async function(id, isCl) {
-    await oRep?.(id, isCl);
-    const rev = (window._allReviews || []).find(x => x.id === id);
-    if (!rev?.admin_reply) return;
-    try {
-      const a = JSON.parse(rev.admin_reply);
-      if (Array.isArray(a) && a.length && !a[a.length - 1].ts) {
-        a[a.length - 1].ts = Date.now();
-        const ser = JSON.stringify(a);
-        await sb.from('reviews').update({ admin_reply: ser }).eq('id', id);
-        rev.admin_reply = ser;
-      }
-    } catch (x) {}
-  };
-
-  const drawBadges = (cnt) => {
-    document.querySelectorAll('.jaga-unread-pill').forEach(x => x.remove());
-    if (!cnt || cnt <= 0) return;
-    const pill = '<span class="jaga-unread-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
-    document.getElementById('nav-opinie')?.insertAdjacentHTML('beforeend', pill);
-    const hBtn = document.getElementById('homeBtnOpinie');
-    if (hBtn) (hBtn.querySelector('span') || hBtn).insertAdjacentHTML('beforeend', pill);
-  };
-
-  window.checkUnreadReviewsBadge = async function() {
-    if (typeof sb === 'undefined') return;
-    if (document.getElementById('page-opinie')?.classList.contains('active')) {
-      localStorage.setItem('jaga_opinie_last_seen', String(Date.now())); drawBadges(0); return;
-    }
-    try {
-      const [{ data: sess }, { data: revs }] = await Promise.all([
-        sb.auth.getSession(),
-        sb.from('reviews').select('id, created_at, admin_reply, client_id').eq('is_spam', false)
-      ]);
-      const isAdm = !!sess?.session, seen = Number(localStorage.getItem('jaga_opinie_last_seen') || 0);
-      let u = 0;
-      if (isAdm) {
-        (revs || []).forEach(r => {
-          const cTs = new Date(r.created_at).getTime() || 0;
-          const th = window.parseReviewThread?.(r.admin_reply) || [];
-          const lm = th[th.length - 1];
-          if (cTs > seen || (lm && lm.role === 'client' && Number(lm.ts || 0) > seen)) u++;
-        });
-      } else {
-        const cid = window.getJagaClientId?.() || '', myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
-        (revs || []).filter(r => (cid && r.client_id === cid) || myIds.includes(r.id)).forEach(r => {
-          const th = window.parseReviewThread?.(r.admin_reply) || [];
-          const lm = th[th.length - 1];
-          if (lm && lm.role === 'admin' && (!seen || Number(lm.ts || 0) > seen)) u++;
-        });
-      }
-      drawBadges(u);
-    } catch (x) {}
-  };
-
-  const oLoad = window.loadReviews;
-  window.loadReviews = async function() {
-    await oLoad?.();
-    if (document.getElementById('page-opinie')?.classList.contains('active')) {
-      localStorage.setItem('jaga_opinie_last_seen', String(Date.now())); drawBadges(0);
-    }
-  };
-  window.addEventListener('hashchange', window.checkUnreadReviewsBadge);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.checkUnreadReviewsBadge, { once: true });
-  else window.checkUnreadReviewsBadge();
-})();
-
 // === AKTYWNI KLIENCI NA ŻYWO (TYLKO DLA ADMINA NA WIZYTÓWCE) ===
 (function(){
   if (window._jagaPresenceV21) return;
@@ -2343,4 +2223,325 @@ window.syncTopBackButton = function(activePageId) {
   else initLive();
 })();
 
+// === TRWAŁY LICZNIK OPINII + REJESTRATOR ODWIEDZAJĄCYCH ===
+(function(){
+  if (window._jagaVisitorTrackerV22) return;
+  window._jagaVisitorTrackerV22 = true;
+
+  window.getLockedClientAuthorName = async function() {
+    if (typeof sb !== 'undefined') {
+      try { const { data } = await sb.auth.getSession(); if (data?.session) return ''; } catch (x) {}
+    }
+    let s = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    if (s) return s;
+    const cid = window.getJagaClientId?.() || '';
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const hit = (window._allReviews || []).find(r => (cid && r.client_id === cid) || myIds.includes(r.id));
+    if (hit?.author_name) { s = hit.author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
+    if (cid && typeof sb !== 'undefined') {
+      try {
+        const { data } = await sb.from('reviews').select('author_name').eq('client_id', cid).order('created_at', { ascending: true }).limit(1);
+        if (data?.[0]?.author_name) { s = data[0].author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
+      } catch (x) {}
+    }
+    return '';
+  };
+
+  window.applyAuthorLockToForm = async function() {
+    const inp = document.getElementById('revAuthor'); if (!inp) return;
+    const locked = await window.getLockedClientAuthorName();
+    let hint = document.getElementById('revAuthorLockHint');
+    if (locked) {
+      inp.value = locked; inp.readOnly = true; inp.style.opacity = '0.82'; inp.style.cursor = 'not-allowed';
+      if (!hint) inp.insertAdjacentHTML('afterend', '<div id="revAuthorLockHint" style="font-size:11px;color:#C59B48;margin:-6px 0 10px 2px;">🔒 Nazwa przypisana do Twojego urządzenia</div>');
+    } else {
+      inp.readOnly = false; inp.style.opacity = ''; inp.style.cursor = ''; if (hint) hint.remove();
+    }
+  };
+  const oTog = window.toggleReviewForm;
+  window.toggleReviewForm = function(id) { oTog?.(id); window.applyAuthorLockToForm(); };
+
+  window.getVisitorGeoInfo = async function() {
+    if (window._jagaGeoCache) return window._jagaGeoCache;
+    try {
+      const r = await fetch('https://ipwho.is');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.success !== false && d.ip) {
+          window._jagaGeoCache = { ip: d.ip, city: d.city || 'Nieznane', country: d.country || 'Nieznane' };
+          window._cachedJagaIp = d.ip;
+          return window._jagaGeoCache;
+        }
+      }
+    } catch (x) {}
+    const fb = await (window.getJagaClientIp?.() || '');
+    window._jagaGeoCache = { ip: fb || '', city: '', country: '' };
+    return window._jagaGeoCache;
+  };
+
+  window.recordVisitorActivity = async function(actionText, explicitName, isNewVisit) {
+    if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (sess?.session) return;
+      const cid = window.getJagaClientId?.() || '';
+      const geo = await window.getVisitorGeoInfo();
+      const key = geo.ip ? ('IP:' + geo.ip) : ('CID:' + cid);
+      const savedName = explicitName || (localStorage.getItem('jaga_saved_author_name') || '').trim();
+      await sb.rpc('jaga_log_visitor_event', {
+        p_key: key, p_ip: geo.ip || '', p_cid: cid, p_name: savedName || '',
+        p_city: geo.city || '', p_country: geo.country || '', p_action: actionText || '', p_is_new_visit: !!isNewVisit
+      });
+    } catch (x) {}
+  };
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      if (!sessionStorage.getItem('jaga_visit_logged')) {
+        sessionStorage.setItem('jaga_visit_logged', '1');
+        window.recordVisitorActivity('Wejście na stronę', '', true);
+      }
+    }, 900);
+  });
+
+  const origLikePhoto = window.likePhoto;
+  window.likePhoto = async function(id) {
+    const had = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(id);
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.id === id) : null;
+    await origLikePhoto?.(id);
+    if (!had && ph) window.recordVisitorActivity('Polubił(a) zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + ')');
+  };
+
+  const origLikeRev = window.likeReview;
+  window.likeReview = async function(raw) {
+    const id = Number(raw);
+    const had = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number).includes(id);
+    const r = (window._allReviews || []).find(x => Number(x.id) === id);
+    await origLikeRev?.(raw);
+    if (!had && r) window.recordVisitorActivity('Polubił(a) opinię od: ' + r.author_name);
+  };
+
+  const oSub = window.submitReview;
+  window.submitReview = async function() {
+    const inp = document.getElementById('revAuthor');
+    const locked = await window.getLockedClientAuthorName();
+    const hasPhoto = !!(document.getElementById('revPhotoFile')?.files?.[0]);
+    const isEdit = !!window._editingRevId;
+    if (locked && inp) inp.value = locked;
+    const finalName = (inp?.value || '').trim();
+    await oSub?.();
+    if (finalName) {
+      if (!locked) {
+        const cid = window.getJagaClientId?.() || '';
+        if ((window._allReviews || []).some(r => (cid && r.client_id === cid) || r.author_name === finalName)) {
+          localStorage.setItem('jaga_saved_author_name', finalName);
+        }
+      }
+      window.recordVisitorActivity((isEdit ? 'Edytował(a) opinię jako: ' : 'Dodał(a) opinię jako: ') + finalName + (hasPhoto ? ' (+ zdjęcie)' : ''), finalName, false);
+    }
+  };
+
+  const oRep = window.replyToReview;
+  window.replyToReview = async function(id, isCl) {
+    await oRep?.(id, isCl);
+    const rev = (window._allReviews || []).find(x => x.id === id);
+    if (!rev?.admin_reply) return;
+    try {
+      const a = JSON.parse(rev.admin_reply);
+      if (Array.isArray(a) && a.length && !a[a.length - 1].ts) {
+        a[a.length - 1].ts = Date.now();
+        const ser = JSON.stringify(a);
+        await sb.from('reviews').update({ admin_reply: ser }).eq('id', id);
+        rev.admin_reply = ser;
+      }
+      if (isCl) window.recordVisitorActivity('Odpowiedział(a) w wątku opinii (' + rev.author_name + ')', rev.author_name, false);
+    } catch (x) {}
+  };
+
+  const drawBadges = (cnt) => {
+    document.querySelectorAll('.jaga-unread-pill').forEach(x => x.remove());
+    if (!cnt || cnt <= 0) return;
+    const pill = '<span class="jaga-unread-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+    document.getElementById('nav-opinie')?.insertAdjacentHTML('beforeend', pill);
+    const hBtn = document.getElementById('homeBtnOpinie');
+    if (hBtn) (hBtn.querySelector('span') || hBtn).insertAdjacentHTML('beforeend', pill);
+  };
+
+  window.markOpinieAsSeenInDb = async function() {
+    if (typeof sb === 'undefined') return;
+    const nowIso = new Date().toISOString();
+    localStorage.setItem('jaga_opinie_last_seen', String(Date.now()));
+    drawBadges(0);
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (sess?.session) await sb.from('site_settings').update({ admin_opinie_seen_at: nowIso }).eq('id', 1);
+    } catch (x) {}
+  };
+
+  window.checkUnreadReviewsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    if (document.getElementById('page-opinie')?.classList.contains('active')) { await window.markOpinieAsSeenInDb(); return; }
+    try {
+      const [{ data: sess }, { data: revs }, { data: st }] = await Promise.all([
+        sb.auth.getSession(),
+        sb.from('reviews').select('id, created_at, admin_reply, client_id').eq('is_spam', false),
+        sb.from('site_settings').select('admin_opinie_seen_at').eq('id', 1).maybeSingle()
+      ]);
+      const isAdm = !!sess?.session;
+      let u = 0;
+      if (isAdm) {
+        const dbSeen = st?.admin_opinie_seen_at ? new Date(st.admin_opinie_seen_at).getTime() : 0;
+        (revs || []).forEach(r => {
+          const cTs = new Date(r.created_at).getTime() || 0;
+          const th = window.parseReviewThread?.(r.admin_reply) || [];
+          const lm = th[th.length - 1];
+          if (cTs > dbSeen || (lm && lm.role === 'client' && Number(lm.ts || 0) > dbSeen)) u++;
+        });
+      } else {
+        const seen = Number(localStorage.getItem('jaga_opinie_last_seen') || 0);
+        const cid = window.getJagaClientId?.() || '', myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+        (revs || []).filter(r => (cid && r.client_id === cid) || myIds.includes(r.id)).forEach(r => {
+          const th = window.parseReviewThread?.(r.admin_reply) || [];
+          const lm = th[th.length - 1];
+          if (lm && lm.role === 'admin' && (!seen || Number(lm.ts || 0) > seen)) u++;
+        });
+      }
+      drawBadges(u);
+    } catch (x) {}
+  };
+
+  const oLoad = window.loadReviews;
+  window.loadReviews = async function() {
+    await oLoad?.();
+    if (document.getElementById('page-opinie')?.classList.contains('active')) await window.markOpinieAsSeenInDb();
+  };
+  window.addEventListener('hashchange', window.checkUnreadReviewsBadge);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.checkUnreadReviewsBadge, { once: true });
+  else window.checkUnreadReviewsBadge();
+})();
+
+// === TABELA ODWIEDZAJĄCYCH W STATYSTYKACH ===
+(function(){
+  if (window._jagaVisitorTableV22) return;
+  window._jagaVisitorTableV22 = true;
+  window._visitorSortCol = 'last_seen';
+  window._visitorSortAsc = false;
+
+  const drawVisitBadges = (cnt) => {
+    document.querySelectorAll('.jaga-visit-pill').forEach(x => x.remove());
+    if (!cnt || cnt <= 0) return;
+    const pill = '<span class="jaga-visit-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+    document.getElementById('admBtn-stats')?.insertAdjacentHTML('beforeend', pill);
+    document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', pill);
+  };
+
+  window.checkUnreadVisitsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (!sess?.session) { drawVisitBadges(0); return; }
+      const [{ data: st }, { data: logs }] = await Promise.all([
+        sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
+        sb.from('visitor_logs').select('id, last_seen')
+      ]);
+      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+      drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
+    } catch (x) {}
+  };
+
+  window.markVisitsAsSeen = async function() {
+    if (typeof sb === 'undefined') return;
+    const { error } = await sb.from('site_settings').update({ admin_visits_seen_at: new Date().toISOString() }).eq('id', 1);
+    if (error) return alert('Błąd: ' + error.message);
+    drawVisitBadges(0);
+    await window.renderVisitorsHistoryTab();
+  };
+
+  window.sortVisitorArchive = function(col) {
+    if (window._visitorSortCol === col) window._visitorSortAsc = !window._visitorSortAsc;
+    else { window._visitorSortCol = col; window._visitorSortAsc = (col !== 'last_seen'); }
+    window.renderVisitorsHistoryTab();
+  };
+
+  const fmtDate = (iso) => {
+    if (!iso) return '-';
+    const dt = new Date(iso);
+    return dt.toLocaleDateString('pl-PL') + ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  window._renderVisitorRow = (v, isNew) => {
+    const acts = Array.isArray(v.actions) ? v.actions : [];
+    const lastAct = acts.length ? acts[acts.length - 1].txt : 'Wejście na stronę';
+    const hist = acts.length ? acts.map(a => '<div style="padding:3px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(a.at || '') + '</span> – ' + escHtml(a.txt || '') + '</div>').join('') : '<em>Brak zdarzeń</em>';
+    const rep = v.visit_count > 1 ? '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + v.visit_count + 'x)</span>' : '<span style="background:rgba(34,197,94,0.18);border:1px solid #22c55e;color:#4ade80;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Nowa</span>';
+    return '<tr style="border-bottom:1px solid rgba(197,155,72,0.25);background:' + (isNew ? 'rgba(220,38,38,0.08)' : 'transparent') + ';">' +
+      '<td style="padding:10px 8px;white-space:nowrap;font-family:monospace;color:#facc15;font-weight:700;">' + escHtml(v.ip_address || v.client_id || '-') + '</td>' +
+      '<td style="padding:10px 8px;white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + '</td>' +
+      '<td style="padding:10px 8px;white-space:nowrap;color:#C8BFB6;font-size:12px;">' + fmtDate(v.last_seen) + '</td>' +
+      '<td style="padding:10px 8px;white-space:nowrap;color:#F9F6F0;">' + escHtml(v.country || '-') + '</td>' +
+      '<td style="padding:10px 8px;white-space:nowrap;color:#F9F6F0;">' + escHtml(v.city || '-') + '</td>' +
+      '<td style="padding:10px 8px;min-width:220px;font-size:12px;color:#ddd;"><details style="cursor:pointer;"><summary style="color:#C59B48;font-weight:700;">' + escHtml(lastAct) + ' (' + acts.length + ')</summary><div style="margin-top:6px;padding:8px;background:#141110;border:1px solid rgba(197,155,72,0.3);border-radius:6px;max-height:140px;overflow-y:auto;">' + hist + '</div></details></td>' +
+    '</tr>';
+  };
+  window._drawVisitBadges = drawVisitBadges;
+
+  window.renderVisitorsHistoryTab = async function() {
+    const mount = document.getElementById('admVisitorsMount');
+    if (!mount || typeof sb === 'undefined') return;
+    mount.innerHTML = '<p style="color:#d4af37;text-align:center;padding:16px;">Wczytywanie rejestru odwiedzin...</p>';
+    const [{ data: st }, { data: logs, error }] = await Promise.all([
+      sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
+      sb.from('visitor_logs').select('*').order('last_seen', { ascending: false }).limit(300)
+    ]);
+    if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
+
+    const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+    const all = logs || [];
+    const newList = all.filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs);
+    const oldList = all.filter(v => (new Date(v.last_seen).getTime() || 0) <= seenTs);
+
+    const col = window._visitorSortCol || 'last_seen', dir = window._visitorSortAsc ? 1 : -1;
+    oldList.sort((a, b) => col === 'last_seen'
+      ? ((new Date(a.last_seen).getTime() || 0) - (new Date(b.last_seen).getTime() || 0)) * dir
+      : String(a[col] || '').toLowerCase().localeCompare(String(b[col] || '').toLowerCase(), 'pl') * dir);
+
+    const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;cursor:pointer;white-space:nowrap;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
+    const thead = '<thead><tr style="background:#141110;">' + th('ip_address', 'IP') + th('client_name', 'Nazwa (z opinii)') + th('last_seen', 'Data i godzina') + th('country', 'Państwo') + th('city', 'Miasto') + '<th style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;">Zachowanie</th></tr></thead>';
+
+    mount.innerHTML =
+      '<div style="background:#1e1916;border:1px solid ' + (newList.length ? '#ef4444' : 'rgba(197,155,72,0.4)') + ';border-radius:12px;padding:14px;margin-bottom:18px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+          '<h4 style="color:#facc15;margin:0;">🆕 Nowe i ponowne odwiedziny (' + newList.length + ')</h4>' +
+          (newList.length ? '<button type="button" onclick="markVisitsAsSeen()" class="btn-card btn-card-gold" style="padding:8px 14px;font-size:13px;cursor:pointer;">✅ Zapoznałem się (przenieś do starej listy)</button>' : '') +
+        '</div>' +
+        (newList.length ? '<div style="overflow-x:auto;max-height:280px;border:1px solid rgba(197,155,72,0.3);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + newList.map(v => window._renderVisitorRow(v, true)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
+      '</div>' +
+      '<details open style="background:#1e1916;border:1px solid #C59B48;border-radius:12px;padding:14px;">' +
+        '<summary style="color:#C59B48;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:10px;">📋 Lista zapoznanych odwiedzin (' + oldList.length + ') — kliknij nagłówek kolumny, aby sortować</summary>' +
+        (oldList.length ? '<div style="overflow-x:auto;overflow-y:auto;max-height:420px;border:1px solid rgba(197,155,72,0.35);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + oldList.map(v => window._renderVisitorRow(v, false)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:6px 0 0;">Lista jest jeszcze pusta.</p>') +
+      '</details>';
+    window._drawVisitBadges?.(newList.length);
+  };
+
+  const origLoadStats = window.loadAdminStats;
+  window.loadAdminStats = async function() {
+    await origLoadStats?.();
+    const statsBox = document.getElementById('admStatsBox');
+    if (!statsBox) return;
+    if (!document.getElementById('jagaStatsSubNav')) {
+      statsBox.insertAdjacentHTML('beforebegin',
+        '<div id="jagaStatsSubNav" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">' +
+          '<button type="button" id="jagaSummarySubTabBtn" class="btn-card btn-card-gold" style="padding:9px 16px;font-size:13px;cursor:pointer;">📊 Podsumowanie</button>' +
+          '<button type="button" id="jagaVisitorsSubTabBtn" class="btn-card btn-card-outline" style="padding:9px 16px;font-size:13px;cursor:pointer;">👥 Historia odwiedzających</button>' +
+        '</div><div id="admVisitorsMount" style="display:none;"></div>');
+      const sumB = document.getElementById('jagaSummarySubTabBtn'), visB = document.getElementById('jagaVisitorsSubTabBtn'), visM = document.getElementById('admVisitorsMount');
+      sumB.onclick = () => { statsBox.style.display = 'block'; visM.style.display = 'none'; sumB.className = 'btn-card btn-card-gold'; visB.className = 'btn-card btn-card-outline'; };
+      visB.onclick = async () => { statsBox.style.display = 'none'; visM.style.display = 'block'; visB.className = 'btn-card btn-card-gold'; sumB.className = 'btn-card btn-card-outline'; await window.renderVisitorsHistoryTab(); };
+    }
+    await window.checkUnreadVisitsBadge();
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(window.checkUnreadVisitsBadge, 700), { once: true });
+  else setTimeout(window.checkUnreadVisitsBadge, 700);
+})();
 
