@@ -1,4 +1,4 @@
-window.currentAlbum = 'Ogólny';
+﻿window.currentAlbum = 'Ogólny';
 
 window.renderAlbum = function() {
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
@@ -2011,117 +2011,153 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === CZYSTA OBSŁUGA WSTECZ (ZAMYKA LIGHTBOX + COFA PO ZAKŁADKACH DO GŁÓWNEJ) ===
-(function(){
-  if(window._jagaBackV10)return; window._jagaBackV10=true;
-  localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
+// === JEDEN SPÓJNY SYSTEM COFANIA (SPA + PWA + LIGHTBOX) ===
+(function() {
+  if (window._jagaUnifiedHistoryV11) return;
+  window._jagaUnifiedHistoryV11 = true;
 
-  const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-block'):'none','important');if(li)li.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-flex'):'none','important');};
-  window.addEventListener('load',hideAdm);
+  localStorage.removeItem('jaga_adm_dev');
+  window._jagaAdminUnlockedInTab = false;
 
-  const page=()=>document.querySelector('.page-view.active')?.id.replace('page-','')||'home';
+  const hideAdm = async () => {
+    const b = document.getElementById('nav-admin'), li = b ? b.closest('li') : null;
+    if (!b) return;
+    let ok = false;
+    try { const { data } = await sb.auth.getSession(); ok = !!(data && data.session); } catch (e) {}
+    const s = ok || window._jagaAdminUnlockedInTab;
+    const isPh = !!(window.isRealTouchPhone && window.isRealTouchPhone());
+    b.style.setProperty('display', s ? (isPh ? 'flex' : 'inline-block') : 'none', 'important');
+    if (li) li.style.setProperty('display', s ? (isPh ? 'flex' : 'inline-flex') : 'none', 'important');
+  };
+  window.addEventListener('load', hideAdm);
 
-  window.syncTopBackButton=function(activePageId){
-    const navWrap=document.querySelector('header .nav-wrapper');
-    let btn=document.getElementById('btnBackTop');
-    if(!btn && navWrap){
-      navWrap.insertAdjacentHTML('afterbegin','<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');
-      btn=document.getElementById('btnBackTop');
-    }
-    const cur=activePageId || page();
-    const isHome=(cur==='home');
-    const isPhone=!!(window.isRealTouchPhone && window.isRealTouchPhone());
-
-    if(isPhone){
-      if(btn) btn.style.setProperty('display','none','important');
-      return;
-    }
-    if(!btn)return;
-    btn.textContent='← Wróć';
-    if(isHome){
-      btn.style.setProperty('display','none','important');
-    }else{
-      if(btn.parentElement!==document.body) document.body.appendChild(btn);
-      btn.style.setProperty('display','inline-flex','important');
-      btn.style.setProperty('position','fixed','important');
-      btn.style.setProperty('top','86px','important');
-      btn.style.setProperty('left','24px','important');
-      btn.style.setProperty('z-index','1100','important');
-      btn.style.setProperty('visibility','visible','important');
-      btn.style.setProperty('opacity','1','important');
-    }
+  const getActivePage = () => (document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
+  const normalizePage = (id) => {
+    const clean = String(id || '').replace(/^#?(page-)?/, '').trim();
+    return document.getElementById('page-' + clean) ? clean : 'home';
   };
 
-  const draw=(id)=>{
-    const k=document.getElementById('page-'+id)?id:'home';
-    document.querySelectorAll('.page-view').forEach(s=>s.classList.toggle('active',s.id==='page-'+k));
-    window.scrollTo(0,0);
+  window.syncTopBackButton = function(activePageId) {
+    const navWrap = document.querySelector('header .nav-wrapper');
+    let btn = document.getElementById('btnBackTop');
+    if (!btn && navWrap) {
+      navWrap.insertAdjacentHTML('afterbegin', '<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');
+      btn = document.getElementById('btnBackTop');
+    }
+    const cur = normalizePage(activePageId || getActivePage());
+    const isPhone = !!(window.isRealTouchPhone && window.isRealTouchPhone());
+    if (isPhone || cur === 'home') {
+      if (btn) btn.style.setProperty('display', 'none', 'important');
+      return;
+    }
+    if (!btn) return;
+    btn.textContent = '← Wróć';
+    if (btn.parentElement !== document.body) document.body.appendChild(btn);
+    btn.style.cssText = 'display:inline-flex!important;position:fixed!important;top:86px!important;left:24px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;';
+  };
+
+  const renderView = (id) => {
+    const k = normalizePage(id);
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + k));
+    window.scrollTo(0, 0);
     window.syncTopBackButton(k);
     window.syncActiveNavLink?.(k);
-    if(k==='opinie')window.loadReviews?.();
-    if(k==='album')window.renderAlbum?.();
+    if (k === 'opinie') window.loadReviews?.();
+    if (k === 'album') window.renderAlbum?.();
   };
 
-  try{ history.replaceState({p:page()},'',page()==='home'?location.pathname:'#'+page()); }catch(x){}
+  const initPage = normalizePage(location.hash);
+  try {
+    history.replaceState({ jagaSPA: true, p: 'home', zoom: false }, '', location.pathname + location.search);
+    if (initPage !== 'home') {
+      history.pushState({ jagaSPA: true, p: initPage, zoom: false }, '', '#' + initPage);
+    }
+    renderView(initPage);
+  } catch (e) {}
 
-  window.showPage=(id)=>{
-    const n=document.getElementById('page-'+id)?id:'home', c=page();
-    draw(n);
-    if(n!==c){
-      try{ history.pushState({p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
+  window.showPage = function(id) {
+    if (document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
+    const target = normalizePage(id), current = getActivePage();
+    renderView(target);
+    if (target !== current) {
+      try {
+        history.pushState({ jagaSPA: true, p: target, zoom: false }, '', target === 'home' ? (location.pathname + location.search) : ('#' + target));
+      } catch (e) {}
     }
   };
 
-  window.addEventListener('popstate',(e)=>{
-    const zoom=document.getElementById('jagaZoomOverlay');
-    if(zoom){
+  const origOpen = window.openLightbox;
+  window.openLightbox = function(i) {
+    const wasOpen = !!document.getElementById('jagaZoomOverlay');
+    origOpen?.(i);
+    if (!wasOpen && document.getElementById('jagaZoomOverlay')) {
+      try {
+        const cur = getActivePage();
+        history.pushState({ jagaSPA: true, p: cur, zoom: true }, '', cur === 'home' ? (location.pathname + location.search) : ('#' + cur));
+      } catch (e) {}
+    }
+  };
+
+  const origClose = window.closeJagaFeed;
+  window.closeJagaFeed = function(fromPop) {
+    const wasOpen = !!document.getElementById('jagaZoomOverlay');
+    origClose?.();
+    if (wasOpen && !fromPop && history.state?.zoom) {
+      try { history.back(); } catch (e) {}
+    }
+  };
+
+  window.addEventListener('popstate', (e) => {
+    if (document.getElementById('jagaZoomOverlay')) {
       e.stopImmediatePropagation();
-      window.closeJagaFeed?.();
-      try{ history.pushState({p:page()},'',page()==='home'?location.pathname:'#'+page()); }catch(x){}
+      origClose?.();
       return;
     }
-    const c=page();
-    const target=e.state?.p || (c!=='home' ? 'home' : null);
-    if(target && target!==c){
+    const current = getActivePage();
+    const target = e.state?.p ? normalizePage(e.state.p) : (location.hash ? normalizePage(location.hash) : 'home');
+    if (target !== current) {
       e.stopImmediatePropagation();
-      draw(target);
+      renderView(target);
     }
-  },true);
+  }, true);
 
-  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
-  window.addEventListener('load',()=>window.syncTopBackButton());
+  window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
+  window.addEventListener('load', () => window.syncTopBackButton());
 
-  const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-  const paint=()=>{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b=>{const m=(b.getAttribute('onclick')||'').match(/likeReview\((\d+)\)/);if(!m)return;const id=Number(m[1]),r=(window._allReviews||[]).find(x=>Number(x.id)===id),ok=l.includes(id),cnt=r?Number(r.likes||0):Number((b.textContent||'').replace(/\D/g,'')||0);b.setAttribute('onfocus','this.blur()');b.style.cssText='background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:'+(ok?'#facc15':'#5C524B')+';';b.innerHTML=svg(ok)+'<span>'+cnt+'</span>';});};
-  const prev=window.loadReviews; window.loadReviews=async function(){if(typeof prev==='function')await prev();paint();};
-  const busy=new Set();
-  window.likeReview=async function(raw){const id=Number(raw);if(!id||busy.has(id)||typeof sb==='undefined')return;const r=(window._allReviews||[]).find(x=>Number(x.id)===id);if(!r)return;busy.add(id);try{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}const had=l.includes(id),old=Number(r.likes||0);l=had?l.filter(x=>x!==id):[...l,id];localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=had?Math.max(0,old-1):old+1;paint();const{error}=await sb.rpc(had?'unlike_review':'like_review',{r_id:id});if(error){l=had?[...l,id]:l.filter(x=>x!==id);localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=old;paint();}}finally{setTimeout(()=>busy.delete(id),300);}};
-  const prevUn=window.unlockAdminBtn; window.unlockAdminBtn=function(){window._jagaAdminUnlockedInTab=true;if(typeof prevUn==='function')prevUn();window.cleanHeaderAndLayout?.();};
+  const svg = (ok) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (ok ? '#facc15' : '#8a827a') + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  const paint = () => {
+    let l = []; try { l = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (x) {}
+    document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b => {
+      const m = (b.getAttribute('onclick') || '').match(/likeReview\((\d+)\)/);
+      if (!m) return;
+      const id = Number(m[1]), r = (window._allReviews || []).find(x => Number(x.id) === id), ok = l.includes(id);
+      const cnt = r ? Number(r.likes || 0) : Number((b.textContent || '').replace(/\D/g, '') || 0);
+      b.setAttribute('onfocus', 'this.blur()');
+      b.style.cssText = 'background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:' + (ok ? '#facc15' : '#5C524B') + ';';
+      b.innerHTML = svg(ok) + '<span>' + cnt + '</span>';
+    });
+  };
+  const prev = window.loadReviews;
+  window.loadReviews = async function() { await prev?.(); paint(); };
+  const busy = new Set();
+  window.likeReview = async function(raw) {
+    const id = Number(raw);
+    if (!id || busy.has(id) || typeof sb === 'undefined') return;
+    const r = (window._allReviews || []).find(x => Number(x.id) === id);
+    if (!r) return;
+    busy.add(id);
+    try {
+      let l = []; try { l = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (x) {}
+      const had = l.includes(id), old = Number(r.likes || 0);
+      l = had ? l.filter(x => x !== id) : [...l, id];
+      localStorage.setItem('jaga_liked_reviews', JSON.stringify(l));
+      r.likes = had ? Math.max(0, old - 1) : old + 1;
+      paint();
+      const { error } = await sb.rpc(had ? 'unlike_review' : 'like_review', { r_id: id });
+      if (error) { l = had ? [...l, id] : l.filter(x => x !== id); localStorage.setItem('jaga_liked_reviews', JSON.stringify(l)); r.likes = old; paint(); }
+    } finally { setTimeout(() => busy.delete(id), 300); }
+  };
+  const prevUn = window.unlockAdminBtn;
+  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; prevUn?.(); window.cleanHeaderAndLayout?.(); };
 })();
 
-// === POWIĘKSZONE ZDJĘCIE (LIGHTBOX): ZAMYKANIE PRZYCISKIEM WSTECZ BEZ COFANIA Z ALBUMU ===
-(function(){
-  if(window._jagaZoomBackHook)return; window._jagaZoomBackHook=true;
-  const origOpen=window.openLightbox;
-  window.openLightbox=function(i){
-    const hadZoom=!!document.getElementById('jagaZoomOverlay');
-    if(typeof origOpen==='function') origOpen(i);
-    if(!hadZoom && document.getElementById('jagaZoomOverlay')){
-      try{ history.pushState({p:'album',jagaZoom:true},'',location.hash||'#album'); }catch(x){}
-    }
-  };
-  const origClose=window.closeJagaFeed;
-  window.closeJagaFeed=function(fromPop){
-    const hadZoom=!!document.getElementById('jagaZoomOverlay');
-    if(typeof origClose==='function') origClose();
-    if(hadZoom && !fromPop && history.state && history.state.jagaZoom){
-      try{ history.back(); }catch(x){}
-    }
-  };
-  window.addEventListener('popstate',(e)=>{
-    if(document.getElementById('jagaZoomOverlay')){
-      e.stopImmediatePropagation();
-      window.closeJagaFeed(true);
-    }
-  },true);
-})();
