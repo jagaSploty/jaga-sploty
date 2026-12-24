@@ -1003,6 +1003,8 @@ window.trackSiteStats = async function() {
     const inContact = !!el.closest('#page-kontakt, #page-zamowienia');
     if (href.startsWith('tel:') || href.startsWith('sms:') || href.startsWith('mailto:') || href.includes('wa.me') || href.includes('whatsapp') || (inContact && (el.type === 'submit' || el.classList.contains('btn-submit')))) {
       window.recordAdminContact(false);
+    const cType = href.startsWith('tel:') ? 'Telefon' : href.startsWith('sms:') ? 'SMS' : href.startsWith('mailto:') ? 'E-mail' : (href.includes('wa.me') || href.includes('whatsapp')) ? 'WhatsApp' : 'Formularz kontaktowy';
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + cType + ')', '', false, true);
     }
   }, { capture: true, passive: true });
 });
@@ -2279,7 +2281,7 @@ window.syncTopBackButton = function(activePageId) {
     return window._jagaGeoCache;
   };
 
-  window.recordVisitorActivity = async function(actionText, explicitName, isNewVisit) {
+  window.recordVisitorActivity = async function(actionText, explicitName, isNewVisit, isContact) {
     if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
     try {
       const { data: sess } = await sb.auth.getSession();
@@ -2290,7 +2292,7 @@ window.syncTopBackButton = function(activePageId) {
       const savedName = explicitName || (localStorage.getItem('jaga_saved_author_name') || '').trim();
       await sb.rpc('jaga_log_visitor_event', {
         p_key: key, p_ip: geo.ip || '', p_cid: cid, p_name: savedName || '',
-        p_city: geo.city || '', p_country: geo.country || '', p_action: actionText || '', p_is_new_visit: !!isNewVisit
+        p_city: geo.city || '', p_country: geo.country || '', p_action: actionText || '', p_is_new_visit: !!isNewVisit, p_is_contact: !!isContact
       });
     } catch (x) {}
   };
@@ -2506,7 +2508,7 @@ window.syncTopBackButton = function(activePageId) {
       : String(a[col] || '').toLowerCase().localeCompare(String(b[col] || '').toLowerCase(), 'pl') * dir);
 
     const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;cursor:pointer;white-space:nowrap;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
-    const thead = '<thead><tr style="background:#141110;">' + th('ip_address', 'IP') + th('client_name', 'Nazwa (z opinii)') + th('last_seen', 'Data i godzina') + th('country', 'Państwo') + th('city', 'Miasto') + '<th style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;">Zachowanie</th></tr></thead>';
+    const thead = '<thead><tr style="background:#141110;">' + th('ip_address', 'IP') + th('client_name', 'Nazwa (z opinii)') + th('last_seen', 'Data i godzina') + th('country', 'Państwo') + th('city', 'Miasto') + '<th style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;">Zachowanie</th>' + th('contact_clicks', 'Kontakt') + '</tr></thead>';
 
     mount.innerHTML =
       '<div style="background:#1e1916;border:1px solid ' + (newList.length ? '#ef4444' : 'rgba(197,155,72,0.4)') + ';border-radius:12px;padding:14px;margin-bottom:18px;">' +
@@ -2546,4 +2548,6 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
+
 
