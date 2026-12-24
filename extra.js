@@ -705,7 +705,7 @@ window.cleanHeaderAndLayout = function() {
   const admLi = admBtn ? admBtn.closest('li') : null;
   const isAdminVisible = !!(admBtn && (
     false ||
-    location.hash === '#admin' ||
+    location.hash === '#admin' || window._jagaAdminUnlockedInTab ||
     admBtn.style.display === 'inline-block' ||
     admBtn.style.display === 'flex'
   ));
@@ -1816,7 +1816,7 @@ window.syncAdminNavVisibility = async function() {
   }
 
   if (location.hash === '#admin') {
-    window._jagaAdminUnlockedInTab = true;
+    window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok');
   }
 
   const shouldShow = isLogged || window._jagaAdminUnlockedInTab;
@@ -1840,7 +1840,7 @@ window.syncAdminNavVisibility = async function() {
 
     if (tapCount >= 5) {
       tapCount = 0;
-      window._jagaAdminUnlockedInTab = true;
+      window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok');
       window.syncAdminNavVisibility();
       if (typeof showPage === 'function') showPage('admin');
     }
@@ -2185,6 +2185,7 @@ window.syncTopBackButton = function(activePageId) {
     } finally { setTimeout(() => busy.delete(id), 300); }
   };
   const prevUn = window.unlockAdminBtn;
-  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; prevUn?.(); setAdm(true); };
+  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
+
 
