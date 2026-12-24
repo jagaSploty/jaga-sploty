@@ -850,24 +850,25 @@ html.is-desktop header .nav-links a {
 }
 
 /* === JAGA DESKTOP HERO FILL === */
-html.is-desktop #page-home .card-image,
-html.is-desktop #page-home .hero-image,
-html.is-desktop .business-card .card-image,
-html.is-desktop .business-card div:has(> img[src*="hero-sploty"]) {
+html.is-desktop #page-home.active .hero-image-box {
   display: block !important;
   padding: 0 !important;
   overflow: hidden !important;
 }
-html.is-desktop #page-home img[src*="hero-sploty"],
-html.is-desktop .business-card img[src*="hero-sploty"] {
+html.is-desktop #page-home.active .hero-image-box img {
+  position: static !important;
   width: 100% !important;
   max-width: none !important;
   height: 100% !important;
   min-height: 100% !important;
-  object-fit: cover !important;
-  object-position: center center !important;
+  object-fit: fill !important;
   margin: 0 !important;
   display: block !important;
+}
+/* Natychmiastowe ukrycie przycisku Albumu wewnątrz karty na telefonie (bez skoku po załadowaniu JS) */
+html.is-phone #page-home a[onclick*="showPage('album')"],
+html.is-phone #page-home button[onclick*="showPage('album')"] {
+  display: none !important;
 }
 /* === END JAGA DESKTOP HERO FILL === */
 

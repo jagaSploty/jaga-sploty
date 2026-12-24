@@ -1,6 +1,14 @@
 ﻿<!DOCTYPE html>
 <html lang="pl">
 <head>
+<script id="jaga-head-device">
+(function(){
+  var ph = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  var r = document.documentElement;
+  r.classList.remove('is-phone', 'is-desktop');
+  r.classList.add(ph ? 'is-phone' : 'is-desktop');
+})();
+</script>
     <meta name="robots" content="index, follow">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,7 +21,7 @@
   r.classList.toggle('is-desktop', !isPh);
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=202612240638">
+<link rel="stylesheet" href="style.css?v=202612241056">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -54,6 +62,14 @@
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
 <header>
+<script id="jaga-head-device">
+(function(){
+  var ph = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  var r = document.documentElement;
+  r.classList.remove('is-phone', 'is-desktop');
+  r.classList.add(ph ? 'is-phone' : 'is-desktop');
+})();
+</script>
     <div class="container nav-wrapper">
         <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
         <ul class="nav-links">
@@ -335,14 +351,16 @@ function getFormData() {
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612240638"></script>
-<script src="extra.js?v=202612240638"></script>
+<script src="cloud.js?v=202612241056"></script>
+<script src="extra.js?v=202612241056"></script>
 
   
 
   
 </body>
 </html>
+
+
 
 
 
