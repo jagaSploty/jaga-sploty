@@ -2013,8 +2013,9 @@ window.syncTopBackButton = function(activePageId) {
 
 // === TELEFON: PRZYCISK WYJDŹ NA GŁÓWNEJ + WSTECZ COFA Z PODSTRON I PORUSZA WYJDŹ ===
 (function(){
-  if(window._jagaExitBtnV6)return; window._jagaExitBtnV6=true;
+  if(window._jagaExitBtnV7)return; window._jagaExitBtnV7=true;
   localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
+  let intentionalExit=false;
 
   const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-block'):'none','important');if(li)li.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-flex'):'none','important');};
   window.addEventListener('load',hideAdm);
@@ -2022,12 +2023,12 @@ window.syncTopBackButton = function(activePageId) {
   const page=()=>document.querySelector('.page-view.active')?.id.replace('page-','')||'home';
 
   window.exitJagaApp=function(){
+    intentionalExit=true;
     try{ window.close(); }catch(x){}
     setTimeout(()=>{
-      try{ location.replace('about:blank'); }catch(e){
-        document.body.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#141110;color:#C59B48;font-family:sans-serif;text-align:center;padding:24px;"><h2>Aplikacja Jaga-Studio Splotów została zamknięta.<br><small style="color:#aaa;font-size:14px;">Możesz teraz zamknąć tę kartę.</small></h2></div>';
-      }
-    }, 120);
+      const steps = history.length > 1 ? -(history.length - 1) : -1;
+      try{ history.go(steps); }catch(e){ history.back(); }
+    }, 80);
   };
 
   function ensureExitButton(){
@@ -2070,7 +2071,6 @@ window.syncTopBackButton = function(activePageId) {
       return;
     }
 
-    // Laptop: ukryj Wyjdz, pokaz Wroc na podstronach
     if(ex) ex.style.setProperty('display','none','important');
     if(!btn)return;
     btn.textContent='← Wróć';
@@ -2089,7 +2089,12 @@ window.syncTopBackButton = function(activePageId) {
   };
 
   const lockHome=()=>{
-    try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
+    if(intentionalExit)return;
+    try{
+      if(!history.state || !history.state.jagaLock){
+        history.pushState({jagaLock:true,p:'home'},'',location.pathname);
+      }
+    }catch(x){}
   };
 
   const draw=(id)=>{
@@ -2110,24 +2115,26 @@ window.syncTopBackButton = function(activePageId) {
     }
   };
 
-  lockHome();
-  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
-  window.addEventListener('load',()=>window.syncTopBackButton());
+  window.addEventListener('DOMContentLoaded',()=>{ lockHome(); window.syncTopBackButton(); });
+  window.addEventListener('load',()=>{ lockHome(); window.syncTopBackButton(); });
 
   ['touchstart','pointerdown','click'].forEach(ev=>document.addEventListener(ev,()=>{
-    if(page()==='home' && (!history.state || !history.state.jagaLock)) lockHome();
+    if(page()==='home' && !intentionalExit) lockHome();
   },{passive:true,capture:true}));
 
   window.addEventListener('popstate',(e)=>{
+    if(intentionalExit)return;
     e.stopImmediatePropagation();
     const c=page(), p=e.state?.p;
     if(c!=='home'){
       const t=(p&&p!==c)?p:'home';
       draw(t);
-      if(t==='home') lockHome();
+      if(t==='home'){
+        try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
+      }
       return;
     }
-    lockHome();
+    try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
     animateExitBtn();
   },true);
 
