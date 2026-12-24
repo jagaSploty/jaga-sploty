@@ -2182,89 +2182,165 @@ window.syncTopBackButton = function(activePageId) {
   }, true);
 })();
 
-// === PAMIĘĆ NAZWY KLIENTKI PO JAGA_CLIENT_ID ===
+// === PAMIĘĆ NAZWY KLIENTKI + LICZNIK NIEPRZECZYTANYCH OPINII ===
 (function(){
-  if (window._jagaAuthorIdentityLock) return;
-  window._jagaAuthorIdentityLock = true;
+  if (window._jagaSocialV21) return;
+  window._jagaSocialV21 = true;
 
   window.getLockedClientAuthorName = async function() {
-    let saved = (localStorage.getItem('jaga_saved_author_name') || '').trim();
-    if (saved) return saved;
-
-    // Próba odzyskania nazwy z dotychczasowych opinii przypisanych do tego urządzenia (client_id)
-    const cid = typeof window.getJagaClientId === 'function' ? window.getJagaClientId() : '';
-    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
-    const fromCache = (window._allReviews || []).find(r => (cid && r.client_id === cid) || myIds.includes(r.id));
-    if (fromCache && fromCache.author_name) {
-      saved = fromCache.author_name.trim();
-      localStorage.setItem('jaga_saved_author_name', saved);
-      return saved;
+    if (typeof sb !== 'undefined') {
+      try { const { data } = await sb.auth.getSession(); if (data?.session) return ''; } catch (x) {}
     }
-
+    let s = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    if (s) return s;
+    const cid = window.getJagaClientId?.() || '';
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const hit = (window._allReviews || []).find(r => (cid && r.client_id === cid) || myIds.includes(r.id));
+    if (hit?.author_name) { s = hit.author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
     if (cid && typeof sb !== 'undefined') {
       try {
         const { data } = await sb.from('reviews').select('author_name').eq('client_id', cid).order('created_at', { ascending: true }).limit(1);
-        if (data && data.length && data[0].author_name) {
-          saved = data[0].author_name.trim();
-          localStorage.setItem('jaga_saved_author_name', saved);
-          return saved;
-        }
-      } catch (err) {}
+        if (data?.[0]?.author_name) { s = data[0].author_name.trim(); localStorage.setItem('jaga_saved_author_name', s); return s; }
+      } catch (x) {}
     }
     return '';
   };
 
   window.applyAuthorLockToForm = async function() {
-    const inp = document.getElementById('revAuthor');
-    if (!inp) return;
-    const lockedName = await window.getLockedClientAuthorName();
+    const inp = document.getElementById('revAuthor'); if (!inp) return;
+    const locked = await window.getLockedClientAuthorName();
     let hint = document.getElementById('revAuthorLockHint');
-
-    if (lockedName) {
-      inp.value = lockedName;
-      inp.readOnly = true;
-      inp.style.setProperty('opacity', '0.82', 'important');
-      inp.style.setProperty('cursor', 'not-allowed', 'important');
-      inp.style.setProperty('border-color', 'rgba(197,155,72,0.75)', 'important');
-      if (!hint) {
-        inp.insertAdjacentHTML('afterend', '<div id="revAuthorLockHint" style="font-size:11px;color:#C59B48;margin:-6px 0 10px 2px;">🔒 Nazwa przypisana do Twojego urządzenia (ID klienta)</div>');
-      }
+    if (locked) {
+      inp.value = locked; inp.readOnly = true; inp.style.opacity = '0.82'; inp.style.cursor = 'not-allowed';
+      if (!hint) inp.insertAdjacentHTML('afterend', '<div id="revAuthorLockHint" style="font-size:11px;color:#C59B48;margin:-6px 0 10px 2px;">🔒 Nazwa przypisana do Twojego urządzenia</div>');
     } else {
-      inp.readOnly = false;
-      inp.style.removeProperty('opacity');
-      inp.style.removeProperty('cursor');
-      if (hint) hint.remove();
+      inp.readOnly = false; inp.style.opacity = ''; inp.style.cursor = ''; if (hint) hint.remove();
     }
   };
 
-  // Podpięcie pod otwarcie formularza opinii
-  const origToggleForAuthor = window.toggleReviewForm;
-  window.toggleReviewForm = function(editId) {
-    if (typeof origToggleForAuthor === 'function') origToggleForAuthor(editId);
-    window.applyAuthorLockToForm();
-  };
+  const oTog = window.toggleReviewForm;
+  window.toggleReviewForm = function(id) { oTog?.(id); window.applyAuthorLockToForm(); };
 
-  // Wymuszenie zapamiętanej nazwy przy wysyłaniu oraz zapis pierwszej wpisanej nazwy
-  const origSubmitForAuthor = window.submitReview;
+  const oSub = window.submitReview;
   window.submitReview = async function() {
     const inp = document.getElementById('revAuthor');
-    const lockedName = await window.getLockedClientAuthorName();
-    const typedName = (inp?.value || '').trim();
-
-    if (lockedName && inp) {
-      inp.value = lockedName;
-    }
-
-    await origSubmitForAuthor?.();
-
-    // Po udanym dodaniu pierwszej opinii zapisujemy nazwę na stałe dla tego client_id
-    if (!lockedName && typedName) {
-      const cid = typeof window.getJagaClientId === 'function' ? window.getJagaClientId() : '';
-      const exists = (window._allReviews || []).some(r => (cid && r.client_id === cid) || r.author_name === typedName);
-      if (exists) {
-        localStorage.setItem('jaga_saved_author_name', typedName);
-      }
+    const locked = await window.getLockedClientAuthorName();
+    const typed = (inp?.value || '').trim();
+    if (locked && inp) inp.value = locked;
+    await oSub?.();
+    if (!locked && typed) {
+      const cid = window.getJagaClientId?.() || '';
+      if ((window._allReviews || []).some(r => (cid && r.client_id === cid) || r.author_name === typed)) localStorage.setItem('jaga_saved_author_name', typed);
     }
   };
+
+  const oRep = window.replyToReview;
+  window.replyToReview = async function(id, isCl) {
+    await oRep?.(id, isCl);
+    const rev = (window._allReviews || []).find(x => x.id === id);
+    if (!rev?.admin_reply) return;
+    try {
+      const a = JSON.parse(rev.admin_reply);
+      if (Array.isArray(a) && a.length && !a[a.length - 1].ts) {
+        a[a.length - 1].ts = Date.now();
+        const ser = JSON.stringify(a);
+        await sb.from('reviews').update({ admin_reply: ser }).eq('id', id);
+        rev.admin_reply = ser;
+      }
+    } catch (x) {}
+  };
+
+  const drawBadges = (cnt) => {
+    document.querySelectorAll('.jaga-unread-pill').forEach(x => x.remove());
+    if (!cnt || cnt <= 0) return;
+    const pill = '<span class="jaga-unread-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+    document.getElementById('nav-opinie')?.insertAdjacentHTML('beforeend', pill);
+    const hBtn = document.getElementById('homeBtnOpinie');
+    if (hBtn) (hBtn.querySelector('span') || hBtn).insertAdjacentHTML('beforeend', pill);
+  };
+
+  window.checkUnreadReviewsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    if (document.getElementById('page-opinie')?.classList.contains('active')) {
+      localStorage.setItem('jaga_opinie_last_seen', String(Date.now())); drawBadges(0); return;
+    }
+    try {
+      const [{ data: sess }, { data: revs }] = await Promise.all([
+        sb.auth.getSession(),
+        sb.from('reviews').select('id, created_at, admin_reply, client_id').eq('is_spam', false)
+      ]);
+      const isAdm = !!sess?.session, seen = Number(localStorage.getItem('jaga_opinie_last_seen') || 0);
+      let u = 0;
+      if (isAdm) {
+        (revs || []).forEach(r => {
+          const cTs = new Date(r.created_at).getTime() || 0;
+          const th = window.parseReviewThread?.(r.admin_reply) || [];
+          const lm = th[th.length - 1];
+          if (cTs > seen || (lm && lm.role === 'client' && Number(lm.ts || 0) > seen)) u++;
+        });
+      } else {
+        const cid = window.getJagaClientId?.() || '', myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+        (revs || []).filter(r => (cid && r.client_id === cid) || myIds.includes(r.id)).forEach(r => {
+          const th = window.parseReviewThread?.(r.admin_reply) || [];
+          const lm = th[th.length - 1];
+          if (lm && lm.role === 'admin' && (!seen || Number(lm.ts || 0) > seen)) u++;
+        });
+      }
+      drawBadges(u);
+    } catch (x) {}
+  };
+
+  const oLoad = window.loadReviews;
+  window.loadReviews = async function() {
+    await oLoad?.();
+    if (document.getElementById('page-opinie')?.classList.contains('active')) {
+      localStorage.setItem('jaga_opinie_last_seen', String(Date.now())); drawBadges(0);
+    }
+  };
+  window.addEventListener('hashchange', window.checkUnreadReviewsBadge);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.checkUnreadReviewsBadge, { once: true });
+  else window.checkUnreadReviewsBadge();
 })();
+
+// === AKTYWNI KLIENCI NA ŻYWO (TYLKO DLA ADMINA NA WIZYTÓWCE) ===
+(function(){
+  if (window._jagaPresenceV21) return;
+  window._jagaPresenceV21 = true;
+
+  const initLive = async () => {
+    if (typeof sb === 'undefined') return;
+    const { data: sess } = await sb.auth.getSession();
+    const isAdm = !!sess?.session;
+    const isOwner = isAdm || !!window.isOwnerDeviceExcluded?.();
+    const cid = window.getJagaClientId?.() || ('v-' + Math.random().toString(36).slice(2, 8));
+
+    const drawLive = (cnt) => {
+      let box = document.getElementById('jagaLiveVisitorsBox');
+      let admNow = isAdm; try { admNow = document.documentElement.classList.contains("jaga-adm-ok") && Object.keys(localStorage).some(k => k.includes("auth-token")); } catch(x) {} if (!admNow) { box?.remove(); return; }
+      const card = document.querySelector('#page-home .business-card');
+      if (!card) return;
+      if (!box) {
+        card.insertAdjacentHTML('afterbegin',
+          '<div id="jagaLiveVisitorsBox" style="align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:4px;">' +
+            '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span>' +
+            '<span>Klienci aktywni teraz: <strong id="jagaLiveVisitorsCount" style="color:#fff;font-size:14px;">0</strong></span>' +
+          '</div>'
+        );
+      }
+      const n = document.getElementById('jagaLiveVisitorsCount');
+      if (n) n.textContent = String(cnt);
+    };
+
+    const ch = sb.channel('jaga-studio-live-users', { config: { presence: { key: cid } } });
+    ch.on('presence', { event: 'sync' }, () => {
+      const st = ch.presenceState() || {};
+      drawLive(Object.values(st).flat().filter(u => !u.is_owner).length);
+    });
+    ch.subscribe(async (s) => { if (s === 'SUBSCRIBED') await ch.track({ is_owner: isOwner, online_at: Date.now() }); });
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initLive, { once: true });
+  else initLive();
+})();
+
 
