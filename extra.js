@@ -2013,23 +2013,31 @@ window.syncTopBackButton = function(activePageId) {
 
 // === JEDEN SPÓJNY SYSTEM COFANIA (SPA + PWA + LIGHTBOX) ===
 (function() {
-  if (window._jagaUnifiedHistoryV11) return;
-  window._jagaUnifiedHistoryV11 = true;
+  if (window._jagaUnifiedHistoryV12) return;
+  window._jagaUnifiedHistoryV12 = true;
 
   localStorage.removeItem('jaga_adm_dev');
   window._jagaAdminUnlockedInTab = false;
 
-  const hideAdm = async () => {
+  const setAdminNavState = (show) => {
+    document.documentElement.classList.toggle('jaga-adm-ok', !!show);
     const b = document.getElementById('nav-admin'), li = b ? b.closest('li') : null;
     if (!b) return;
+    const isPh = !!(window.isRealTouchPhone && window.isRealTouchPhone());
+    b.style.setProperty('display', show ? (isPh ? 'flex' : 'inline-block') : 'none', 'important');
+    if (li) li.style.setProperty('display', show ? (isPh ? 'flex' : 'inline-flex') : 'none', 'important');
+    window.cleanHeaderAndLayout?.();
+  };
+
+  setAdminNavState(false);
+
+  const checkAdmSession = async () => {
     let ok = false;
     try { const { data } = await sb.auth.getSession(); ok = !!(data && data.session); } catch (e) {}
-    const s = ok || window._jagaAdminUnlockedInTab;
-    const isPh = !!(window.isRealTouchPhone && window.isRealTouchPhone());
-    b.style.setProperty('display', s ? (isPh ? 'flex' : 'inline-block') : 'none', 'important');
-    if (li) li.style.setProperty('display', s ? (isPh ? 'flex' : 'inline-flex') : 'none', 'important');
+    setAdminNavState(ok || window._jagaAdminUnlockedInTab);
   };
-  window.addEventListener('load', hideAdm);
+  checkAdmSession();
+  window.addEventListener('load', checkAdmSession);
 
   const getActivePage = () => (document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
   const normalizePage = (id) => {
@@ -2066,16 +2074,15 @@ window.syncTopBackButton = function(activePageId) {
     if (k === 'album') window.renderAlbum?.();
   };
 
-  const initPage = normalizePage(location.hash);
+  // Start aplikacji zawsze z czystym stanem bazowym
+  const startPage = normalizePage(location.hash);
   try {
-    history.replaceState({ jagaSPA: true, p: 'home', zoom: false }, '', location.pathname + location.search);
-    if (initPage !== 'home') {
-      history.pushState({ jagaSPA: true, p: initPage, zoom: false }, '', '#' + initPage);
-    }
-    renderView(initPage);
+    history.replaceState({ jagaSPA: true, p: startPage, zoom: false }, '', startPage === 'home' ? (location.pathname + location.search) : ('#' + startPage));
   } catch (e) {}
+  renderView(startPage);
 
-  window.showPage = function(id) {
+  // Twarde nadpisanie showPage (blokuje też ponowne nadpisanie przez inne skrypty)
+  const appShowPage = function(id) {
     if (document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
     const target = normalizePage(id), current = getActivePage();
     renderView(target);
@@ -2085,7 +2092,9 @@ window.syncTopBackButton = function(activePageId) {
       } catch (e) {}
     }
   };
+  Object.defineProperty(window, 'showPage', { value: appShowPage, writable: true, configurable: true });
 
+  // Lightbox podpięty pod historię
   const origOpen = window.openLightbox;
   window.openLightbox = function(i) {
     const wasOpen = !!document.getElementById('jagaZoomOverlay');
@@ -2107,6 +2116,7 @@ window.syncTopBackButton = function(activePageId) {
     }
   };
 
+  // Centralna obsługa systemowego przycisku Wstecz (Android / PWA / przeglądarka)
   window.addEventListener('popstate', (e) => {
     if (document.getElementById('jagaZoomOverlay')) {
       e.stopImmediatePropagation();
@@ -2114,10 +2124,19 @@ window.syncTopBackButton = function(activePageId) {
       return;
     }
     const current = getActivePage();
-    const target = e.state?.p ? normalizePage(e.state.p) : (location.hash ? normalizePage(location.hash) : 'home');
+    const statePage = e.state?.p ? normalizePage(e.state.p) : null;
+    const hashPage = location.hash ? normalizePage(location.hash) : null;
+    const target = statePage || hashPage || 'home';
+
     if (target !== current) {
       e.stopImmediatePropagation();
       renderView(target);
+    } else if (current !== 'home') {
+      // Gdy PWA wystartowało bezpośrednio z podstrony (brak wcześniejszego wpisu w stosie),
+      // Wstecz ma zawsze przenieść na wizytówkę zamiast zamykać aplikację.
+      e.stopImmediatePropagation();
+      renderView('home');
+      try { history.replaceState({ jagaSPA: true, p: 'home', zoom: false }, '', location.pathname + location.search); } catch (x) {}
     }
   }, true);
 
@@ -2158,6 +2177,6 @@ window.syncTopBackButton = function(activePageId) {
     } finally { setTimeout(() => busy.delete(id), 300); }
   };
   const prevUn = window.unlockAdminBtn;
-  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; prevUn?.(); window.cleanHeaderAndLayout?.(); };
+  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; prevUn?.(); setAdminNavState(true); };
 })();
 
