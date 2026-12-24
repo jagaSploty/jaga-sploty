@@ -704,7 +704,7 @@ window.cleanHeaderAndLayout = function() {
   const admBtn = document.getElementById('nav-admin');
   const admLi = admBtn ? admBtn.closest('li') : null;
   const isAdminVisible = !!(admBtn && (
-    localStorage.getItem('jaga_adm_dev') === '1' ||
+    false ||
     location.hash === '#admin' ||
     admBtn.style.display === 'inline-block' ||
     admBtn.style.display === 'flex'
@@ -727,7 +727,7 @@ window.cleanHeaderAndLayout = function() {
 window.isOwnerDeviceExcluded = function() {
   if (localStorage.getItem('jaga_owner_device') === '0') return false;
   if (localStorage.getItem('jaga_owner_device') === '1') return true;
-  if (localStorage.getItem('jaga_adm_dev') === '1') return true;
+  if (false) return true;
   if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-'))) return true;
   return false;
 };
@@ -1738,10 +1738,10 @@ window.syncAdminNavVisibility = async function() {
 
   const hasHashSecret = (location.hash === '#admin');
   if (hasHashSecret) {
-    localStorage.setItem('jaga_adm_dev', '1');
+    
   }
 
-  const shouldShow = isLogged || hasHashSecret || (localStorage.getItem('jaga_adm_dev') === '1');
+  const shouldShow = isLogged || hasHashSecret || (false);
   admBtn.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-block') : 'none', 'important');
   if (admLi) {
     admLi.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-flex') : 'none', 'important');
@@ -2010,182 +2010,28 @@ window.syncTopBackButton = function(activePageId) {
     btn.style.setProperty('order', '-1', 'important');
   }
 };
-
-// === STABILNA NAWIGACJA WSTECZ (2x WSTECZ NA GŁÓWNEJ) + ŻÓŁTY KCIUK W OPINIACH ===
-(function initBulletproofBackAndLikes() {
-  if (window._jagaBulletproofReady) return;
-  window._jagaBulletproofReady = true;
-
-  let exitArmed = false;
-  let exitTimer = null;
-
-  function getActivePage() {
-    const act = document.querySelector('.page-view.active');
-    return act ? act.id.replace('page-', '') : 'home';
-  }
-
-  function showExitToast() {
-    let t = document.getElementById('jagaBackExitToast');
-    if (!t) {
-      t = document.createElement('div');
-      t.id = 'jagaBackExitToast';
-      t.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#241F1C;color:#facc15;border:1.5px solid #C59B48;padding:13px 22px;border-radius:12px;font-size:14px;font-weight:700;z-index:2147483647;box-shadow:0 12px 30px rgba(0,0,0,0.75);text-align:center;max-width:92vw;pointer-events:none;transition:opacity 0.2s;';
-      document.body.appendChild(t);
-    }
-    t.textContent = 'Naciśnij ponownie Wstecz, aby wyjść ze strony';
-    t.style.opacity = '1';
-    clearTimeout(exitTimer);
-    exitTimer = setTimeout(() => {
-      exitArmed = false;
-      if (t) t.style.opacity = '0';
-    }, 2600);
-  }
-
-  function pushHomeGuardIfNeeded() {
-    if (exitArmed) return;
-    try {
-      if (!history.state || !history.state.jagaGuard) {
-        history.pushState({ jagaGuard: true, jagaPage: 'home' }, '', location.pathname);
-      }
-    } catch (e) {}
-  }
-
-  function renderPageOnly(id) {
-    const target = document.getElementById('page-' + id) ? id : 'home';
-    document.querySelectorAll('.page-view').forEach(sec => {
-      sec.classList.toggle('active', sec.id === 'page-' + target);
-    });
-    window.scrollTo(0, 0);
-    if (typeof window.syncTopBackButton === 'function') window.syncTopBackButton(target);
-    if (typeof window.syncActiveNavLink === 'function') window.syncActiveNavLink(target);
-    if (target === 'opinie' && typeof window.loadReviews === 'function') window.loadReviews();
-    if (target === 'album' && typeof window.renderAlbum === 'function') window.renderAlbum();
-  }
-
-  window.showPage = function(id, fromPop) {
-    const nextId = (id && document.getElementById('page-' + id)) ? id : 'home';
-    const curId = getActivePage();
-    renderPageOnly(nextId);
-
-    if (!fromPop && nextId !== curId) {
-      exitArmed = false;
-      pushHomeGuardIfNeeded();
-      try {
-        history.pushState({ jagaPage: nextId }, '', nextId === 'home' ? location.pathname : ('#' + nextId));
-      } catch (e) {}
-    }
-  };
-
-  // Uzbrojenie pulapki przy kazdym dotknieciu ekranu na stronie glownej (dziala w Chrome Android)
-  ['pointerdown', 'touchstart', 'click'].forEach(ev => {
-    document.addEventListener(ev, () => {
-      if (getActivePage() === 'home' && !exitArmed) {
-        pushHomeGuardIfNeeded();
-      }
-    }, { passive: true });
-  });
-
-  window.addEventListener('DOMContentLoaded', () => {
-    const hashPage = (location.hash || '').replace('#', '');
-    const startPage = (hashPage && document.getElementById('page-' + hashPage)) ? hashPage : 'home';
-    if (startPage !== 'home') {
-      renderPageOnly(startPage);
-    }
-  });
-
-  window.addEventListener('popstate', (e) => {
-    const st = e.state || {};
-    const cur = getActivePage();
-
-    if (cur !== 'home') {
-      exitArmed = false;
-      const prevTarget = (st.jagaPage && st.jagaPage !== cur) ? st.jagaPage : 'home';
-      renderPageOnly(prevTarget);
-      if (prevTarget === 'home') {
-        pushHomeGuardIfNeeded();
-      }
-      return;
-    }
-
-    // Jestesmy na stronie glownej: 1. klikniecie pokazuje notke i NIE dodaje kolejnego pushState (2. klikniecie wyjdzie z apki)
-    if (!exitArmed) {
-      exitArmed = true;
-      showExitToast();
-    }
-  });
-
-  // Renderowanie plaskiego kciuka SVG (szary #8a827a -> zolty #facc15) bez ramki i fokusa
-  function getThumbSvg(isLiked) {
-    const fill = isLiked ? '#facc15' : '#8a827a';
-    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + fill + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-  }
-
-  function styleReviewLikeButtons() {
-    let liked = [];
-    try { liked = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (e) {}
-    document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(btn => {
-      const m = (btn.getAttribute('onclick') || '').match(/likeReview\((\d+)\)/);
-      if (!m) return;
-      const id = Number(m[1]);
-      const rev = (window._allReviews || []).find(x => Number(x.id) === id);
-      const isL = liked.includes(id);
-      const count = rev ? Number(rev.likes || 0) : Number((btn.textContent || '').replace(/\D/g, '') || 0);
-      btn.setAttribute('onfocus', 'this.blur()');
-      btn.style.cssText = 'background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:' + (isL ? '#facc15' : '#5C524B') + ';';
-      btn.innerHTML = getThumbSvg(isL) + '<span>' + count + '</span>';
-    });
-  }
-
-  const prevLoadRevs = window.loadReviews;
-  window.loadReviews = async function() {
-    if (typeof prevLoadRevs === 'function') {
-      await prevLoadRevs();
-    }
-    styleReviewLikeButtons();
-  };
-
-  const _likeBusy = new Set();
-  window.likeReview = async function(rawId) {
-    const id = Number(rawId);
-    if (!id || _likeBusy.has(id) || typeof sb === 'undefined') return;
-    const r = (window._allReviews || []).find(x => Number(x.id) === id);
-    if (!r) return;
-
-    _likeBusy.add(id);
-    try {
-      let liked = [];
-      try { liked = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (e) {}
-
-      const wasLiked = liked.includes(id);
-      const prevCount = Number(r.likes || 0);
-
-      if (wasLiked) {
-        liked = liked.filter(x => x !== id);
-        localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
-        r.likes = Math.max(0, prevCount - 1);
-        styleReviewLikeButtons();
-        const { error } = await sb.rpc('unlike_review', { r_id: id });
-        if (error) {
-          liked.push(id);
-          localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
-          r.likes = prevCount;
-          styleReviewLikeButtons();
-        }
-      } else {
-        liked.push(id);
-        localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
-        r.likes = prevCount + 1;
-        styleReviewLikeButtons();
-        const { error } = await sb.rpc('like_review', { r_id: id });
-        if (error) {
-          liked = liked.filter(x => x !== id);
-          localStorage.setItem('jaga_liked_reviews', JSON.stringify(liked));
-          r.likes = prevCount;
-          styleReviewLikeButtons();
-        }
-      }
-    } finally {
-      setTimeout(() => _likeBusy.delete(id), 300);
-    }
-  };
+// === STABILNA NAWIGACJA WSTECZ (2x WSTECZ) + UKRYTY ADMIN PO WYLOGOWANIU ===
+(function(){
+  if(window._jagaV3)return; window._jagaV3=true;
+  localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
+  const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(e){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?'inline-block':'none','important');if(li)li.style.setProperty('display',s?'inline-flex':'none','important');};
+  window.addEventListener('load',hideAdm);
+  let armed=false,tm=null;
+  const page=()=>document.querySelector('.page-view.active')?.id.replace('page-','')||'home';
+  const toast=()=>{let t=document.getElementById('jagaBackExitToast');if(!t){t=document.createElement('div');t.id='jagaBackExitToast';t.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#241F1C;color:#facc15;border:1.5px solid #C59B48;padding:12px 20px;border-radius:10px;font-size:14px;font-weight:700;z-index:2147483647;pointer-events:none;transition:opacity .2s;';document.body.appendChild(t);}t.textContent='Naciśnij ponownie Wstecz, aby wyjść ze strony';t.style.opacity='1';clearTimeout(tm);tm=setTimeout(()=>{armed=false;t.style.opacity='0';},2600);};
+  const guard=()=>{if(!armed&&(!history.state||!history.state.jg))try{history.pushState({jg:1,p:'home'},'',location.pathname);}catch(e){}};
+  const draw=(id)=>{const k=document.getElementById('page-'+id)?id:'home';document.querySelectorAll('.page-view').forEach(s=>s.classList.toggle('active',s.id==='page-'+k));window.scrollTo(0,0);window.syncTopBackButton?.(k);window.syncActiveNavLink?.(k);if(k==='opinie')window.loadReviews?.();if(k==='album')window.renderAlbum?.();};
+  window.showPage=(id,pop)=>{const n=document.getElementById('page-'+id)?id:'home',c=page();draw(n);if(!pop&&n!==c){armed=false;guard();try{history.pushState({p:n},'',n==='home'?location.pathname:'#'+n);}catch(e){}}};
+  document.addEventListener('click',()=>{if(page()==='home'&&!armed)guard();},true);
+  window.addEventListener('popstate',(e)=>{const c=page(),p=e.state?.p;e.stopImmediatePropagation();if(c!=='home'){armed=false;const t=(p&&p!==c)?p:'home';draw(t);if(t==='home')guard();return;}if(!armed){armed=true;toast();}},true);
+})();
+// === PŁASKI ŻÓŁTY KCIUK SVG W OPINIACH (BEZ RAMKI I FOKUSA) ===
+(function(){
+  if(window._jagaThumbReady)return; window._jagaThumbReady=true;
+  const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  const paint=()=>{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(e){}document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b=>{const m=(b.getAttribute('onclick')||'').match(/likeReview\((\d+)\)/);if(!m)return;const id=Number(m[1]),r=(window._allReviews||[]).find(x=>Number(x.id)===id),ok=l.includes(id),cnt=r?Number(r.likes||0):Number((b.textContent||'').replace(/\D/g,'')||0);b.setAttribute('onfocus','this.blur()');b.style.cssText='background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:'+(ok?'#facc15':'#5C524B')+';';b.innerHTML=svg(ok)+'<span>'+cnt+'</span>';});};
+  const prev=window.loadReviews; window.loadReviews=async function(){if(typeof prev==='function')await prev();paint();};
+  const busy=new Set();
+  window.likeReview=async function(raw){const id=Number(raw);if(!id||busy.has(id)||typeof sb==='undefined')return;const r=(window._allReviews||[]).find(x=>Number(x.id)===id);if(!r)return;busy.add(id);try{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(e){}const had=l.includes(id),old=Number(r.likes||0);l=had?l.filter(x=>x!==id):[...l,id];localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=had?Math.max(0,old-1):old+1;paint();const{error}=await sb.rpc(had?'unlike_review':'like_review',{r_id:id});if(error){l=had?[...l,id]:l.filter(x=>x!==id);localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=old;paint();}}finally{setTimeout(()=>busy.delete(id),300);}};
+  const prevUn=window.unlockAdminBtn; window.unlockAdminBtn=function(){window._jagaAdminUnlockedInTab=true;if(typeof prevUn==='function')prevUn();window.cleanHeaderAndLayout?.();};
 })();

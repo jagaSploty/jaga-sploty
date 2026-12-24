@@ -12,7 +12,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let allPhotos = [], currentAlbum = 'Ogólny', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
 
 window.unlockAdminBtn = function() {
-  localStorage.setItem('jaga_adm_dev', '1');
+  
   const b = document.getElementById('nav-admin');
   if (b) { b.style.setProperty('display', 'inline-block', 'important'); if (b.parentElement) b.parentElement.style.setProperty('display', 'block', 'important'); }
 };
@@ -174,7 +174,7 @@ window.uploadFolderPhotos = async function(inputEl) {
 async function startApp() {
   let tap=0,tm=null; const lg=document.querySelector('.logo');
   if(lg){ lg.style.cursor='pointer'; lg.addEventListener('click',()=>{ tap++; clearTimeout(tm); tm=setTimeout(()=>tap=0,2000); if(tap>=5){ tap=0; unlockAdminBtn(); if(typeof showPage==='function')showPage('admin'); } }); }
-  if(location.hash==='#admin'||localStorage.getItem('jaga_adm_dev')==='1'){ unlockAdminBtn(); if(location.hash==='#admin'&&typeof showPage==='function')showPage('admin'); }
+  localStorage.removeItem('jaga_adm_dev');
   ['admEmail','admPass'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adminLogin();}}));
   const tabsEl=document.getElementById('albumTabs');
   if(tabsEl&&!document.getElementById('photoSearchInput')){
