@@ -686,7 +686,7 @@ window.cleanHeaderAndLayout = function() {
   const admLi = admBtn ? admBtn.closest('li') : null;
   const isAdminVisible = !!(admBtn && (
     false ||
-    location.hash === '#admin' || window._jagaAdminUnlockedInTab ||
+    window._jagaAdminUnlockedInTab ||
     admBtn.style.display === 'inline-block' ||
     admBtn.style.display === 'flex'
   ));
@@ -1731,9 +1731,7 @@ const _origAdminLogoutHideTab = window.adminLogout;
 window.adminLogout = async function() {
   localStorage.removeItem('jaga_adm_dev');
   localStorage.setItem('jaga_owner_device', '0');
-  if (location.hash === '#admin') {
-    history.replaceState(null, '', location.pathname + location.search);
-  }
+  
   if (typeof _origAdminLogoutHideTab === 'function') {
     await _origAdminLogoutHideTab();
   }
@@ -1793,9 +1791,7 @@ window.syncAdminNavVisibility = async function() {
     } catch (e) {}
   }
 
-  if (location.hash === '#admin') {
-    window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok');
-  }
+  
 
   const shouldShow = isLogged || window._jagaAdminUnlockedInTab;
   admBtn.style.setProperty('display', shouldShow ? (window.isRealTouchPhone() ? 'flex' : 'inline-block') : 'none', 'important');
@@ -1830,9 +1826,7 @@ window.adminLogout = async function() {
   window._jagaAdminUnlockedInTab = false;
   localStorage.removeItem('jaga_adm_dev');
   localStorage.setItem('jaga_owner_device', '0');
-  if (location.hash === '#admin') {
-    history.replaceState(null, '', location.pathname + location.search);
-  }
+  
   if (typeof _origAdminLogoutFiveTaps === 'function') {
     await _origAdminLogoutFiveTaps();
   }
@@ -1997,7 +1991,7 @@ window.syncTopBackButton = function(activePageId) {
   localStorage.removeItem('jaga_adm_dev');
   window._jagaAdminUnlockedInTab = false;
 
-  const setAdm = (s) => {
+  window.syncAdminNavVisibility = () => setAdm(!!window._jagaAdminUnlockedInTab); const setAdm = (s) => {
     document.documentElement.classList.toggle('jaga-adm-ok', !!s);
     const b = document.getElementById('nav-admin'), li = b?.closest('li');
     if(!b) return;
@@ -2127,4 +2121,7 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
+
+
+
 
