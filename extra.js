@@ -2011,37 +2011,32 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === STABILNA NAWIGACJA WSTECZ (2x WSTECZ DO WYJŚCIA Z APKI) + ŻÓŁTY KCIUK + UKRYTY ADMIN ===
+// === NAWIGACJA WSTECZ: COFANIE PO ZAKŁADKACH + OCHRONA PRZED WYJŚCIEM ZE STRONY GŁÓWNEJ ===
 (function(){
-  if(window._jagaBackV4)return; window._jagaBackV4=true;
+  if(window._jagaStayHomeV5)return; window._jagaStayHomeV5=true;
   localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
 
   const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-block'):'none','important');if(li)li.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-flex'):'none','important');};
   window.addEventListener('load',hideAdm);
 
-  let armed=false, tm=null;
+  let tm=null;
   const page=()=>document.querySelector('.page-view.active')?.id.replace('page-','')||'home';
 
-  const toast=()=>{
+  const note=()=>{
     let t=document.getElementById('jagaBackExitToast');
     if(!t){
       t=document.createElement('div'); t.id='jagaBackExitToast';
-      t.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#241F1C;color:#facc15;border:2px solid #C59B48;padding:13px 22px;border-radius:12px;font-size:14px;font-weight:700;z-index:2147483647;box-shadow:0 10px 28px rgba(0,0,0,0.85);text-align:center;max-width:92vw;pointer-events:none;transition:opacity .2s;';
+      t.style.cssText='position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#241F1C;color:#facc15;border:1.5px solid #C59B48;padding:11px 20px;border-radius:10px;font-size:13px;font-weight:700;z-index:2147483647;box-shadow:0 8px 24px rgba(0,0,0,0.75);pointer-events:none;transition:opacity .2s;';
       document.body.appendChild(t);
     }
-    t.textContent='Naciśnij ponownie Wstecz, aby wyjść z aplikacji';
+    t.textContent='Jesteś na stronie głównej';
     t.style.opacity='1';
     clearTimeout(tm);
-    tm=setTimeout(()=>{ armed=false; t.style.opacity='0'; }, 2500);
+    tm=setTimeout(()=>{ t.style.opacity='0'; }, 1800);
   };
 
-  const armTrap=()=>{
-    try{
-      if(!history.state || !history.state.jagaGuard){
-        history.replaceState({jagaBase:true},'',location.pathname);
-        history.pushState({jagaGuard:true,p:'home'},'',location.pathname);
-      }
-    }catch(x){}
+  const lockHome=()=>{
+    try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
   };
 
   const draw=(id)=>{
@@ -2058,33 +2053,26 @@ window.syncTopBackButton = function(activePageId) {
     const n=document.getElementById('page-'+id)?id:'home', c=page();
     draw(n);
     if(!pop && n!==c){
-      armed=false;
-      armTrap();
-      try{ history.pushState({jagaGuard:true,p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
+      try{ history.pushState({jagaLock:true,p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
     }
   };
 
-  armTrap();
-  ['touchstart','pointerdown','click'].forEach(ev=>document.addEventListener(ev,()=>{ if(page()==='home'&&!armed)armTrap(); },{passive:true,capture:true}));
+  lockHome();
+  ['touchstart','pointerdown','click'].forEach(ev=>document.addEventListener(ev,()=>{
+    if(page()==='home' && (!history.state || !history.state.jagaLock)) lockHome();
+  },{passive:true,capture:true}));
 
   window.addEventListener('popstate',(e)=>{
     e.stopImmediatePropagation();
     const c=page(), p=e.state?.p;
     if(c!=='home'){
-      armed=false;
       const t=(p&&p!==c)?p:'home';
       draw(t);
-      if(t==='home') armTrap();
+      if(t==='home') lockHome();
       return;
     }
-    if(!armed){
-      armed=true;
-      toast();
-      try{ history.pushState({jagaGuard:true,p:'home'},'',location.pathname); }catch(x){}
-    }else{
-      armed=false;
-      history.go(-2);
-    }
+    lockHome();
+    note();
   },true);
 
   const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
