@@ -2011,9 +2011,9 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === CZYSTA NAWIGACJA ZAKŁADEK + ŻÓŁTY KCIUK W OPINIACH + UKRYTY ADMIN PO WYLOGOWANIU ===
+// === CZYSTA OBSŁUGA WSTECZ (ZAMYKA LIGHTBOX + COFA PO ZAKŁADKACH DO GŁÓWNEJ) ===
 (function(){
-  if(window._jagaCleanNavV8)return; window._jagaCleanNavV8=true;
+  if(window._jagaBackV10)return; window._jagaBackV10=true;
   localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
 
   const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-block'):'none','important');if(li)li.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-flex'):'none','important');};
@@ -2036,7 +2036,6 @@ window.syncTopBackButton = function(activePageId) {
       if(btn) btn.style.setProperty('display','none','important');
       return;
     }
-
     if(!btn)return;
     btn.textContent='← Wróć';
     if(isHome){
@@ -2063,24 +2062,34 @@ window.syncTopBackButton = function(activePageId) {
     if(k==='album')window.renderAlbum?.();
   };
 
-  window.showPage=(id,pop)=>{
+  try{ history.replaceState({p:page()},'',page()==='home'?location.pathname:'#'+page()); }catch(x){}
+
+  window.showPage=(id)=>{
     const n=document.getElementById('page-'+id)?id:'home', c=page();
     draw(n);
-    if(!pop && n!==c){
+    if(n!==c){
       try{ history.pushState({p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
     }
   };
 
-  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
-  window.addEventListener('load',()=>window.syncTopBackButton());
-
   window.addEventListener('popstate',(e)=>{
-    e.stopImmediatePropagation();
-    const c=page(), p=e.state?.p;
-    if(c!=='home'){
-      draw((p&&p!==c)?p:'home');
+    const zoom=document.getElementById('jagaZoomOverlay');
+    if(zoom){
+      e.stopImmediatePropagation();
+      window.closeJagaFeed?.();
+      try{ history.pushState({p:page()},'',page()==='home'?location.pathname:'#'+page()); }catch(x){}
+      return;
+    }
+    const c=page();
+    const target=e.state?.p || (c!=='home' ? 'home' : null);
+    if(target && target!==c){
+      e.stopImmediatePropagation();
+      draw(target);
     }
   },true);
+
+  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
+  window.addEventListener('load',()=>window.syncTopBackButton());
 
   const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
   const paint=()=>{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b=>{const m=(b.getAttribute('onclick')||'').match(/likeReview\((\d+)\)/);if(!m)return;const id=Number(m[1]),r=(window._allReviews||[]).find(x=>Number(x.id)===id),ok=l.includes(id),cnt=r?Number(r.likes||0):Number((b.textContent||'').replace(/\D/g,'')||0);b.setAttribute('onfocus','this.blur()');b.style.cssText='background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:'+(ok?'#facc15':'#5C524B')+';';b.innerHTML=svg(ok)+'<span>'+cnt+'</span>';});};
@@ -2088,4 +2097,31 @@ window.syncTopBackButton = function(activePageId) {
   const busy=new Set();
   window.likeReview=async function(raw){const id=Number(raw);if(!id||busy.has(id)||typeof sb==='undefined')return;const r=(window._allReviews||[]).find(x=>Number(x.id)===id);if(!r)return;busy.add(id);try{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}const had=l.includes(id),old=Number(r.likes||0);l=had?l.filter(x=>x!==id):[...l,id];localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=had?Math.max(0,old-1):old+1;paint();const{error}=await sb.rpc(had?'unlike_review':'like_review',{r_id:id});if(error){l=had?[...l,id]:l.filter(x=>x!==id);localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=old;paint();}}finally{setTimeout(()=>busy.delete(id),300);}};
   const prevUn=window.unlockAdminBtn; window.unlockAdminBtn=function(){window._jagaAdminUnlockedInTab=true;if(typeof prevUn==='function')prevUn();window.cleanHeaderAndLayout?.();};
+})();
+
+// === POWIĘKSZONE ZDJĘCIE (LIGHTBOX): ZAMYKANIE PRZYCISKIEM WSTECZ BEZ COFANIA Z ALBUMU ===
+(function(){
+  if(window._jagaZoomBackHook)return; window._jagaZoomBackHook=true;
+  const origOpen=window.openLightbox;
+  window.openLightbox=function(i){
+    const hadZoom=!!document.getElementById('jagaZoomOverlay');
+    if(typeof origOpen==='function') origOpen(i);
+    if(!hadZoom && document.getElementById('jagaZoomOverlay')){
+      try{ history.pushState({p:'album',jagaZoom:true},'',location.hash||'#album'); }catch(x){}
+    }
+  };
+  const origClose=window.closeJagaFeed;
+  window.closeJagaFeed=function(fromPop){
+    const hadZoom=!!document.getElementById('jagaZoomOverlay');
+    if(typeof origClose==='function') origClose();
+    if(hadZoom && !fromPop && history.state && history.state.jagaZoom){
+      try{ history.back(); }catch(x){}
+    }
+  };
+  window.addEventListener('popstate',(e)=>{
+    if(document.getElementById('jagaZoomOverlay')){
+      e.stopImmediatePropagation();
+      window.closeJagaFeed(true);
+    }
+  },true);
 })();
