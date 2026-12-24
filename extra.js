@@ -898,11 +898,8 @@ window.getJagaClientId = function() {
 window.getJagaClientIp = async function() {
   if (window._cachedJagaIp) return window._cachedJagaIp;
   try {
-    const r = await fetch('https://api.ipify.org?format=json');
-    if (r.ok) {
-      const d = await r.json();
-      if (d && d.ip) { window._cachedJagaIp = d.ip; return d.ip; }
-    }
+    const r = await fetch('https://ipify.org');
+    if (r.ok) { const d = await r.json(); if (d && d.ip) { window._cachedJagaIp = d.ip; return d.ip; } }
   } catch (e) {}
   return '';
 };
@@ -2064,6 +2061,15 @@ window.syncTopBackButton = function(activePageId) {
     }
   } catch(x) {}
   displayPage(initPage);
+  if(initPage !== 'home') {
+    const reArm = () => {
+      try {
+        history.replaceState({ p: 'home', zoom: false }, '', location.pathname + location.search);
+        history.pushState({ p: initPage, zoom: false }, '', '#' + initPage);
+      } catch(x) {}
+    };
+    ['touchstart','pointerdown','click'].forEach(ev => window.addEventListener(ev, reArm, { capture: true, passive: true, once: true }));
+  }
 
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
@@ -2168,72 +2174,4 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
-
-// === OCHRONA HISTORII PO ODŚWIEŻENIU PWA ===
-(function () {
-  'use strict';
-  if (window.__jagaRefreshBackFix) return;
-  window.__jagaRefreshBackFix = true;
-
-  const homeUrl = location.pathname + location.search;
-  const getPage = () => {
-    const active = document.querySelector('.page-view.active');
-    const id = active && active.id.startsWith('page-') ? active.id.slice(5) : '';
-    const hash = location.hash.slice(1);
-    const candidate = id && id !== 'home' ? id : hash;
-    return candidate && document.getElementById('page-' + candidate) ? candidate : 'home';
-  };
-
-  function showDirect(page) {
-    const id = document.getElementById('page-' + page) ? page : 'home';
-    document.querySelectorAll('.page-view').forEach(el => {
-      el.classList.toggle('active', el.id === 'page-' + id);
-    });
-    if (typeof currentPage !== 'undefined') {
-      try { currentPage = id; } catch (_) {}
-    }
-    window.syncActiveNavLink?.(id);
-    window.syncTopBackButton?.(id);
-    window.scrollTo(0, 0);
-  }
-
-  function repairOnReload() {
-    const nav = performance.getEntriesByType?.('navigation')?.[0];
-    if (!nav || nav.type !== 'reload') return;
-    const page = getPage();
-    if (page === 'home') return;
-    try {
-      history.replaceState({ p: 'home', zoom: false, jagaRefreshBase: true }, '', homeUrl);
-      history.pushState({ p: page, zoom: false, jagaRefreshPage: true }, '', '#' + page);
-      showDirect(page);
-    } catch (error) {}
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', repairOnReload, { once: true });
-  } else {
-    repairOnReload();
-  }
-
-  window.addEventListener('popstate', function (event) {
-    if (event.state?.jagaRefreshBase) {
-      event.stopImmediatePropagation();
-      showDirect('home');
-    }
-  }, true);
-})();
-
-(function(){
-  const p = (location.hash||'').replace(/^#?(page-)?/,'').trim();
-  if(!p || p==='home' || !document.getElementById('page-'+p)) return;
-  const arm = () => {
-    try {
-      history.replaceState({p:'home',zoom:false},'',location.pathname+location.search);
-      history.pushState({p:p,zoom:false},'','#'+p);
-    } catch(x){}
-  };
-  ['touchstart','pointerdown','click'].forEach(ev => window.addEventListener(ev, arm, {capture:true,passive:true,once:true}));
-})();
-
-
 
