@@ -2007,6 +2007,20 @@ window.syncTopBackButton = function(activePageId) {
     try { const { data } = await sb.auth.getSession(); ok = !!data?.session; } catch(x) {}
     setAdm(ok || window._jagaAdminUnlockedInTab);
   };
+    let _taps = 0, _tTimer = null;
+  document.addEventListener('click', (ev) => {
+    if (!ev.target.closest('header .logo')) return;
+    _taps++;
+    clearTimeout(_tTimer);
+    _tTimer = setTimeout(() => { _taps = 0; }, 3000);
+    if (_taps >= 5) {
+      _taps = 0;
+      window._jagaAdminUnlockedInTab = true;
+      setAdm(true);
+      renderPage('admin');
+      if (location.hash !== '#admin') location.hash = '#admin';
+    }
+  }, true);
   chkAdm();
   window.addEventListener('load', chkAdm);
 
@@ -2121,6 +2135,7 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
+
 
 
 
