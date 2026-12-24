@@ -1,4 +1,4 @@
-﻿window.currentAlbum = 'Ogólny';
+window.currentAlbum = 'Ogólny';
 
 window.renderAlbum = function() {
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
@@ -23,7 +23,7 @@ window.renderAlbum = function() {
     const tc = isL ? '#facc15' : '#8a827a';
     const nc = isL ? '#facc15' : '#C8BFB6';
     const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-    const descHtml = (p.description && p.description.trim()) ? p.description : '';
+    const descHtml = (p.description && p.description.trim()) ? escHtml(p.description) : '';
     const label = (q.length > 0 || currentAlbum === favTab) ? ('Nr ' + p.photo_number + ' • ' + p.album_name) : ('Nr ' + (i + 1) + ' z ' + total + ' • ' + p.album_name);
     return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">' + label + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + descHtml + '</div></div>';
   }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjec w wybranym albumie.') + '</p>';
@@ -228,7 +228,7 @@ window.submitReview = async function() {
 
 window.deleteOwnReview = async function(id) {
   if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
-  await sb.from('reviews').delete().eq('id', id);
+  const { error: revDelErr } = await sb.from('reviews').delete().eq('id', id); if (revDelErr) return alert('Błąd usuwania opinii: ' + revDelErr.message);
   let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').filter(x => x !== id);
   localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
   await loadReviews();
@@ -236,7 +236,7 @@ window.deleteOwnReview = async function(id) {
 
 window.deletePublicReview = async function(id) {
   if (!confirm('Czy na pewno usunąć tę opinię?')) return;
-  await sb.from('reviews').delete().eq('id', id);
+  const { error: revDelErr } = await sb.from('reviews').delete().eq('id', id); if (revDelErr) return alert('Błąd usuwania opinii: ' + revDelErr.message);
   await loadReviews();
 };
 
@@ -666,7 +666,7 @@ window.isRealTouchPhone = function() {
 window.cleanHeaderAndLayout = function() {
   document.querySelectorAll('footer').forEach(el => el.remove());
   document.querySelectorAll('div, p, span').forEach(el => {
-    if (el.children.length === 0 && /Naciśnij ponownie Wstecz/i.test(el.textContent || '')) el.remove();
+    // zachowaj toast Wstecz
   });
   document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
     if (/Zobacz Album/i.test(el.textContent || '')) el.remove();
@@ -982,7 +982,7 @@ window.loadBlacklist = async function() {
 
 window.addManualBan = async function() {
   const val = document.getElementById('banInput')?.value.trim();
-  const rsn = document.getElementById('banReasonInput')?.value.trim() || 'Ręczna blokada Admina';
+  const rsn = (document.getElementById('banReason') || document.getElementById('banReasonInput'))?.value.trim() || 'Ręczna blokada Admina';
   if (!val) return alert('Wpisz IP, ID lub nazwę!');
   await sb.from('blacklist').insert({ ip_or_id: val, reason: rsn });
   document.getElementById('banInput').value = '';
@@ -1199,7 +1199,7 @@ window.submitReview = async function() {
 window.deleteOwnReview = async function(id) {
   if (!confirm('Czy na pewno chcesz usunąć swoją opinię?')) return;
   const rev = (window._allReviews || []).find(x => x.id === id);
-  await sb.from('reviews').delete().eq('id', id);
+  const { error: revDelErr } = await sb.from('reviews').delete().eq('id', id); if (revDelErr) return alert('Błąd usuwania opinii: ' + revDelErr.message);
   let myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').filter(x => x !== id);
   localStorage.setItem('jaga_my_reviews', JSON.stringify(myIds));
   if (rev) {
@@ -2010,3 +2010,130 @@ window.syncTopBackButton = function(activePageId) {
     btn.style.setProperty('order', '-1', 'important');
   }
 };
+
+
+// === NAWIGACJA Z HISTORIĄ ZAKŁADEK I PODWÓJNYM PRZYCISKIEM WSTECZ NA TELEFONIE ===
+(function initMobileBackHistory() {
+  if (window._jagaBackHistoryReady) return;
+  window._jagaBackHistoryReady = true;
+
+  let exitArmed = false;
+  let exitTimer = null;
+
+  window.showExitBackToast = function() {
+    let t = document.getElementById('jagaBackExitToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'jagaBackExitToast';
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#241F1C;color:#facc15;border:1.5px solid #C59B48;padding:12px 20px;border-radius:10px;font-size:14px;font-weight:700;z-index:2147483647;box-shadow:0 10px 28px rgba(0,0,0,0.65);text-align:center;max-width:90vw;pointer-events:none;transition:opacity 0.25s;';
+      document.body.appendChild(t);
+    }
+    t.textContent = 'Naciśnij ponownie Wstecz, aby wyjść ze strony';
+    t.style.opacity = '1';
+    clearTimeout(exitTimer);
+    exitTimer = setTimeout(() => {
+      exitArmed = false;
+      if (t) t.style.opacity = '0';
+    }, 2500);
+  };
+
+  function getActivePageName() {
+    const act = document.querySelector('.page-view.active');
+    return act ? act.id.replace('page-', '') : 'home';
+  }
+
+  function applyPageDOM(id) {
+    const targetId = id || 'home';
+    document.querySelectorAll('.page-view').forEach(sec => {
+      sec.classList.toggle('active', sec.id === 'page-' + targetId);
+    });
+    window.scrollTo(0, 0);
+    if (typeof window.syncTopBackButton === 'function') window.syncTopBackButton(targetId);
+    if (typeof window.syncActiveNavLink === 'function') window.syncActiveNavLink(targetId);
+    if (targetId === 'opinie' && typeof window.loadReviews === 'function') window.loadReviews();
+    if (targetId === 'album' && typeof window.renderAlbum === 'function') window.renderAlbum();
+  }
+
+  const prevShowPage = window.showPage;
+  window.showPage = function(id, fromPop) {
+    const nextId = id || 'home';
+    const curId = getActivePageName();
+    if (typeof prevShowPage === 'function') {
+      prevShowPage(nextId);
+    } else {
+      applyPageDOM(nextId);
+    }
+    if (!fromPop && nextId !== curId) {
+      try {
+        history.pushState({ jagaPage: nextId }, '', nextId === 'home' ? location.pathname : ('#' + nextId));
+      } catch (e) {}
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const initial = (location.hash || '').replace('#', '') || 'home';
+    const valid = document.getElementById('page-' + initial) ? initial : 'home';
+    try {
+      history.replaceState({ jagaGuard: true }, '', location.pathname);
+      history.pushState({ jagaPage: valid }, '', valid === 'home' ? location.pathname : ('#' + valid));
+    } catch (e) {}
+    if (valid !== 'home') applyPageDOM(valid);
+  });
+
+  window.addEventListener('popstate', (e) => {
+    const state = e.state || {};
+    const curId = getActivePageName();
+
+    if (state.jagaPage && state.jagaPage !== curId) {
+      exitArmed = false;
+      applyPageDOM(state.jagaPage);
+      return;
+    }
+
+    if (curId !== 'home') {
+      exitArmed = false;
+      applyPageDOM('home');
+      try {
+        history.pushState({ jagaPage: 'home' }, '', location.pathname);
+      } catch (err) {}
+      return;
+    }
+
+    if (!exitArmed) {
+      exitArmed = true;
+      window.showExitBackToast();
+      try {
+        history.pushState({ jagaPage: 'home' }, '', location.pathname);
+      } catch (err) {}
+    } else {
+      exitArmed = false;
+      history.back();
+    }
+  });
+})();
+
+// === GWARANCJA POJEDYNCZEGO WPISU HISTORII PRZY PRZEŁĄCZANIU ZAKŁADEK ===
+(function enforceSingleHistoryStep() {
+  let lastPushedPage = '';
+  const baseShow = window.showPage;
+  window.showPage = function(id, fromPop) {
+    const nextId = id || 'home';
+    document.querySelectorAll('.page-view').forEach(sec => {
+      sec.classList.toggle('active', sec.id === 'page-' + nextId);
+    });
+    window.scrollTo(0, 0);
+    if (typeof window.syncTopBackButton === 'function') window.syncTopBackButton(nextId);
+    if (typeof window.syncActiveNavLink === 'function') window.syncActiveNavLink(nextId);
+    if (nextId === 'opinie' && typeof window.loadReviews === 'function') window.loadReviews();
+    if (nextId === 'album' && typeof window.renderAlbum === 'function') window.renderAlbum();
+
+    if (!fromPop && nextId !== lastPushedPage) {
+      lastPushedPage = nextId;
+      try {
+        history.pushState({ jagaPage: nextId }, '', nextId === 'home' ? location.pathname : ('#' + nextId));
+      } catch (e) {}
+    } else if (fromPop) {
+      lastPushedPage = nextId;
+    }
+  };
+})();

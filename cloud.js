@@ -1,4 +1,12 @@
-﻿const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
+window.escHtml = function(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+window.validateImageFile = function(f) {
+  if (!f || !f.type || !f.type.startsWith('image/')) return 'Plik nie jest obrazem.';
+  if (f.size > 10 * 1024 * 1024) return 'Zdjęcie "' + f.name + '" przekracza 10 MB.';
+  return null;
+};
+const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let allPhotos = [], currentAlbum = 'Ogólny', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
@@ -70,7 +78,7 @@ window.renderAlbum = function() { return;
   else if (currentAlbum === '♥ Ulubione') flt = allPhotos.filter(p => liked.includes(p.id));
   else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
   const shw = flt.slice(0, visibleCount); lbList = flt.map(p => p.image_url);
-  let out = shw.length ? shw.map((p, i) => `<div class="album-item"><div class="photo-badge-corner">Nr ${p.photo_number} • ${p.album_name}</div><img src="${p.image_url}" loading="lazy" onclick="openLightbox(${i})"><div class="album-meta" style="justify-content:flex-end;"><button class="btn-like ${liked.includes(p.id)?'liked':''}" onclick="likePhoto(${p.id})">♥ ${p.likes}</button></div>${p.description ? `<div style="padding:0 12px 12px;font-size:0.83rem;color:#ddd;">${p.description}</div>` : ''}</div>`).join('') : `<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">${q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.'}</p>`;
+  let out = shw.length ? shw.map((p, i) => `<div class="album-item"><div class="photo-badge-corner">Nr ${p.photo_number} • ${escHtml(p.album_name)}</div><img src="${p.image_url}" loading="lazy" onclick="openLightbox(${i})"><div class="album-meta" style="justify-content:flex-end;"><button class="btn-like ${liked.includes(p.id)?'liked':''}" onclick="likePhoto(${p.id})">♥ ${p.likes}</button></div>${p.description ? `<div style="padding:0 12px 12px;font-size:0.83rem;color:#ddd;">${p.description}</div>` : ''}</div>`).join('') : `<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">${q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.'}</p>`;
   if (flt.length > visibleCount) out += `<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaż więcej (${shw.length} z ${flt.length})</button></div>`;
   grid.innerHTML = out;
 };
@@ -88,7 +96,7 @@ window.uploadAdminPhotos = async function() {
   const used = new Set(allPhotos.map(p => Number(p.photo_number)));
   const btn = document.getElementById('btnUpload'); btn.disabled = true; btn.innerText = 'Wysyłanie...';
   let added = 0;
-  for (let f of files) {
+  for (let f of files) { const vErr = validateImageFile(f); if (vErr) { alert(vErr); continue; }
     let n = 1; while (used.has(n)) n++; used.add(n);
     const path = Date.now() + '_' + n + '.' + (f.name.split('.').pop() || 'jpg');
     const { error: e } = await sb.storage.from('album-photos').upload(path, f);
@@ -106,15 +114,15 @@ window.uploadAdminPhotos = async function() {
 window.renderAdminPhotos = function() {
   const box = document.getElementById('adminPhotoGrid'); if (!box) return;
   const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
-  box.innerHTML = srt.map(p => `<div class="admin-photo-card"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${p.album_name}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description || '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
+  box.innerHTML = srt.map(p => `<div class="admin-photo-card"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${escHtml(p.album_name)}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description ? escHtml(p.description) : '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
 };
 window.editPhotoDesc = async function(id) { const p = allPhotos.find(x => x.id === id); const d = prompt('Legenda dla Nr '+(p?.photo_number||'')+':', p?.description||''); if (d!==null) { await sb.from('photos').update({description:d.trim()}).eq('id',id); await loadPhotos(); } };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
 window.movePhoto = async function(id, oldA) { const ex=[...new Set(allPhotos.map(p=>p.album_name))].join(', '); const t=prompt('Przenieś do ('+ex+') lub wpisz nowy:',oldA); if(t&&t.trim()!==oldA){ await sb.from('photos').update({album_name:t.trim()}).eq('id',id); await loadPhotos(t.trim()); } };
-window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); await sb.from('photos').delete().eq('id',id); await loadPhotos(); } };
+window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); const { error: delErr } = await sb.from('photos').delete().eq('id',id); if (delErr) return alert('Błąd usuwania: ' + delErr.message); await loadPhotos(); } };
 window.loadBlacklist = async function() { const box=document.getElementById('blacklistContainer'); if(!box)return; const {data}=await sb.from('blacklist').select('*'); box.innerHTML=(data&&data.length)?data.map(b=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #333;"><span>${b.ip_or_id}</span><button onclick="removeBan(${b.id})" style="background:#b91c1c;color:#fff;border:none;padding:4px 8px;">Usuń</button></div>`).join(''):'Brak wpisów.'; };
 window.addManualBan = async function() { const ip=document.getElementById('banInput')?.value.trim(); if(ip){ await sb.from('blacklist').insert({ip_or_id:ip,reason:'Admin'}); document.getElementById('banInput').value=''; loadBlacklist(); } };
-window.removeBan = async function(id) { await sb.from('blacklist').delete().eq('id',id); loadBlacklist(); };
+window.removeBan = async function(id) { const { error: bErr } = await sb.from('blacklist').delete().eq('id',id); if (bErr) return alert('Błąd odblokowania: ' + bErr.message); loadBlacklist(); };
 window.setSiteLock = async function(l) { const m=document.getElementById('lockMsgInput')?.value||'Przerwa.'; await sb.from('site_settings').update({is_locked:l,lock_message:m}).eq('id',1); alert(l?'Zablokowano':'Odblokowano'); };
 window.applyContactData = function(phone, email) {
   if (!phone && !email) return;
