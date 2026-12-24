@@ -848,37 +848,3 @@ html.is-desktop header .nav-links li,
 html.is-desktop header .nav-links a {
   white-space: nowrap !important;
 }
-
-/* === TELEFON: PRZYCISK WYJDŹ (KOLOR JAK INNE ZAKŁADKI) + ANIMACJA PO WSTECZ === */
-@keyframes jagaExitAttention {
-  0%, 100% { transform: scale(1) translateX(0); box-shadow: 0 0 0 rgba(250, 204, 21, 0); background-color: rgba(197, 155, 72, 0.12); border-color: #C59B48; color: #F9F6F0; }
-  20% { transform: scale(1.14) translateX(-4px); box-shadow: 0 0 20px #facc15; background-color: #C59B48; border-color: #ffffff; color: #141110; }
-  40% { transform: scale(1.14) translateX(4px); box-shadow: 0 0 20px #facc15; background-color: #C59B48; border-color: #ffffff; color: #141110; }
-  60% { transform: scale(1.10) translateX(-3px); box-shadow: 0 0 16px #facc15; background-color: rgba(197, 155, 72, 0.35); border-color: #facc15; color: #facc15; }
-  80% { transform: scale(1.06) translateX(3px); box-shadow: 0 0 12px #facc15; }
-}
-
-html.is-phone header #btnExitApp {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  order: -1;
-  margin-right: auto;
-  padding: 7px 12px;
-  background-color: rgba(197, 155, 72, 0.12);
-  border: 1px solid #C59B48;
-  color: #F9F6F0;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-html.is-phone header #btnExitApp.exit-pulse-now {
-  animation: jagaExitAttention 0.85s ease-in-out 2 !important;
-}
-
-html.is-desktop header #btnExitApp {
-  display: none !important;
-}

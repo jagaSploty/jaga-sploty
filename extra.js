@@ -2011,44 +2011,15 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === TELEFON: PRZYCISK WYJDŹ NA GŁÓWNEJ + WSTECZ COFA Z PODSTRON I PORUSZA WYJDŹ ===
+// === CZYSTA NAWIGACJA ZAKŁADEK + ŻÓŁTY KCIUK W OPINIACH + UKRYTY ADMIN PO WYLOGOWANIU ===
 (function(){
-  if(window._jagaExitBtnV7)return; window._jagaExitBtnV7=true;
+  if(window._jagaCleanNavV8)return; window._jagaCleanNavV8=true;
   localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
-  let intentionalExit=false;
 
   const hideAdm=async()=>{const b=document.getElementById('nav-admin'),li=b?.closest('li');if(!b)return;let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}const s=ok||window._jagaAdminUnlockedInTab;b.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-block'):'none','important');if(li)li.style.setProperty('display',s?(window.isRealTouchPhone?.()?'flex':'inline-flex'):'none','important');};
   window.addEventListener('load',hideAdm);
 
   const page=()=>document.querySelector('.page-view.active')?.id.replace('page-','')||'home';
-
-  window.exitJagaApp=function(){
-    intentionalExit=true;
-    try{ window.close(); }catch(x){}
-    setTimeout(()=>{
-      const steps = history.length > 1 ? -(history.length - 1) : -1;
-      try{ history.go(steps); }catch(e){ history.back(); }
-    }, 80);
-  };
-
-  function ensureExitButton(){
-    const navWrap=document.querySelector('header .nav-wrapper');
-    if(!navWrap)return null;
-    let ex=document.getElementById('btnExitApp');
-    if(!ex){
-      navWrap.insertAdjacentHTML('afterbegin','<button type="button" id="btnExitApp" onclick="exitJagaApp()">✕ Wyjdź</button>');
-      ex=document.getElementById('btnExitApp');
-    }
-    return ex;
-  }
-
-  function animateExitBtn(){
-    const ex=ensureExitButton();
-    if(!ex)return;
-    ex.classList.remove('exit-pulse-now');
-    void ex.offsetWidth;
-    ex.classList.add('exit-pulse-now');
-  }
 
   window.syncTopBackButton=function(activePageId){
     const navWrap=document.querySelector('header .nav-wrapper');
@@ -2057,21 +2028,15 @@ window.syncTopBackButton = function(activePageId) {
       navWrap.insertAdjacentHTML('afterbegin','<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');
       btn=document.getElementById('btnBackTop');
     }
-    const ex=ensureExitButton();
     const cur=activePageId || page();
     const isHome=(cur==='home');
     const isPhone=!!(window.isRealTouchPhone && window.isRealTouchPhone());
 
     if(isPhone){
       if(btn) btn.style.setProperty('display','none','important');
-      if(ex){
-        if(navWrap && ex.parentElement!==navWrap) navWrap.insertBefore(ex, navWrap.firstChild);
-        ex.style.setProperty('display', isHome ? 'inline-flex' : 'none', 'important');
-      }
       return;
     }
 
-    if(ex) ex.style.setProperty('display','none','important');
     if(!btn)return;
     btn.textContent='← Wróć';
     if(isHome){
@@ -2088,15 +2053,6 @@ window.syncTopBackButton = function(activePageId) {
     }
   };
 
-  const lockHome=()=>{
-    if(intentionalExit)return;
-    try{
-      if(!history.state || !history.state.jagaLock){
-        history.pushState({jagaLock:true,p:'home'},'',location.pathname);
-      }
-    }catch(x){}
-  };
-
   const draw=(id)=>{
     const k=document.getElementById('page-'+id)?id:'home';
     document.querySelectorAll('.page-view').forEach(s=>s.classList.toggle('active',s.id==='page-'+k));
@@ -2111,31 +2067,19 @@ window.syncTopBackButton = function(activePageId) {
     const n=document.getElementById('page-'+id)?id:'home', c=page();
     draw(n);
     if(!pop && n!==c){
-      try{ history.pushState({jagaLock:true,p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
+      try{ history.pushState({p:n},'',n==='home'?location.pathname:'#'+n); }catch(x){}
     }
   };
 
-  window.addEventListener('DOMContentLoaded',()=>{ lockHome(); window.syncTopBackButton(); });
-  window.addEventListener('load',()=>{ lockHome(); window.syncTopBackButton(); });
-
-  ['touchstart','pointerdown','click'].forEach(ev=>document.addEventListener(ev,()=>{
-    if(page()==='home' && !intentionalExit) lockHome();
-  },{passive:true,capture:true}));
+  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
+  window.addEventListener('load',()=>window.syncTopBackButton());
 
   window.addEventListener('popstate',(e)=>{
-    if(intentionalExit)return;
     e.stopImmediatePropagation();
     const c=page(), p=e.state?.p;
     if(c!=='home'){
-      const t=(p&&p!==c)?p:'home';
-      draw(t);
-      if(t==='home'){
-        try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
-      }
-      return;
+      draw((p&&p!==c)?p:'home');
     }
-    try{ history.pushState({jagaLock:true,p:'home'},'',location.pathname); }catch(x){}
-    animateExitBtn();
   },true);
 
   const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
