@@ -21,7 +21,7 @@
   r.classList.toggle('is-desktop', !isPh);
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=202612241110">
+<link rel="stylesheet" href="style.css?v=202612241115">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -78,14 +78,25 @@
     grid-template-columns: 1fr 1fr !important;
   }
 </style>
-<style id="jaga-badge-guard">
-  html:not(.jaga-badge-ready) #page-home .badge,
-  html:not(.jaga-badge-ready) .business-card .badge {
-    visibility: hidden !important;
+<style id="jaga-curtain-guard">
+  html:not(.jaga-ui-ready) body {
+    opacity: 0 !important;
+  }
+  html.jaga-ui-ready body {
+    opacity: 1 !important;
+    transition: opacity 0.16s ease-out !important;
   }
 </style>
-<script>
-  setTimeout(function(){ document.documentElement.classList.add('jaga-badge-ready'); }, 600);
+<script id="jaga-curtain-script">
+  // Jeśli odświeżono (pull-to-refresh) będąc na podstronie (#oferta itp.), wracamy czysto na Wizytówkę,
+  // żeby stos historii PWA na Androidzie nigdy nie został pusty
+  try {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.type === 'reload' && location.hash && location.hash !== '#home') {
+      location.replace(location.pathname + location.search);
+    }
+  } catch (e) {}
+  setTimeout(function() { document.documentElement.classList.add('jaga-ui-ready'); }, 350);
 </script>
 </head>
 <body>
@@ -380,14 +391,15 @@ function getFormData() {
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612241110"></script>
-<script src="extra.js?v=202612241110"></script>
+<script src="cloud.js?v=202612241115"></script>
+<script src="extra.js?v=202612241115"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
