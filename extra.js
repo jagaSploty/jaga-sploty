@@ -1806,11 +1806,11 @@ window.syncAdminNavVisibility = async function() {
   let tapTimer = null;
 
   document.addEventListener('click', (e) => {
-    const logoEl = e.target.closest('header .logo');
+    const logoEl = e.target.closest('#page-home .hero-image-box, .hero-image-box');
     if (!logoEl) return;
     tapCount++;
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => { tapCount = 0; }, 2200);
+    tapTimer = setTimeout(() => { tapCount = 0; }, 3500);
 
     if (tapCount >= 5) {
       tapCount = 0;
@@ -2009,10 +2009,10 @@ window.syncTopBackButton = function(activePageId) {
   };
     let _taps = 0, _tTimer = null;
   document.addEventListener('click', (ev) => {
-    if (!ev.target.closest('header .logo')) return;
+    if (!ev.target.closest('#page-home .hero-image-box, .hero-image-box')) return;
     _taps++;
     clearTimeout(_tTimer);
-    _tTimer = setTimeout(() => { _taps = 0; }, 3000);
+    _tTimer = setTimeout(() => { _taps = 0; }, 3500);
     if (_taps >= 5) {
       _taps = 0;
       window._jagaAdminUnlockedInTab = true;
@@ -2135,6 +2135,7 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
+
 
 
 
