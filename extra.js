@@ -2011,172 +2011,107 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === JEDEN SPÓJNY SYSTEM COFANIA (SPA + PWA + LIGHTBOX) ===
-(function() {
-  if (window._jagaUnifiedHistoryV12) return;
-  window._jagaUnifiedHistoryV12 = true;
+// === JEDEN SPÓJNY SYSTEM COFANIA (TWARDY STOS SPA + PWA + LIGHTBOX) ===
+(function(){
+  if(window._jagaStackV14)return; window._jagaStackV14=true;
+  localStorage.removeItem('jaga_adm_dev'); window._jagaAdminUnlockedInTab=false;
 
-  localStorage.removeItem('jaga_adm_dev');
-  window._jagaAdminUnlockedInTab = false;
-
-  const setAdminNavState = (show) => {
-    document.documentElement.classList.toggle('jaga-adm-ok', !!show);
-    const b = document.getElementById('nav-admin'), li = b ? b.closest('li') : null;
-    if (!b) return;
-    const isPh = !!(window.isRealTouchPhone && window.isRealTouchPhone());
-    b.style.setProperty('display', show ? (isPh ? 'flex' : 'inline-block') : 'none', 'important');
-    if (li) li.style.setProperty('display', show ? (isPh ? 'flex' : 'inline-flex') : 'none', 'important');
+  const setAdm=(s)=>{
+    document.documentElement.classList.toggle('jaga-adm-ok',!!s);
+    const b=document.getElementById('nav-admin'),li=b?.closest('li'); if(!b)return;
+    const ph=!!window.isRealTouchPhone?.();
+    b.style.setProperty('display',s?(ph?'flex':'inline-block'):'none','important');
+    if(li)li.style.setProperty('display',s?(ph?'flex':'inline-flex'):'none','important');
     window.cleanHeaderAndLayout?.();
   };
+  setAdm(false);
+  const chkAdm=async()=>{let ok=false;try{const{data}=await sb.auth.getSession();ok=!!data?.session;}catch(x){}setAdm(ok||window._jagaAdminUnlockedInTab);};
+  chkAdm(); window.addEventListener('load',chkAdm);
 
-  setAdminNavState(false);
+  const norm=(id)=>{const c=String(id||'').replace(/^#?(page-)?/,'').trim();return document.getElementById('page-'+c)?c:'home';};
+  const act=()=>norm(document.querySelector('.page-view.active')?.id||'home');
 
-  const checkAdmSession = async () => {
-    let ok = false;
-    try { const { data } = await sb.auth.getSession(); ok = !!(data && data.session); } catch (e) {}
-    setAdminNavState(ok || window._jagaAdminUnlockedInTab);
-  };
-  checkAdmSession();
-  window.addEventListener('load', checkAdmSession);
-
-  const getActivePage = () => (document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
-  const normalizePage = (id) => {
-    const clean = String(id || '').replace(/^#?(page-)?/, '').trim();
-    return document.getElementById('page-' + clean) ? clean : 'home';
-  };
-
-  window.syncTopBackButton = function(activePageId) {
-    const navWrap = document.querySelector('header .nav-wrapper');
-    let btn = document.getElementById('btnBackTop');
-    if (!btn && navWrap) {
-      navWrap.insertAdjacentHTML('afterbegin', '<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');
-      btn = document.getElementById('btnBackTop');
-    }
-    const cur = normalizePage(activePageId || getActivePage());
-    const isPhone = !!(window.isRealTouchPhone && window.isRealTouchPhone());
-    if (isPhone || cur === 'home') {
-      if (btn) btn.style.setProperty('display', 'none', 'important');
-      return;
-    }
-    if (!btn) return;
-    btn.textContent = '← Wróć';
-    if (btn.parentElement !== document.body) document.body.appendChild(btn);
-    btn.style.cssText = 'display:inline-flex!important;position:fixed!important;top:86px!important;left:24px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;';
+  window.syncTopBackButton=function(pid){
+    const nw=document.querySelector('header .nav-wrapper');
+    let btn=document.getElementById('btnBackTop');
+    if(!btn&&nw){nw.insertAdjacentHTML('afterbegin','<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');btn=document.getElementById('btnBackTop');}
+    const cur=norm(pid||act()), ph=!!window.isRealTouchPhone?.();
+    if(ph||cur==='home'){if(btn)btn.style.setProperty('display','none','important');return;}
+    if(!btn)return;
+    btn.textContent='← Wróć';
+    if(btn.parentElement!==document.body)document.body.appendChild(btn);
+    btn.style.cssText='display:inline-flex!important;position:fixed!important;top:86px!important;left:24px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;';
   };
 
-  const renderView = (id) => {
-    const k = normalizePage(id);
-    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + k));
-    window.scrollTo(0, 0);
-    window.syncTopBackButton(k);
-    window.syncActiveNavLink?.(k);
-    if (k === 'opinie') window.loadReviews?.();
-    if (k === 'album') window.renderAlbum?.();
+  const view=(id)=>{
+    const k=norm(id);
+    document.querySelectorAll('.page-view').forEach(s=>s.classList.toggle('active',s.id==='page-'+k));
+    window.scrollTo(0,0); window.syncTopBackButton(k); window.syncActiveNavLink?.(k);
+    if(k==='opinie')window.loadReviews?.(); if(k==='album')window.renderAlbum?.();
   };
 
-  // Start aplikacji zawsze z czystym stanem bazowym
-  const startPage = normalizePage(location.hash);
-  try {
-    history.replaceState({ jagaSPA: true, p: startPage, zoom: false }, '', startPage === 'home' ? (location.pathname + location.search) : ('#' + startPage));
-  } catch (e) {}
-  renderView(startPage);
+  const sp=norm(location.hash);
+  window._jagaStack=sp==='home'?['home']:['home',sp];
+  try{
+    history.replaceState({jr:1,p:'home'},'',location.pathname+location.search);
+    if(sp!=='home')history.pushState({jn:1,p:sp},'','#'+sp);
+  }catch(x){}
+  view(sp);
 
-  // Twarde nadpisanie showPage (blokuje też ponowne nadpisanie przez inne skrypty)
-  const appShowPage = function(id) {
-    if (document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
-    const target = normalizePage(id), current = getActivePage();
-    renderView(target);
-    if (target !== current) {
-      try {
-        history.pushState({ jagaSPA: true, p: target, zoom: false }, '', target === 'home' ? (location.pathname + location.search) : ('#' + target));
-      } catch (e) {}
+  document.addEventListener('click',(e)=>{
+    const a=e.target.closest('a[href^="#"]'); if(!a)return;
+    const r=(a.getAttribute('href')||'').slice(1);
+    if(r&&document.getElementById('page-'+r)){e.preventDefault();window.showPage(r);}
+  },true);
+
+  const go=function(id){
+    if(document.getElementById('jagaZoomOverlay'))window.closeJagaFeed?.(true);
+    const t=norm(id), c=window._jagaStack[window._jagaStack.length-1]||act();
+    view(t);
+    if(t!==c){
+      window._jagaStack.push(t);
+      try{history.pushState({jn:1,p:t},'',t==='home'?(location.pathname+location.search):('#'+t));}catch(x){}
     }
   };
-  Object.defineProperty(window, 'showPage', { value: appShowPage, writable: true, configurable: true });
+  Object.defineProperty(window,'showPage',{value:go,writable:true,configurable:true});
 
-  // Lightbox podpięty pod historię
-  const origOpen = window.openLightbox;
-  window.openLightbox = function(i) {
-    const wasOpen = !!document.getElementById('jagaZoomOverlay');
-    origOpen?.(i);
-    if (!wasOpen && document.getElementById('jagaZoomOverlay')) {
-      try {
-        const cur = getActivePage();
-        history.pushState({ jagaSPA: true, p: cur, zoom: true }, '', cur === 'home' ? (location.pathname + location.search) : ('#' + cur));
-      } catch (e) {}
+  const oOpen=window.openLightbox;
+  window.openLightbox=function(i){
+    const w=!!document.getElementById('jagaZoomOverlay'); oOpen?.(i);
+    if(!w&&document.getElementById('jagaZoomOverlay')){
+      window._jagaZoomOpen=true;
+      try{const c=act();history.pushState({jz:1,p:c},'',c==='home'?(location.pathname+location.search):('#'+c));}catch(x){}
     }
   };
-
-  const origClose = window.closeJagaFeed;
-  window.closeJagaFeed = function(fromPop) {
-    const wasOpen = !!document.getElementById('jagaZoomOverlay');
-    origClose?.();
-    if (wasOpen && !fromPop && history.state?.zoom) {
-      try { history.back(); } catch (e) {}
-    }
+  const oClose=window.closeJagaFeed;
+  window.closeJagaFeed=function(fp){
+    const w=!!document.getElementById('jagaZoomOverlay')||!!window._jagaZoomOpen;
+    window._jagaZoomOpen=false; oClose?.();
+    if(w&&!fp&&history.state?.jz){try{history.back();}catch(x){}}
   };
 
-  // Centralna obsługa systemowego przycisku Wstecz (Android / PWA / przeglądarka)
-  window.addEventListener('popstate', (e) => {
-    if (document.getElementById('jagaZoomOverlay')) {
-      e.stopImmediatePropagation();
-      origClose?.();
-      return;
+  window.addEventListener('popstate',(e)=>{
+    if(document.getElementById('jagaZoomOverlay')||window._jagaZoomOpen){
+      e.stopImmediatePropagation(); window._jagaZoomOpen=false; oClose?.(); return;
     }
-    const current = getActivePage();
-    const statePage = e.state?.p ? normalizePage(e.state.p) : null;
-    const hashPage = location.hash ? normalizePage(location.hash) : null;
-    const target = statePage || hashPage || 'home';
-
-    if (target !== current) {
-      e.stopImmediatePropagation();
-      renderView(target);
-    } else if (current !== 'home') {
-      // Gdy PWA wystartowało bezpośrednio z podstrony (brak wcześniejszego wpisu w stosie),
-      // Wstecz ma zawsze przenieść na wizytówkę zamiast zamykać aplikację.
-      e.stopImmediatePropagation();
-      renderView('home');
-      try { history.replaceState({ jagaSPA: true, p: 'home', zoom: false }, '', location.pathname + location.search); } catch (x) {}
+    if(window._jagaStack.length>1){
+      e.stopImmediatePropagation(); window._jagaStack.pop();
+      view(window._jagaStack[window._jagaStack.length-1]||'home'); return;
     }
-  }, true);
+    if(act()!=='home'){
+      e.stopImmediatePropagation(); window._jagaStack=['home']; view('home');
+      try{history.replaceState({jr:1,p:'home'},'',location.pathname+location.search);}catch(x){}
+    }
+  },true);
 
-  window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
-  window.addEventListener('load', () => window.syncTopBackButton());
+  window.addEventListener('DOMContentLoaded',()=>window.syncTopBackButton());
+  window.addEventListener('load',()=>window.syncTopBackButton());
 
-  const svg = (ok) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (ok ? '#facc15' : '#8a827a') + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-  const paint = () => {
-    let l = []; try { l = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (x) {}
-    document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b => {
-      const m = (b.getAttribute('onclick') || '').match(/likeReview\((\d+)\)/);
-      if (!m) return;
-      const id = Number(m[1]), r = (window._allReviews || []).find(x => Number(x.id) === id), ok = l.includes(id);
-      const cnt = r ? Number(r.likes || 0) : Number((b.textContent || '').replace(/\D/g, '') || 0);
-      b.setAttribute('onfocus', 'this.blur()');
-      b.style.cssText = 'background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:' + (ok ? '#facc15' : '#5C524B') + ';';
-      b.innerHTML = svg(ok) + '<span>' + cnt + '</span>';
-    });
-  };
-  const prev = window.loadReviews;
-  window.loadReviews = async function() { await prev?.(); paint(); };
-  const busy = new Set();
-  window.likeReview = async function(raw) {
-    const id = Number(raw);
-    if (!id || busy.has(id) || typeof sb === 'undefined') return;
-    const r = (window._allReviews || []).find(x => Number(x.id) === id);
-    if (!r) return;
-    busy.add(id);
-    try {
-      let l = []; try { l = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number); } catch (x) {}
-      const had = l.includes(id), old = Number(r.likes || 0);
-      l = had ? l.filter(x => x !== id) : [...l, id];
-      localStorage.setItem('jaga_liked_reviews', JSON.stringify(l));
-      r.likes = had ? Math.max(0, old - 1) : old + 1;
-      paint();
-      const { error } = await sb.rpc(had ? 'unlike_review' : 'like_review', { r_id: id });
-      if (error) { l = had ? [...l, id] : l.filter(x => x !== id); localStorage.setItem('jaga_liked_reviews', JSON.stringify(l)); r.likes = old; paint(); }
-    } finally { setTimeout(() => busy.delete(id), 300); }
-  };
-  const prevUn = window.unlockAdminBtn;
-  window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; prevUn?.(); setAdminNavState(true); };
+  const svg=(ok)=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="'+(ok?'#facc15':'#8a827a')+'" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  const paint=()=>{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}document.querySelectorAll('#opinieMount button[onclick*="likeReview("]').forEach(b=>{const m=(b.getAttribute('onclick')||'').match(/likeReview\((\d+)\)/);if(!m)return;const id=Number(m[1]),r=(window._allReviews||[]).find(x=>Number(x.id)===id),ok=l.includes(id),cnt=r?Number(r.likes||0):Number((b.textContent||'').replace(/\D/g,'')||0);b.setAttribute('onfocus','this.blur()');b.style.cssText='background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;color:'+(ok?'#facc15':'#5C524B')+';';b.innerHTML=svg(ok)+'<span>'+cnt+'</span>';});};
+  const prev=window.loadReviews; window.loadReviews=async function(){await prev?.();paint();};
+  const busy=new Set();
+  window.likeReview=async function(raw){const id=Number(raw);if(!id||busy.has(id)||typeof sb==='undefined')return;const r=(window._allReviews||[]).find(x=>Number(x.id)===id);if(!r)return;busy.add(id);try{let l=[];try{l=JSON.parse(localStorage.getItem('jaga_liked_reviews')||'[]').map(Number);}catch(x){}const had=l.includes(id),old=Number(r.likes||0);l=had?l.filter(x=>x!==id):[...l,id];localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=had?Math.max(0,old-1):old+1;paint();const{error}=await sb.rpc(had?'unlike_review':'like_review',{r_id:id});if(error){l=had?[...l,id]:l.filter(x=>x!==id);localStorage.setItem('jaga_liked_reviews',JSON.stringify(l));r.likes=old;paint();}}finally{setTimeout(()=>busy.delete(id),300);}};
+  const prevUn=window.unlockAdminBtn; window.unlockAdminBtn=function(){window._jagaAdminUnlockedInTab=true;prevUn?.();setAdm(true);};
 })();
 
