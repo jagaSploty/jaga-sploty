@@ -5,7 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=202612240609">
+    <script id="jaga-instant-device">
+(function(){
+  var isPh = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  var r = document.documentElement;
+  r.classList.toggle('is-phone', isPh);
+  r.classList.toggle('is-desktop', !isPh);
+})();
+</script>
+<link rel="stylesheet" href="style.css?v=202612240613">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -391,14 +399,15 @@ window.addEventListener('DOMContentLoaded', () => {
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612240609"></script>
-<script src="extra.js?v=202612240609"></script>
+<script src="cloud.js?v=202612240613"></script>
+<script src="extra.js?v=202612240613"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
