@@ -2097,13 +2097,21 @@ window.syncTopBackButton = function(activePageId) {
   window.showPage = function(id) {
     if(document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
     const t = norm(id), c = act();
-    displayPage(t);
-    if(t !== c) {
+      if(t === c) return;
+      if(t === 'home' && history.state?.p !== 'home') {
+        // Powrót do bazowego wpisu zamiast dokładania kolejnej historii.
+        history.back();
+        return;
+      }
+      displayPage(t);
       try {
-        history.pushState({ p: t, zoom: false }, '', t === 'home' ? (location.pathname + location.search) : ('#' + t));
-      } catch(x) {}
-    }
-  };
+        const url = t === 'home' ? (location.pathname + location.search) : ('#' + t);
+        if(c === 'home' && t !== 'home') {
+          history.pushState({ p: t, zoom: false }, '', url);
+        } else {
+          history.replaceState({ p: t, zoom: false }, '', url);
+        }
+      } catch(x) {}  };
 
   // Lightbox (powiększenie zdjęcia w Albumie)
   const oOpen = window.openLightbox;

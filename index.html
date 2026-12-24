@@ -298,56 +298,16 @@
 
 
 <script>
-    let currentPage = 'home';
-    let lastBackPress = 0;
-
-    function renderPage(pageId) {
-        currentPage = pageId;
-        document.querySelectorAll('.page-view').forEach(el => el.classList.remove('active'));
-        document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active-link'));
-        const target = document.getElementById('page-' + pageId);
-        if (target) target.classList.add('active');
-        const activeNav = document.getElementById('nav-' + pageId);
-        if (activeNav) activeNav.classList.add('active-link');
-        const topBackBtn = document.getElementById('topBackBtn');
-        if (topBackBtn) topBackBtn.style.display = (pageId === 'home') ? 'none' : 'inline-block';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function showPage(pageId) {
-        if (pageId === currentPage) return;
-        renderPage(pageId);
-        if (pageId !== 'home') {
-            history.pushState({ page: pageId }, '', '#' + pageId);
-        } else {
-            history.pushState({ page: 'home' }, '', '#');
-        }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-        history.replaceState({ page: 'home' }, '', window.location.pathname);
-        history.pushState({ page: 'home-guard' }, '', '#');
-    });
-
-    window.__disabledOldPopstate = (, function(e) {
-        if (currentPage !== 'home') {
-            renderPage('home');
-            history.pushState({ page: 'home-guard' }, '', '#');
-        } else {
-            const now = Date.now();
-            if (now - lastBackPress < 2000) {
-                history.back();
-            } else {
-                lastBackPress = now;
-                const toast = document.getElementById('exitToast');
-                toast.style.display = 'block';
-                setTimeout(() => { toast.style.display = 'none'; }, 2000);
-                history.pushState({ page: 'home-guard' }, '', '#');
-            }
-        }
-    });
-
-        function getFormData() {
+          // Nawigacją i historią zarządza wyłącznie moduł w extra.js.
+      let currentPage = 'home';
+      function showPage(pageId) {
+          // Funkcja startowa; po załadowaniu extra.js zastępuje ją router.
+          const target = document.getElementById('page-' + pageId);
+          if (!target) return;
+          currentPage = pageId;
+          document.querySelectorAll('.page-view').forEach(el => el.classList.toggle('active', el === target));
+      }
+function getFormData() {
         const f = document.getElementById('bookingForm');
         if (!f.reportValidity()) return null;
         return {
@@ -360,44 +320,20 @@
         e.preventDefault();
         const d = getFormData(); if (!d) return;
         const text = `Cześć Jaga-Studio! Mam na imię ${d.name}.\nTemat: ${d.service}\nWiadomość: ${d.message}`;
-        window.open(https://wa.me/48664771539?text=${encodeURIComponent(text)}, '_blank');
+        window.open(`https://wa.me/48664771539?text=${encodeURIComponent(text)}`, '_blank');
     });
     function sendEmail() {
         const d = getFormData(); if (!d) return;
         const subject = `${d.service} - ${d.name}`;
         const body = `Dzień dobry,\n\nImię: ${d.name}\nTemat: ${d.service}\n\nWiadomość:\n${d.message}`;
-        window.location.href = mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)};
+        window.location.href = `mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     }
     function sendSMS() {
         const d = getFormData(); if (!d) return;
         const text = `Cześć Jaga-Studio! Mam na imię ${d.name}. Temat: ${d.service}. Wiadomość: ${d.message}`;
-        window.location.href = sms:+48664771539?body=${encodeURIComponent(text)};
+        window.location.href = `sms:+48664771539?body=${encodeURIComponent(text)}`;
     }    
 </script>
-<script>
-function unlockAdminBtn() {
-  localStorage.setItem('jaga_adm_dev', '1');
-  const b = document.getElementById('nav-admin');
-  if (b) {
-    b.style.setProperty('display', 'inline-block', 'important');
-    if (b.parentElement) b.parentElement.style.setProperty('display', 'block', 'important');
-  }
-}
-window.addEventListener('DOMContentLoaded', () => {
-  if (location.hash === '#admin' || localStorage.getItem('jaga_adm_dev') === '1') {
-    unlockAdminBtn();
-    if (location.hash === '#admin' && typeof showPage === 'function') showPage('admin');
-  }
-  let lc = 0;
-  const logo = document.querySelector('.logo');
-  if (logo) logo.addEventListener('click', () => {
-    lc++;
-    if (lc >= 5) { unlockAdminBtn(); alert('Przycisk Admin odblokowany na tym urządzeniu!'); }
-  });
-});
-</script>
-
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js?v=202612240613"></script>
 <script src="extra.js?v=202612240613"></script>
