@@ -1816,7 +1816,6 @@ window.syncAdminNavVisibility = async function() {
       tapCount = 0;
       window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok');
       window.syncAdminNavVisibility();
-      if (typeof showPage === 'function') showPage('admin');
     }
   }, true);
 })();
@@ -2017,8 +2016,6 @@ window.syncTopBackButton = function(activePageId) {
       _taps = 0;
       window._jagaAdminUnlockedInTab = true;
       setAdm(true);
-      renderPage('admin');
-      if (location.hash !== '#admin') location.hash = '#admin';
     }
   }, true);
   chkAdm();
@@ -2135,6 +2132,7 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
+
 
 
 
