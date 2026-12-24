@@ -2182,3 +2182,89 @@ window.syncTopBackButton = function(activePageId) {
   }, true);
 })();
 
+// === PAMIĘĆ NAZWY KLIENTKI PO JAGA_CLIENT_ID ===
+(function(){
+  if (window._jagaAuthorIdentityLock) return;
+  window._jagaAuthorIdentityLock = true;
+
+  window.getLockedClientAuthorName = async function() {
+    let saved = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    if (saved) return saved;
+
+    // Próba odzyskania nazwy z dotychczasowych opinii przypisanych do tego urządzenia (client_id)
+    const cid = typeof window.getJagaClientId === 'function' ? window.getJagaClientId() : '';
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
+    const fromCache = (window._allReviews || []).find(r => (cid && r.client_id === cid) || myIds.includes(r.id));
+    if (fromCache && fromCache.author_name) {
+      saved = fromCache.author_name.trim();
+      localStorage.setItem('jaga_saved_author_name', saved);
+      return saved;
+    }
+
+    if (cid && typeof sb !== 'undefined') {
+      try {
+        const { data } = await sb.from('reviews').select('author_name').eq('client_id', cid).order('created_at', { ascending: true }).limit(1);
+        if (data && data.length && data[0].author_name) {
+          saved = data[0].author_name.trim();
+          localStorage.setItem('jaga_saved_author_name', saved);
+          return saved;
+        }
+      } catch (err) {}
+    }
+    return '';
+  };
+
+  window.applyAuthorLockToForm = async function() {
+    const inp = document.getElementById('revAuthor');
+    if (!inp) return;
+    const lockedName = await window.getLockedClientAuthorName();
+    let hint = document.getElementById('revAuthorLockHint');
+
+    if (lockedName) {
+      inp.value = lockedName;
+      inp.readOnly = true;
+      inp.style.setProperty('opacity', '0.82', 'important');
+      inp.style.setProperty('cursor', 'not-allowed', 'important');
+      inp.style.setProperty('border-color', 'rgba(197,155,72,0.75)', 'important');
+      if (!hint) {
+        inp.insertAdjacentHTML('afterend', '<div id="revAuthorLockHint" style="font-size:11px;color:#C59B48;margin:-6px 0 10px 2px;">🔒 Nazwa przypisana do Twojego urządzenia (ID klienta)</div>');
+      }
+    } else {
+      inp.readOnly = false;
+      inp.style.removeProperty('opacity');
+      inp.style.removeProperty('cursor');
+      if (hint) hint.remove();
+    }
+  };
+
+  // Podpięcie pod otwarcie formularza opinii
+  const origToggleForAuthor = window.toggleReviewForm;
+  window.toggleReviewForm = function(editId) {
+    if (typeof origToggleForAuthor === 'function') origToggleForAuthor(editId);
+    window.applyAuthorLockToForm();
+  };
+
+  // Wymuszenie zapamiętanej nazwy przy wysyłaniu oraz zapis pierwszej wpisanej nazwy
+  const origSubmitForAuthor = window.submitReview;
+  window.submitReview = async function() {
+    const inp = document.getElementById('revAuthor');
+    const lockedName = await window.getLockedClientAuthorName();
+    const typedName = (inp?.value || '').trim();
+
+    if (lockedName && inp) {
+      inp.value = lockedName;
+    }
+
+    await origSubmitForAuthor?.();
+
+    // Po udanym dodaniu pierwszej opinii zapisujemy nazwę na stałe dla tego client_id
+    if (!lockedName && typedName) {
+      const cid = typeof window.getJagaClientId === 'function' ? window.getJagaClientId() : '';
+      const exists = (window._allReviews || []).some(r => (cid && r.client_id === cid) || r.author_name === typedName);
+      if (exists) {
+        localStorage.setItem('jaga_saved_author_name', typedName);
+      }
+    }
+  };
+})();
+
