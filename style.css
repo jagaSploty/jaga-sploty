@@ -410,9 +410,7 @@ html.is-phone header .logo {
   font-size: 1.25rem !important;
 }
 
-html.is-phone header .nav-links {
-  display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
+html.is-phone header .nav-links { display: grid !important; grid-template-columns: 1fr !important;
   gap: 8px !important;
   width: 100% !important;
   margin: 0 !important;
@@ -871,4 +869,5 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
   display: none !important;
 }
 /* === END JAGA DESKTOP HERO FILL === */
+
 

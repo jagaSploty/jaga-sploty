@@ -21,7 +21,7 @@
   r.classList.toggle('is-desktop', !isPh);
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=202612241056">
+<link rel="stylesheet" href="style.css?v=202612241102">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -57,7 +57,27 @@
   document.documentElement.classList.add(cls);
 })();
 </script>
-<style id="jaga-instant-guard">html:not(.jaga-adm-ok) #nav-admin,html:not(.jaga-adm-ok) li:has(#nav-admin){display:none!important;}</style>
+<style id="jaga-instant-guard">
+  html:not(.jaga-adm-ok) #nav-admin,
+  html:not(.jaga-adm-ok) li:has(#nav-admin) {
+    display: none !important;
+  }
+  html.is-phone:not(.jaga-adm-ok) header .nav-links {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  html.is-phone:not(.jaga-adm-ok) header .nav-links li:has(#nav-album) {
+    display: flex !important;
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+  }
+  html.is-phone.jaga-adm-ok header .nav-links {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+  }
+</style>
 </head>
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
@@ -351,14 +371,15 @@ function getFormData() {
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612241056"></script>
-<script src="extra.js?v=202612241056"></script>
+<script src="cloud.js?v=202612241102"></script>
+<script src="extra.js?v=202612241102"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
