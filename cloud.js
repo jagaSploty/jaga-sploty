@@ -1,4 +1,4 @@
-window.escHtml = function(s) {
+﻿window.escHtml = function(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
 window.validateImageFile = function(f) {
@@ -182,12 +182,14 @@ async function startApp() {
   if(oldAlbInp&&!document.getElementById('albumSelect')){ oldAlbInp.insertAdjacentHTML('beforebegin','<select id="albumSelect" onchange="toggleNewAlbumInput()" style="width:100%;padding:12px;border-radius:8px;background:#1e1916;color:#fff;border:1px solid #d4af37;margin-bottom:8px;"><option value="Ogólny">Ogólny</option><option value="__NEW__">+ Utwórz nowy album...</option></select>'); oldAlbInp.placeholder='Wpisz nazwę nowego albumu, np. Afro-Loki'; oldAlbInp.style.display='none'; }
   const fileInp=document.getElementById('newPhotoFiles');
   if(fileInp&&!document.getElementById('newPhotoDesc')){ fileInp.parentElement.insertAdjacentHTML('beforebegin','<div class="form-group"><label>Krótka legenda / opis zdjęcia (opcjonalnie):</label><input type="text" id="newPhotoDesc" placeholder="np. Afroloki ombre 55 cm"></div>'); }
-  const {data:sess}=await sb.auth.getSession(); const isA=!!sess.session;
-  const {data:st}=await sb.from('site_settings').select('*').eq('id',1).maybeSingle();
-  if(st){ const inp=document.getElementById('lockMsgInput'); if(inp)inp.value=st.lock_message; const ph=document.getElementById('admPhoneInput'); if(ph && st.contact_phone)ph.value=st.contact_phone; const em=document.getElementById('admEmailInput'); if(em && st.contact_email)em.value=st.contact_email; applyContactData(st.contact_phone, st.contact_email); if(st.is_locked&&!isA){ document.getElementById('siteLockText').innerText=st.lock_message; document.getElementById('siteLockOverlay')?.classList.add('active'); } }
-  updateAdminUI(isA); await loadPhotos();
+  const [{data:sess},{data:st}]=await Promise.all([sb.auth.getSession(),sb.from('site_settings').select('*').eq('id',1).maybeSingle()]);
+const isA=!!sess?.session;
+if(st){try{localStorage.setItem('jaga_promo_cache',(st.promo_badge||'').trim());}catch(x){}window.applyPromoBadge?.(st.promo_badge||'');const i=document.getElementById('lockMsgInput');if(i)i.value=st.lock_message||'';const p=document.getElementById('admPhoneInput');if(p&&st.contact_phone)p.value=st.contact_phone;const e=document.getElementById('admEmailInput');if(e&&st.contact_email)e.value=st.contact_email;applyContactData(st.contact_phone,st.contact_email);if(st.is_locked&&!isA){document.getElementById('siteLockText').innerText=st.lock_message;document.getElementById('siteLockOverlay')?.classList.add('active');}}
+updateAdminUI(isA);await loadPhotos();
 }
 startApp();
+
+
 
 
 

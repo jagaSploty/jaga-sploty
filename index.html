@@ -13,15 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <script id="jaga-instant-device">
-(function(){
-  var isPh = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  var r = document.documentElement;
-  r.classList.toggle('is-phone', isPh);
-  r.classList.toggle('is-desktop', !isPh);
-})();
-</script>
-<link rel="stylesheet" href="style.css?v=202612241206">
+    <link rel="stylesheet" href="style.css?v=202612241220">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -73,6 +65,7 @@
 </style>
 
 
+<script id="jaga-fast-cache">document.addEventListener("DOMContentLoaded",function(){try{var c=localStorage.getItem("jaga_promo_cache"),e=document.querySelector("#page-home .badge,.business-card .badge");if(e&&c!==null){if(c.trim()){e.classList.add("promo-pulse");e.style.cssText="display:block!important;width:100%!important;overflow:hidden!important;white-space:nowrap!important;";e.innerHTML="<span class=\"badge-scroll-inner\">"+c.replace(/</g,"&lt;")+"</span>";}else{e.innerHTML="58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA";}}}catch(x){}});</script>
 </head>
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
@@ -104,6 +97,7 @@
                     <div class="card-nav-buttons">
                         <a onclick="showPage('oferta')" class="btn-card btn-card-gold"><span>Poznaj ofertę splotów</span><span>→</span></a>
                         <a onclick="showPage('wspolpraca')" class="btn-card btn-card-outline"><span>Lokalnie czy wysyłkowo?</span><span>→</span></a>
+<a id="homeBtnOpinie" onclick="showPage('opinie')" class="btn-card btn-card-outline"><span>Opinie Klientek</span><span>→</span></a>
                         <a onclick="showPage('album')" class="btn-card btn-card-outline"><span>Zobacz Album Splotów</span><span>→</span></a>
                         <a onclick="showPage('kontakt')" class="btn-card btn-card-outline"><span>Umów termin / Zamów</span><span>→</span></a>
                         <a href="mailto:agnieszka.afro.loki@onet.pl?subject=Zapytanie%20-%20Jaga-Studio%20Splot%C3%B3w" class="btn-card btn-card-outline"><span>Napisz e-mail</span><span>✉</span></a>
@@ -322,16 +316,7 @@
 
 
 <script>
-          // Nawigacją i historią zarządza wyłącznie moduł w extra.js.
-      let currentPage = 'home';
-      function showPage(pageId) {
-          // Funkcja startowa; po załadowaniu extra.js zastępuje ją router.
-          const target = document.getElementById('page-' + pageId);
-          if (!target) return;
-          currentPage = pageId;
-          document.querySelectorAll('.page-view').forEach(el => el.classList.toggle('active', el === target));
-      }
-function getFormData() {
+          function getFormData() {
         const f = document.getElementById('bookingForm');
         if (!f.reportValidity()) return null;
         return {
@@ -359,14 +344,16 @@ function getFormData() {
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612241206"></script>
-<script src="extra.js?v=202612241206"></script>
+<script src="cloud.js?v=202612241220"></script>
+<script src="extra.js?v=202612241220"></script>
 
   
 
   
 </body>
 </html>
+
+
 
 
 

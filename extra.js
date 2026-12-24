@@ -49,11 +49,7 @@ window.likePhoto = async function(id) {
 };
 
 
-setInterval(() => {
-  if (document.getElementById('homeBtnOpinie')) return;
-  const albBtn = Array.from(document.querySelectorAll('#page-home a, #page-home button')).find(el => /Zobacz Album/i.test(el.textContent));
-  if (albBtn) albBtn.insertAdjacentHTML('afterend', '<a id="homeBtnOpinie" class="btn-card btn-card-outline" onclick="showPage(\'opinie\')" style="cursor:pointer;">Opinie Klientek <span>→</span></a>');
-}, 300);
+
 
 window.parseReviewThread = function(raw) {
   if (!raw) return [];
@@ -240,10 +236,7 @@ window.deletePublicReview = async function(id) {
   await loadReviews();
 };
 
-setInterval(() => {
-  const m = document.getElementById('opinieMount');
-  if (m && !m.innerHTML.trim() && typeof loadReviews === 'function') loadReviews();
-}, 300);
+
 
 window.addEventListener('load', () => {
   const btnUp = document.getElementById('btnUpload');
@@ -464,7 +457,7 @@ if (typeof window.showPage === 'function' && !window._jagaTopScrollHook) {
 
 window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
 
-window.applyPromoBadge = function(txt) {
+window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
   const el = document.querySelector('#page-home .badge, .business-card .badge');
   if (!el) return;
   const val = (txt && txt.trim()) ? txt.trim() : window.DEFAULT_PROMO_BADGE;
@@ -511,10 +504,7 @@ window.initPromoBadgeManager = async function() {
 };
 
 window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
-setInterval(() => {
-  const lockTab = document.getElementById('admTab-lock');
-  if (lockTab && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
-}, 600);
+
 
 window.syncAdminTabHighlight = function(activeTab) {
   document.querySelectorAll('.admin-tabs button').forEach(btn => {
@@ -536,15 +526,11 @@ window.switchAdmTab = function(n) {
   window.syncAdminTabHighlight(n);
 };
 
-setInterval(() => {
-  const lockEl = document.getElementById('admTab-lock');
-  const blEl = document.getElementById('admTab-blacklist');
-  
-}, 300);
+
 
 window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
 
-window.applyPromoBadge = function(txt) {
+window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
   const el = document.querySelector('#page-home .badge, .business-card .badge');
   if (!el) return;
   const custom = (txt && txt.trim()) ? txt.trim() : '';
@@ -618,12 +604,7 @@ window.switchAdmTab = function(n) {
 };
 
 window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
-setInterval(() => {
-  const lockEl = document.getElementById('admTab-lock');
-  const blEl = document.getElementById('admTab-blacklist');
-  if (lockEl && !document.getElementById('admPromoBadgeInput')) window.initPromoBadgeManager();
-  
-}, 300);
+
 
 window.DEFAULT_LOCK_MSG = 'Przerwa techniczna. Zapraszamy wkrótce lub do kontaktu telefonicznego: +48 664 771 539.';
 window.ACTIVE_SITE_MSG = 'Strona Czynna Dla Klijentów';
@@ -1295,7 +1276,7 @@ window.testContactRpcNow = async function() {
 };
 
 // === 2. ZŁOTA RAMKA: MIGANIE + PRZESUWANIE TEKSTU PRZY BONUSIE ===
-window.applyPromoBadge = function(txt) {
+window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
   const el = document.querySelector('#page-home .badge, .business-card .badge');
   if (!el) return;
   const custom = (txt && txt.trim()) ? txt.trim() : '';
@@ -1377,7 +1358,7 @@ window.renderAdminPhotos = function() {
 };
 
 // === GWARANCJA MIGANIA I PRZESUWANIA ZŁOTEJ RAMKI PO ZAŁADOWANIU ===
-window.applyPromoBadge = function(txt) {
+window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
   const el = document.querySelector('#page-home .badge, .business-card .badge');
   if (!el) return;
   const custom = (txt && txt.trim()) ? txt.trim() : '';
@@ -1477,7 +1458,7 @@ window.fixLockButtonAndBottomReturns = function() {
 
 window.addEventListener('DOMContentLoaded', window.fixLockButtonAndBottomReturns);
 window.addEventListener('load', window.fixLockButtonAndBottomReturns);
-setInterval(window.fixLockButtonAndBottomReturns, 400);
+
 
 // === GWARANCJA PRZYCISKU "OPINIE KLIENTEK" NA WIZYTÓWCE NA TELEFONIE ===
 window.ensureOpinieButtonOnHome = function() {
@@ -1490,7 +1471,7 @@ window.ensureOpinieButtonOnHome = function() {
 };
 window.addEventListener('DOMContentLoaded', window.ensureOpinieButtonOnHome);
 window.addEventListener('load', window.ensureOpinieButtonOnHome);
-setInterval(window.ensureOpinieButtonOnHome, 400);
+
 
 // === KLIENT MOŻE ODPOWIADAĆ WYŁĄCZNIE NA ODPOWIEDŹ ADMINA (NIE SAM SOBIE) ===
 window.replyToReview = async function(id, isClient) {
@@ -1797,7 +1778,7 @@ window.showPage = function(id) {
 
 window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
 window.addEventListener('load', () => window.syncTopBackButton());
-setInterval(() => window.syncTopBackButton(), 300);
+
 
 // === 1. UKRYWANIE PRZYCISKU ADMINA PRZY WEJŚCIU + ODBLOKOWANIE 5 UDERZENIAMI W LOGO ===
 window._jagaAdminUnlockedInTab = false;
@@ -1863,7 +1844,7 @@ window.adminLogout = async function() {
 
 // === 2. WYMUSZENIE ANIMACJI MIGANIA ZŁOTEJ RAMKI PRZY BONUSIE ===
 const _origApplyPromoBadgeAnim = window.applyPromoBadge;
-window.applyPromoBadge = function(txt) {
+window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
   if (typeof _origApplyPromoBadgeAnim === 'function') {
     _origApplyPromoBadgeAnim(txt);
   }
@@ -1942,7 +1923,7 @@ window.showPage = function(id) {
 
 window.addEventListener('DOMContentLoaded', () => window.syncActiveNavLink());
 window.addEventListener('load', () => window.syncActiveNavLink());
-setInterval(() => window.syncActiveNavLink(), 300);
+
 
 
 
@@ -2095,7 +2076,7 @@ window.syncTopBackButton = function(activePageId) {
   }, true);
 
   window.showPage = function(id) {
-    if(document.getElementById('jagaZoomOverlay') && !e.state?.zoom) window.closeJagaFeed?.(true);
+    if(document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
     const t = norm(id), c = act();
       if(t === c) return;
       if(t === 'home' && history.state?.p !== 'home') {
@@ -2137,7 +2118,7 @@ window.syncTopBackButton = function(activePageId) {
 
   // Jedyny aktywny listener systemowego przycisku Wstecz (bez pushState wewnątrz popstate)
   window.addEventListener('popstate', (e) => {
-    if(document.getElementById('jagaZoomOverlay') && !e.state?.zoom) {
+    if(document.getElementById('jagaZoomOverlay')) {
       e.stopImmediatePropagation();
       oClose?.();
       return;
@@ -2240,5 +2221,17 @@ window.syncTopBackButton = function(activePageId) {
       showDirect('home');
     }
   }, true);
+})();
+
+(function(){
+  const p = (location.hash||'').replace(/^#?(page-)?/,'').trim();
+  if(!p || p==='home' || !document.getElementById('page-'+p)) return;
+  const arm = () => {
+    try {
+      history.replaceState({p:'home',zoom:false},'',location.pathname+location.search);
+      history.pushState({p:p,zoom:false},'','#'+p);
+    } catch(x){}
+  };
+  ['touchstart','pointerdown','click'].forEach(ev => window.addEventListener(ev, arm, {capture:true,passive:true,once:true}));
 })();
 
