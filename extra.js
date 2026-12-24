@@ -1989,10 +1989,10 @@ window.syncTopBackButton = function(activePageId) {
   }
 };
 
-// === JEDEN SPÓJNY SYSTEM COFANIA (HISTORY.STATE + SPA + PWA + LIGHTBOX) ===
+// === STANDARDOWY ROUTER HTML5 (HASHCHANGE + PWA + LIGHTBOX) ===
 (function(){
-  if(window._jagaHistoryRouterV15) return;
-  window._jagaHistoryRouterV15 = true;
+  if(window._jagaStdHashRouter) return;
+  window._jagaStdHashRouter = true;
 
   localStorage.removeItem('jaga_adm_dev');
   window._jagaAdminUnlockedInTab = false;
@@ -2023,24 +2023,19 @@ window.syncTopBackButton = function(activePageId) {
   const act = () => norm(document.querySelector('.page-view.active')?.id || 'home');
 
   window.syncTopBackButton = function(pid) {
-    const nw = document.querySelector('header .nav-wrapper');
-    let btn = document.getElementById('btnBackTop');
-    if(!btn && nw) {
-      nw.insertAdjacentHTML('afterbegin', '<button type="button" id="btnBackTop" class="btn-back" onclick="showPage(\'home\')">← Wróć</button>');
-      btn = document.getElementById('btnBackTop');
-    }
+    const btn = document.getElementById('btnBackTop');
+    if(!btn) return;
     const cur = norm(pid || act()), ph = !!window.isRealTouchPhone?.();
     if(ph || cur === 'home') {
-      if(btn) btn.style.setProperty('display', 'none', 'important');
+      btn.style.setProperty('display', 'none', 'important');
       return;
     }
-    if(!btn) return;
     btn.textContent = '← Wróć';
     if(btn.parentElement !== document.body) document.body.appendChild(btn);
     btn.style.cssText = 'display:inline-flex!important;position:fixed!important;top:86px!important;left:24px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;';
   };
 
-  const displayPage = (id) => {
+  const renderPage = (id) => {
     const k = norm(id);
     if(typeof currentPage !== 'undefined') { try { currentPage = k; } catch(x) {} }
     document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + k));
@@ -2052,64 +2047,30 @@ window.syncTopBackButton = function(activePageId) {
     if(k === 'admin') window.buildFullSettingsTab?.();
   };
 
-  // Start z bazowym wpisem 'home' + opcjonalną podstroną z URL (#album itp.)
-  const initPage = norm(location.hash);
-  try {
-    history.replaceState({ p: 'home', zoom: false }, '', location.pathname + location.search);
-    if(initPage !== 'home') {
-      history.pushState({ p: initPage, zoom: false }, '', '#' + initPage);
-    }
-  } catch(x) {}
-  displayPage(initPage);
-  if(initPage !== 'home') {
-    const reArm = () => {
-      try {
-        history.replaceState({ p: 'home', zoom: false }, '', location.pathname + location.search);
-        history.pushState({ p: initPage, zoom: false }, '', '#' + initPage);
-      } catch(x) {}
-    };
-    ['touchstart','pointerdown','click'].forEach(ev => window.addEventListener(ev, reArm, { capture: true, passive: true, once: true }));
-  }
-
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#"]');
-    if(!a) return;
-    const r = (a.getAttribute('href') || '').slice(1);
-    if(r && document.getElementById('page-' + r)) {
-      e.preventDefault();
-      window.showPage(r);
-    }
-  }, true);
+  // Start z aktualnego hasha (lub 'home') bez niszczenia historii przeglądarki
+  renderPage(norm(location.hash));
 
   window.showPage = function(id) {
     if(document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
     const t = norm(id), c = act();
-      if(t === c) return;
-      if(t === 'home' && history.state?.p !== 'home') {
-        // Powrót do bazowego wpisu zamiast dokładania kolejnej historii.
-        history.back();
-        return;
-      }
-      displayPage(t);
-      try {
-        const url = t === 'home' ? (location.pathname + location.search) : ('#' + t);
-        if(c === 'home' && t !== 'home') {
-          history.pushState({ p: t, zoom: false }, '', url);
-        } else {
-          history.replaceState({ p: t, zoom: false }, '', url);
-        }
-      } catch(x) {}  };
+    if(t === c) return;
+    renderPage(t);
+    const nextHash = (t === 'home') ? '#home' : ('#' + t);
+    if(location.hash !== nextHash) location.hash = nextHash;
+  };
 
-  // Lightbox (powiększenie zdjęcia w Albumie)
+  window.addEventListener('hashchange', () => {
+    if(document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
+    renderPage(norm(location.hash));
+  });
+
+  // Lightbox: jedyny dodatkowy wpis w historii, zamykany przez Wstecz lub X
   const oOpen = window.openLightbox;
   window.openLightbox = function(i) {
     const wasOpen = !!document.getElementById('jagaZoomOverlay');
     oOpen?.(i);
     if(!wasOpen && document.getElementById('jagaZoomOverlay')) {
-      try {
-        const c = act();
-        history.pushState({ p: c, zoom: true }, '', c === 'home' ? (location.pathname + location.search) : ('#' + c));
-      } catch(x) {}
+      try { history.pushState({ zoom: true }, '', location.href); } catch(x) {}
     }
   };
 
@@ -2122,19 +2083,11 @@ window.syncTopBackButton = function(activePageId) {
     }
   };
 
-  // Jedyny aktywny listener systemowego przycisku Wstecz (bez pushState wewnątrz popstate)
-  window.addEventListener('popstate', (e) => {
+  window.addEventListener('popstate', () => {
     if(document.getElementById('jagaZoomOverlay')) {
-      e.stopImmediatePropagation();
       oClose?.();
-      return;
     }
-    const target = e.state?.p ? norm(e.state.p) : (location.hash ? norm(location.hash) : 'home');
-    displayPage(target);
-  }, true);
-
-  window.addEventListener('DOMContentLoaded', () => window.syncTopBackButton());
-  window.addEventListener('load', () => window.syncTopBackButton());
+  });
 
   const svg = (ok) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (ok ? '#facc15' : '#8a827a') + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
   const paint = () => {
