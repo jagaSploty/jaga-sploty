@@ -2545,7 +2545,5 @@ window.syncTopBackButton = function(activePageId) {
   else setTimeout(window.checkUnreadVisitsBadge, 700);
 })();
 
-
-
-
+window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
 
