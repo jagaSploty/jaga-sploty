@@ -2188,3 +2188,57 @@ window.syncTopBackButton = function(activePageId) {
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
 
+// === OCHRONA HISTORII PO ODŚWIEŻENIU PWA ===
+(function () {
+  'use strict';
+  if (window.__jagaRefreshBackFix) return;
+  window.__jagaRefreshBackFix = true;
+
+  const homeUrl = location.pathname + location.search;
+  const getPage = () => {
+    const active = document.querySelector('.page-view.active');
+    const id = active && active.id.startsWith('page-') ? active.id.slice(5) : '';
+    const hash = location.hash.slice(1);
+    const candidate = id && id !== 'home' ? id : hash;
+    return candidate && document.getElementById('page-' + candidate) ? candidate : 'home';
+  };
+
+  function showDirect(page) {
+    const id = document.getElementById('page-' + page) ? page : 'home';
+    document.querySelectorAll('.page-view').forEach(el => {
+      el.classList.toggle('active', el.id === 'page-' + id);
+    });
+    if (typeof currentPage !== 'undefined') {
+      try { currentPage = id; } catch (_) {}
+    }
+    window.syncActiveNavLink?.(id);
+    window.syncTopBackButton?.(id);
+    window.scrollTo(0, 0);
+  }
+
+  function repairOnReload() {
+    const nav = performance.getEntriesByType?.('navigation')?.[0];
+    if (!nav || nav.type !== 'reload') return;
+    const page = getPage();
+    if (page === 'home') return;
+    try {
+      history.replaceState({ p: 'home', zoom: false, jagaRefreshBase: true }, '', homeUrl);
+      history.pushState({ p: page, zoom: false, jagaRefreshPage: true }, '', '#' + page);
+      showDirect(page);
+    } catch (error) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', repairOnReload, { once: true });
+  } else {
+    repairOnReload();
+  }
+
+  window.addEventListener('popstate', function (event) {
+    if (event.state?.jagaRefreshBase) {
+      event.stopImmediatePropagation();
+      showDirect('home');
+    }
+  }, true);
+})();
+
