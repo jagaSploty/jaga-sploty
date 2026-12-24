@@ -2095,7 +2095,7 @@ window.syncTopBackButton = function(activePageId) {
   }, true);
 
   window.showPage = function(id) {
-    if(document.getElementById('jagaZoomOverlay')) window.closeJagaFeed?.(true);
+    if(document.getElementById('jagaZoomOverlay') && !e.state?.zoom) window.closeJagaFeed?.(true);
     const t = norm(id), c = act();
       if(t === c) return;
       if(t === 'home' && history.state?.p !== 'home') {
@@ -2137,7 +2137,7 @@ window.syncTopBackButton = function(activePageId) {
 
   // Jedyny aktywny listener systemowego przycisku Wstecz (bez pushState wewnątrz popstate)
   window.addEventListener('popstate', (e) => {
-    if(document.getElementById('jagaZoomOverlay')) {
+    if(document.getElementById('jagaZoomOverlay') && !e.state?.zoom) {
       e.stopImmediatePropagation();
       oClose?.();
       return;
@@ -2187,5 +2187,4 @@ window.syncTopBackButton = function(activePageId) {
   const prevUn = window.unlockAdminBtn;
   window.unlockAdminBtn = function() { window._jagaAdminUnlockedInTab = true; document.documentElement.classList.add('jaga-adm-ok'); prevUn?.(); setAdm(true); };
 })();
-
 

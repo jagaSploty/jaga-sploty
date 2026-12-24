@@ -23,7 +23,7 @@ window.toggleNewAlbumInput = function() {
 function updateAlbumDropdown(sel) {
   const s = document.getElementById('albumSelect'); if (!s) return;
   const albums = [...new Set(['Ogólny', ...allPhotos.map(p => p.album_name)])].filter(Boolean).sort();
-  s.innerHTML = albums.map(x => `<option value="${x}">${x}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
+  s.innerHTML = albums.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
   if (sel && albums.includes(sel)) s.value = sel;
   toggleNewAlbumInput();
 }
@@ -127,9 +127,9 @@ window.setSiteLock = async function(l) { const m=document.getElementById('lockMs
 window.applyContactData = function(phone, email) {
   if (!phone && !email) return;
   const cleanPhone = (phone || '').replace(/\s+/g, '');
-  document.querySelectorAll('a[href^="tel:"]').forEach(a => { a.href = 'tel:' + cleanPhone; a.innerText = phone; });
+  if (cleanPhone) document.querySelectorAll('a[href^="tel:"]').forEach(a => { a.href = 'tel:' + cleanPhone; a.innerText = phone; });
   document.querySelectorAll('a[href^="sms:"]').forEach(a => { a.href = 'sms:' + cleanPhone; });
-  document.querySelectorAll('a[href^="mailto:"]').forEach(a => { a.href = 'mailto:' + email; a.innerText = email; });
+  if (email) document.querySelectorAll('a[href^="mailto:"]').forEach(a => { a.href = 'mailto:' + email; if (a.textContent.includes('@')) a.innerText = email; });
   window.activeStudioPhone = cleanPhone;
 };
 window.saveContactSettings = async function() {
@@ -172,9 +172,7 @@ window.uploadFolderPhotos = async function(inputEl) {
   alert('Zakończono! Dodano z folderu: ' + added + ' zdjęć do albumu: ' + alb);
 };
 async function startApp() {
-  let tap=0,tm=null; const lg=document.querySelector('.logo');
-  if(lg){ lg.style.cursor='pointer'; lg.addEventListener('click',()=>{ tap++; clearTimeout(tm); tm=setTimeout(()=>tap=0,2000); if(tap>=5){ tap=0; unlockAdminBtn(); if(typeof showPage==='function')showPage('admin'); } }); }
-  localStorage.removeItem('jaga_adm_dev');
+    localStorage.removeItem('jaga_adm_dev');
   ['admEmail','admPass'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adminLogin();}}));
   const tabsEl=document.getElementById('albumTabs');
   if(tabsEl&&!document.getElementById('photoSearchInput')){

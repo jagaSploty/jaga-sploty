@@ -21,7 +21,7 @@
   r.classList.toggle('is-desktop', !isPh);
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=202612241120">
+<link rel="stylesheet" href="style.css?v=202612241146">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -49,14 +49,7 @@
   }
 </style>
 <style>footer { display: none !important; }</style>
-<script>
-(function() {
-  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  const cls = isMobileUA ? 'is-phone' : 'is-desktop';
-  document.documentElement.classList.remove('is-phone', 'is-desktop');
-  document.documentElement.classList.add(cls);
-})();
-</script>
+
 <style id="jaga-instant-guard">
   html:not(.jaga-adm-ok) #nav-admin,
   html:not(.jaga-adm-ok) li:has(#nav-admin) {
@@ -78,38 +71,13 @@
     grid-template-columns: 1fr 1fr !important;
   }
 </style>
-<style id="jaga-curtain-guard">
-  html:not(.jaga-ui-ready) body {
-    opacity: 0 !important;
-  }
-  html.jaga-ui-ready body {
-    opacity: 1 !important;
-    transition: opacity 0.16s ease-out !important;
-  }
-</style>
-<script id="jaga-curtain-script">
-  // Jeśli odświeżono (pull-to-refresh) będąc na podstronie (#oferta itp.), wracamy czysto na Wizytówkę,
-  // żeby stos historii PWA na Androidzie nigdy nie został pusty
-  try {
-    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    if (nav && nav.type === 'reload' && location.hash && location.hash !== '#home') {
-      location.replace(location.pathname + location.search);
-    }
-  } catch (e) {}
-  setTimeout(function() { document.documentElement.classList.add('jaga-ui-ready'); }, 350);
-</script>
+
+
 </head>
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
 <header>
-<script id="jaga-head-device">
-(function(){
-  var ph = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  var r = document.documentElement;
-  r.classList.remove('is-phone', 'is-desktop');
-  r.classList.add(ph ? 'is-phone' : 'is-desktop');
-})();
-</script>
+
     <div class="container nav-wrapper">
         <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
         <ul class="nav-links">
@@ -391,14 +359,15 @@ function getFormData() {
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612241120"></script>
-<script src="extra.js?v=202612241120"></script>
+<script src="cloud.js?v=202612241146"></script>
+<script src="extra.js?v=202612241146"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
