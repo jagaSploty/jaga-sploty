@@ -2299,9 +2299,9 @@ window.syncTopBackButton = function(activePageId) {
 
   window.addEventListener('load', () => {
     setTimeout(() => {
-      const todayKey = new Date().toLocaleDateString('pl-PL');
-      if (sessionStorage.getItem('jaga_visit_logged') !== todayKey) {
-        sessionStorage.setItem('jaga_visit_logged', todayKey);
+      const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
+      if ((Date.now() - lastTs) > 30 * 60 * 1000) {
+        localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
         window.recordVisitorActivity('Wejście na stronę', '', true);
       }
     }, 900);
@@ -2520,28 +2520,21 @@ window.syncTopBackButton = function(activePageId) {
       }
     });
 
-    // Wyciągamy wszystkie unikalne dni odwiedzin z historii zdarzeń + last_seen (od najnowszej na górze)
-    const visitDatesMap = new Map();
-    if (v.last_seen) {
-      const dObj = new Date(v.last_seen);
-      const dayKey = dObj.toLocaleDateString('pl-PL');
-      visitDatesMap.set(dayKey, fmtDate(v.last_seen));
-    }
-    acts.forEach(a => {
-      if (!a.at) return;
+    // Zbieramy wszystkie wejścia na stronę z dokładną datą i godziną (od najnowszej na górze)
+    const allVisitDates = [];
+    if (v.last_seen) allVisitDates.push(fmtDate(v.last_seen));
+    acts.slice().reverse().forEach(a => {
+      if (!a.at || !/Wejście na stronę/i.test(a.txt || '')) return;
       const m = String(a.at).match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
       if (m) {
-        const plDay = m[3] + '.' + m[2] + '.' + m[1];
-        const fullPl = plDay + ' ' + m[4];
-        if (!visitDatesMap.has(plDay)) visitDatesMap.set(plDay, fullPl);
+        const fullPl = m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4];
+        if (!allVisitDates.includes(fullPl)) allVisitDates.push(fullPl);
       }
     });
     if (v.first_seen) {
-      const fObj = new Date(v.first_seen);
-      const fDay = fObj.toLocaleDateString('pl-PL');
-      if (!visitDatesMap.has(fDay)) visitDatesMap.set(fDay, fmtDate(v.first_seen));
+      const fPl = fmtDate(v.first_seen);
+      if (!allVisitDates.includes(fPl)) allVisitDates.push(fPl);
     }
-    const allVisitDates = Array.from(visitDatesMap.values());
     const topDateStr = allVisitDates[0] || fmtDate(v.last_seen);
     const dateCellHtml = allVisitDates.length > 1
       ? '<details style="cursor:pointer;"><summary style="color:#C8BFB6;font-weight:700;">' + escHtml(topDateStr) + ' <span style="color:#facc15;font-size:10px;">(+' + (allVisitDates.length - 1) + ')</span></summary><div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(197,155,72,0.3);">' + allVisitDates.slice(1).map(d => '<div style="padding:2px 0;color:#a89f96;">' + escHtml(d) + '</div>').join('') + '</div></details>'
@@ -2776,6 +2769,8 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
+
 
 
 
