@@ -995,19 +995,7 @@ window.trackSiteStats = async function() {
   }
 };
 
-['touchstart', 'pointerdown', 'click'].forEach(evt => {
-  document.addEventListener(evt, (e) => {
-    const el = e.target.closest('a, button, input[type="submit"]');
-    if (!el || el.closest('#page-admin')) return;
-    const href = (el.getAttribute('href') || '').toLowerCase();
-    const inContact = !!el.closest('#page-kontakt, #page-zamowienia');
-    if (href.startsWith('tel:') || href.startsWith('sms:') || href.startsWith('mailto:') || href.includes('wa.me') || href.includes('whatsapp') || (inContact && (el.type === 'submit' || el.classList.contains('btn-submit')))) {
-      window.recordAdminContact(false);
-    const cType = href.startsWith('tel:') ? 'Telefon' : href.startsWith('sms:') ? 'SMS' : href.startsWith('mailto:') ? 'E-mail' : (href.includes('wa.me') || href.includes('whatsapp')) ? 'WhatsApp' : 'Formularz kontaktowy';
-    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + cType + ')', '', false, true);
-    }
-  }, { capture: true, passive: true });
-});
+
 
 window.addEventListener('load', () => {
   window.getJagaClientId();
@@ -2770,18 +2758,41 @@ window.syncTopBackButton = function(activePageId) {
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
 
+// === DEDYKOWANY TRACKER FORMULARZY KONTAKTOWYCH ===
+(function(){
+  if (window._jagaFormContactTracker) return;
+  window._jagaFormContactTracker = true;
 
+  const logFormChannel = (cType) => {
+    const k = 'jaga_last_c_' + cType.replace(/\W+/g, '_');
+    const prev = Number(localStorage.getItem(k) || 0);
+    if ((Date.now() - prev) < 15 * 60 * 1000) return;
+    localStorage.setItem(k, String(Date.now()));
+    window.recordAdminContact?.(false);
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + cType + ')', '', false, true);
+  };
 
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
 
+    const h = (el.getAttribute('href') || '').toLowerCase();
+    const oc = (el.getAttribute('onclick') || '').toLowerCase();
+    const txt = (el.textContent || el.value || '').trim();
+    const inContact = !!el.closest('#bookingForm, #page-kontakt, #page-zamowienia');
 
+    if (inContact) {
+      if (oc.includes('sendemail') || /wyślij e-?mail/i.test(txt)) return logFormChannel('Formularz → E-mail');
+      if (oc.includes('sendsms') || /wyślij sms/i.test(txt)) return logFormChannel('Formularz → SMS');
+      if (el.type === 'submit' || /wyślij przez whatsapp/i.test(txt)) return logFormChannel('Formularz → WhatsApp');
+      if (/facebook/i.test(txt) || h.includes('facebook.com') || h.includes('fb.com') || oc.includes('facebook')) return logFormChannel('Formularz → Facebook');
+    }
 
-
-
-
-
-
-
-
-
-
+    if (h.includes('facebook.com') || h.includes('fb.com') || h.includes('m.me')) logFormChannel('Facebook');
+    else if (h.startsWith('tel:')) logFormChannel('Telefon');
+    else if (h.startsWith('sms:')) logFormChannel('SMS');
+    else if (h.startsWith('mailto:')) logFormChannel('E-mail');
+    else if (h.includes('wa.me') || h.includes('whatsapp')) logFormChannel('WhatsApp');
+  }, true);
+})();
 
