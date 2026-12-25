@@ -1,4 +1,4 @@
-﻿/* Fast Load */
+/* Fast Load */
 :root {
     --bg-dark: #1A1614;
     --bg-dark-card: #241F1C;
@@ -896,3 +896,6 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
     max-height: 320px !important;
   }
 }
+
+/* jaga-hide-sub-logout */
+#adminPanelBox .admin-tabs button[onclick*="adminLogout"], #adminPanelBox .admin-tabs .jaga-sub-logout-btn { display: none !important; }

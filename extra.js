@@ -3879,7 +3879,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
 // === GWARANCJA PRZYCISKU WYLOGUJ W PANELU ADMINA (LAPTOP + TELEFON) ===
 (function(){
-  if (window._jagaLogoutEverywhereV35) return;
+  return;
   window._jagaLogoutEverywhereV35 = true;
 
   const ensureLogoutButtons = () => {
