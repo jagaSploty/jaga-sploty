@@ -1,6 +1,6 @@
 ﻿// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ LAPTOPA (html.is-desktop) ===
 (function(){
-  if (!document.documentElement.classList.contains('is-desktop')) return;
+  if (window.innerWidth < 769 && !document.documentElement.classList.contains('is-desktop')) return;
   if (window._jagaDesktopModuleLoaded) return;
   window._jagaDesktopModuleLoaded = true;
 
@@ -43,7 +43,7 @@
 
 // === PEŁNA ANALITYKA ADMINA (TYLKO LAPTOP) ===
 (function(){
-  if (!document.documentElement.classList.contains('is-desktop')) return;
+  if (window.innerWidth < 769 && !document.documentElement.classList.contains('is-desktop')) return;
   if (window._jagaDesktopAnalyticsV24) return;
   window._jagaDesktopAnalyticsV24 = true;
 
@@ -297,25 +297,29 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM NA LAPTOPIE + CZERWONY KCIUK BEZ RAMKI ===
-(function(){
-  if (window._jagaDesktopHeroLikeV35) return;
-  window._jagaDesktopHeroLikeV35 = true;
 
-  const syncHeroLikeUi = () => {
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM NA LAPTOPIE + CZERWONE SERDUSZKO BEZ RAMKI ===
+(function(){
+  if (window._jagaDesktopHeroHeartV37) return;
+  window._jagaDesktopHeroHeartV37 = true;
+
+  const isLaptop = () => window.innerWidth >= 769 || document.documentElement.classList.contains('is-desktop');
+
+  const syncHeroHeartUi = () => {
     const likeBtn = document.getElementById('likeSiteBtn');
     const iconEl = document.getElementById('likeSiteIcon');
     const heroImg = document.querySelector('#page-home img[src*="hero-sploty"], img[src*="hero-sploty"]');
-    if (!likeBtn || !heroImg) return;
+    if (!likeBtn || !heroImg) return false;
 
     const actionsRow = likeBtn.parentElement;
     const isLiked = likeBtn.classList.contains('liked') || localStorage.getItem('jaga_site_liked') === '1';
     if (iconEl) {
-      iconEl.textContent = '👍';
-      iconEl.style.color = isLiked ? '#ef4444' : '';
+      iconEl.textContent = '❤️';
+      iconEl.style.filter = isLiked ? 'drop-shadow(0 0 8px rgba(239,68,68,0.95)) brightness(1.25)' : 'grayscale(0.45) opacity(0.8)';
     }
 
-    if (document.documentElement.classList.contains('is-desktop') && actionsRow) {
+    if (isLaptop() && actionsRow) {
       let rightCol = heroImg.closest('.hero-right-col');
       if (!rightCol) {
         rightCol = document.createElement('div');
@@ -327,21 +331,25 @@
         actionsRow.classList.add('hero-top-actions-desktop');
         rightCol.insertBefore(actionsRow, heroImg);
       }
-      const w = heroImg.offsetWidth || heroImg.getBoundingClientRect().width;
+      const w = Math.round(heroImg.getBoundingClientRect().width || heroImg.offsetWidth || 0);
       if (w > 120) {
         rightCol.style.width = w + 'px';
         actionsRow.style.width = w + 'px';
       }
     }
+    return true;
   };
 
-  syncHeroLikeUi();
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', syncHeroLikeUi);
-  }
-  window.addEventListener('load', syncHeroLikeUi);
-  window.addEventListener('resize', syncHeroLikeUi);
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries++;
+    if (syncHeroHeartUi() && tries > 8) clearInterval(timer);
+    if (tries > 40) clearInterval(timer);
+  }, 150);
+
+  window.addEventListener('load', syncHeroHeartUi);
+  window.addEventListener('resize', syncHeroHeartUi);
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#likeSiteBtn')) setTimeout(syncHeroLikeUi, 100);
+    if (e.target.closest('#likeSiteBtn')) setTimeout(syncHeroHeartUi, 120);
   });
 })();
