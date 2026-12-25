@@ -302,15 +302,24 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB WYRÓWNANE ZE ZŁOTĄ RAMKĄ NA LAPTOPIE (ZERO SKOKU) ===
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK NAD RAMKĄ + DOPASOWANIE ZDJĘCIA ===
 (function(){
-  if (window._jagaDesktopHeroHeartV40) return;
-  window._jagaDesktopHeroHeartV40 = true;
+  if (window._jagaDesktopHeroHeartV41) return;
+  window._jagaDesktopHeroHeartV41 = true;
 
   const syncHeroBarLayout = () => {
+    const card = document.querySelector('#page-home .business-card');
     const bar = document.getElementById('jagaHeroSocialBar');
     const heroBox = document.querySelector('#page-home .hero-image-box');
     const likeBtn = document.getElementById('btnLikeWholeSite');
+    const liveBox = document.getElementById('jagaLiveVisitorsBox');
+
+    if (liveBox && card && liveBox.parentNode === card) {
+      card.parentNode.insertBefore(liveBox, card);
+      liveBox.style.cssText = 'display:inline-flex!important;align-items:center!important;gap:8px!important;background:rgba(21,128,61,0.22)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:5px 14px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;margin:0 0 8px 0!important;';
+    }
+
     if (!bar || !heroBox) return false;
 
     if (likeBtn) {
@@ -329,19 +338,21 @@
       if (bar.parentNode !== col || bar.nextElementSibling !== heroBox) {
         col.insertBefore(bar, heroBox);
       }
-      bar.style.setProperty('margin-top', '0', 'important');
-      bar.style.setProperty('margin-bottom', '8px', 'important');
-      bar.style.setProperty('width', '100%', 'important');
-      bar.querySelectorAll('button').forEach(b => {
-        b.style.setProperty('max-width', 'none', 'important');
-        b.style.setProperty('flex', '1 1 50%', 'important');
-      });
+      const leftCol = card ? Array.from(card.children).find(el => el !== col && !el.classList.contains('card-footer') && !el.classList.contains('contact-strip')) : null;
+      if (leftCol) {
+        const leftH = Math.round(leftCol.getBoundingClientRect().height);
+        const barH = 40 + 8;
+        if (leftH > 180) {
+          heroBox.style.setProperty('height', (leftH - barH) + 'px', 'important');
+          heroBox.style.setProperty('max-height', (leftH - barH) + 'px', 'important');
+        }
+      }
     } else {
+      heroBox.style.removeProperty('height');
+      heroBox.style.removeProperty('max-height');
       if (bar.previousElementSibling !== heroBox) {
         heroBox.insertAdjacentElement('afterend', bar);
       }
-      bar.style.setProperty('margin-top', '12px', 'important');
-      bar.style.setProperty('margin-bottom', '0', 'important');
     }
     return true;
   };
@@ -349,9 +360,9 @@
   let t = 0;
   const iv = setInterval(() => {
     t++;
-    if (syncHeroBarLayout() && t > 6) clearInterval(iv);
-    if (t > 35) clearInterval(iv);
-  }, 100);
+    if (syncHeroBarLayout() && t > 10) clearInterval(iv);
+    if (t > 45) clearInterval(iv);
+  }, 120);
 
   window.addEventListener('load', syncHeroBarLayout);
   window.addEventListener('resize', syncHeroBarLayout);

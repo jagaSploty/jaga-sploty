@@ -19,7 +19,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=202612251714">
+    <link rel="stylesheet" href="style.css?v=202612251721">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -73,6 +73,9 @@
 
 <script id="jaga-fast-cache">document.addEventListener("DOMContentLoaded",function(){try{var c=localStorage.getItem("jaga_promo_cache"),e=document.querySelector("#page-home .badge,.business-card .badge");if(e&&c!==null){if(c.trim()){e.classList.add("promo-pulse");e.style.cssText="display:block!important;width:100%!important;overflow:hidden!important;white-space:nowrap!important;";e.innerHTML="<span class=\"badge-scroll-inner\">"+c.replace(/</g,"&lt;")+"</span>";}else{e.innerHTML="58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA";}}}catch(x){}});</script>
 <style id="jaga-anti-fouc-desktop">
+  #page-home .badge, .business-card .badge {
+    border: 1.5px solid #C59B48 !important;
+  }
   html.is-desktop header .nav-links {
     display: flex !important;
     flex-direction: row !important;
@@ -92,19 +95,40 @@
     display: inline-flex !important;
   }
   html.is-desktop #page-home .business-card {
+    padding-top: 20px !important;
+    padding-bottom: 16px !important;
     align-items: flex-start !important;
+  }
+  html.is-desktop #page-home .business-card > div:first-child {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+  html.is-desktop #page-home .business-card .badge {
+    margin-top: 0 !important;
+    height: 40px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
   }
   html.is-desktop .hero-right-col {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     justify-content: flex-start !important;
-    padding-top: 38px !important;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
     gap: 0 !important;
     flex-shrink: 0 !important;
   }
-  html.is-desktop #page-home .business-card:has(#jagaLiveVisitorsBox) .hero-right-col {
-    padding-top: 40px !important;
+  html.is-desktop #page-home .hero-image-box {
+    overflow: hidden !important;
+    margin: 0 !important;
+  }
+  html.is-desktop #page-home .hero-image-box img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: top center !important;
   }
   html.is-desktop #jagaHeroSocialBar {
     display: flex !important;
@@ -124,6 +148,12 @@
     padding: 0 12px !important;
     margin: 0 !important;
     justify-content: center !important;
+  }
+  html.is-desktop #page-home .card-footer,
+  html.is-desktop #page-home .contact-info,
+  html.is-desktop #page-home .card-bottom {
+    margin-top: 12px !important;
+    padding-top: 10px !important;
   }
 </style>
 </head>
@@ -409,10 +439,10 @@
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612251714"></script>
-<script src="extra.js?v=202612251714"></script>
-<script src="phone.js?v=202612251714"></script>
-<script src="desktop.js?v=202612251714"></script>
+<script src="cloud.js?v=202612251721"></script>
+<script src="extra.js?v=202612251721"></script>
+<script src="phone.js?v=202612251721"></script>
+<script src="desktop.js?v=202612251721"></script>
 
   
 
