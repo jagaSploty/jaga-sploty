@@ -305,38 +305,21 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK + ZŁOTA RAMKA (TYLKO LAPTOP) ===
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM (CZYSTA WERSJA) ===
 (function(){
-  if (window._jagaDesktopHeroHeartV43) return;
-  window._jagaDesktopHeroHeartV43 = true;
-
-  const syncHeroBarLayout = () => {
-    if (window.innerWidth < 769) return true;
-
-    const card = document.querySelector('#page-home .business-card');
+  const placeBar = () => {
+    if (window.innerWidth < 769) return;
     const bar = document.getElementById('jagaHeroSocialBar');
     const heroBox = document.querySelector('#page-home .hero-image-box');
-    const likeBtn = document.getElementById('btnLikeWholeSite');
     const liveBox = document.getElementById('jagaLiveVisitorsBox');
     const headerEl = document.querySelector('header');
-    const brandEl = document.querySelector('header .logo, header .brand, header a[onclick*="home"]');
-
-    if (liveBox && headerEl) {
-      if (liveBox.parentNode !== headerEl) {
-        headerEl.style.position = 'sticky';
-        headerEl.appendChild(liveBox);
-      }
-      const leftPx = brandEl ? Math.max(12, Math.round(brandEl.getBoundingClientRect().left)) : 24;
-      liveBox.style.cssText = 'position:absolute!important;top:calc(100% - 14px)!important;left:' + leftPx + 'px!important;margin:0!important;display:inline-flex!important;align-items:center!important;gap:7px!important;background:rgba(16,24,18,0.96)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:4px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;z-index:1050!important;box-shadow:0 4px 12px rgba(0,0,0,0.65)!important;';
+    if (liveBox && headerEl && liveBox.parentNode !== headerEl) {
+      headerEl.style.position = 'sticky';
+      headerEl.appendChild(liveBox);
+      liveBox.style.cssText = 'position:absolute;bottom:-14px;left:24px;display:inline-flex;align-items:center;gap:7px;background:rgba(16,24,18,0.95);border:1.5px solid #22c55e;color:#4ade80;padding:3px 11px;border-radius:8px;font-size:12px;font-weight:700;z-index:1050;';
     }
-
-    if (!bar || !heroBox) return false;
-
-    if (likeBtn) {
-      likeBtn.style.setProperty('border-color', '#C59B48', 'important');
-      likeBtn.style.setProperty('background', 'rgba(197,155,72,0.16)', 'important');
-    }
-
+    if (!bar || !heroBox) return;
     let col = heroBox.closest('.hero-right-col');
     if (!col) {
       col = document.createElement('div');
@@ -344,31 +327,9 @@
       heroBox.parentNode.insertBefore(col, heroBox);
       col.appendChild(heroBox);
     }
-    if (bar.parentNode !== col || bar.nextElementSibling !== heroBox) {
-      col.insertBefore(bar, heroBox);
-    }
-    const leftCol = card ? Array.from(card.children).find(el => el !== col && !el.classList.contains('card-footer') && !el.classList.contains('contact-strip')) : null;
-    if (leftCol) {
-      const leftH = Math.round(leftCol.getBoundingClientRect().height);
-      const barH = 40 + 8;
-      if (leftH > 180) {
-        heroBox.style.setProperty('height', (leftH - barH) + 'px', 'important');
-        heroBox.style.setProperty('max-height', (leftH - barH) + 'px', 'important');
-      }
-    }
-    return true;
+    if (bar.parentNode !== col) col.insertBefore(bar, heroBox);
   };
-
-  let t = 0;
-  const iv = setInterval(() => {
-    t++;
-    if (syncHeroBarLayout() && t > 10) clearInterval(iv);
-    if (t > 45) clearInterval(iv);
-  }, 120);
-
-  window.addEventListener('load', syncHeroBarLayout);
-  window.addEventListener('resize', syncHeroBarLayout);
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnLikeWholeSite')) setTimeout(syncHeroBarLayout, 60);
-  });
+  window.addEventListener('DOMContentLoaded', placeBar);
+  window.addEventListener('load', placeBar);
+  setTimeout(placeBar, 400);
 })();
