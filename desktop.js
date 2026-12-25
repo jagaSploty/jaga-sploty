@@ -303,10 +303,11 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK NAD RAMKĄ + DOPASOWANIE ZDJĘCIA ===
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK POD LOGO W NAGŁÓWKU ===
 (function(){
-  if (window._jagaDesktopHeroHeartV41) return;
-  window._jagaDesktopHeroHeartV41 = true;
+  if (window._jagaDesktopHeroHeartV42) return;
+  window._jagaDesktopHeroHeartV42 = true;
 
   const syncHeroBarLayout = () => {
     const card = document.querySelector('#page-home .business-card');
@@ -314,10 +315,16 @@
     const heroBox = document.querySelector('#page-home .hero-image-box');
     const likeBtn = document.getElementById('btnLikeWholeSite');
     const liveBox = document.getElementById('jagaLiveVisitorsBox');
+    const headerEl = document.querySelector('header');
+    const brandEl = document.querySelector('header .logo, header .brand, header a[onclick*="home"]');
 
-    if (liveBox && card && liveBox.parentNode === card) {
-      card.parentNode.insertBefore(liveBox, card);
-      liveBox.style.cssText = 'display:inline-flex!important;align-items:center!important;gap:8px!important;background:rgba(21,128,61,0.22)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:5px 14px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;margin:0 0 8px 0!important;';
+    if (liveBox && headerEl) {
+      if (liveBox.parentNode !== headerEl) {
+        headerEl.style.position = 'sticky';
+        headerEl.appendChild(liveBox);
+      }
+      const leftPx = brandEl ? Math.max(12, Math.round(brandEl.getBoundingClientRect().left)) : 24;
+      liveBox.style.cssText = 'position:absolute!important;top:100%!important;left:' + leftPx + 'px!important;margin-top:4px!important;display:inline-flex!important;align-items:center!important;gap:7px!important;background:rgba(16,24,18,0.95)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:4px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;z-index:1050!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
     }
 
     if (!bar || !heroBox) return false;
