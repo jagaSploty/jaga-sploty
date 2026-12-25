@@ -3876,3 +3876,36 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     if (hubBox && hubBox.style.display !== 'none') ensureLogoutCardInHub();
   }, 800);
 })();
+
+// === GWARANCJA PRZYCISKU WYLOGUJ W PANELU ADMINA (LAPTOP + TELEFON) ===
+(function(){
+  if (window._jagaLogoutEverywhereV35) return;
+  window._jagaLogoutEverywhereV35 = true;
+
+  const ensureLogoutButtons = () => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (hubBox) {
+      const grid = Array.from(hubBox.querySelectorAll('div')).find(d => (d.style.display === 'grid' || (d.getAttribute('style') || '').includes('grid')));
+      if (grid && !grid.querySelector('.jaga-hub-logout-btn')) {
+        grid.insertAdjacentHTML('beforeend',
+          '<button type="button" class="jaga-hub-logout-btn" onclick="adminLogout()" style="text-align:left;background:#261414;border:1.5px solid #ef4444;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="font-size:24px;">🚪</div>' +
+            '<strong style="color:#fca5a5;font-size:15px;">Wyloguj</strong>' +
+            '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">Bezpieczne wylogowanie z panelu administratora</span>' +
+          '</button>'
+        );
+      }
+    }
+
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    if (tabsBar && tabsBar.style.display !== 'none' && !tabsBar.querySelector('.jaga-sub-logout-btn')) {
+      tabsBar.style.justifyContent = 'space-between';
+      tabsBar.insertAdjacentHTML('beforeend',
+        '<button type="button" class="btn-card jaga-sub-logout-btn" onclick="adminLogout()" style="cursor:pointer;border-color:#ef4444;color:#fca5a5;margin-left:auto;">🚪 Wyloguj</button>'
+      );
+    }
+  };
+
+  setInterval(ensureLogoutButtons, 400);
+  window.addEventListener('load', ensureLogoutButtons);
+})();
