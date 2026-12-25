@@ -755,10 +755,10 @@ window.loadAdminStats = async function() {
   const box = document.getElementById('admStatsBox');
   if (!box || typeof sb === 'undefined') return;
   box.innerHTML = '<p style="color:#d4af37;text-align:center;padding:20px;">Ładowanie statystyk...</p>';
-  const { data: st } = await sb.from('site_settings').select('page_views, contact_clicks').eq('id', 1).maybeSingle();
+  const { data: st } = await sb.from('site_settings').select('page_views, contact_clicks, site_likes').eq('id', 1).maybeSingle();
   const { data: revs } = await sb.from('reviews').select('id, likes, is_spam').eq('is_spam', false);
   const views = Number(st?.page_views || 0);
-  const contacts = Number(st?.contact_clicks || 0);
+  const contacts = Number(st?.contact_clicks || 0); const siteLikes = Number(st?.site_likes || 0);
   const revCount = (revs || []).length;
   const photoLikes = (typeof allPhotos !== 'undefined') ? allPhotos.reduce((s, p) => s + Number(p.likes || 0), 0) : 0;
   const revLikes = (revs || []).reduce((s, r) => s + Number(r.likes || 0), 0);
@@ -777,7 +777,7 @@ window.loadAdminStats = async function() {
       card('👁️', 'Odwiedziny strony', views, 'Unikalne sesje odwiedzających') +
       card('💬', 'Dodane opinie', revCount, 'Opublikowane komentarze') +
       card('👍', 'Łączna liczba lajków', photoLikes + revLikes, 'Zdjęcia: ' + photoLikes + ' • Opinie: ' + revLikes) +
-      card('📞', 'Kontakt z Adminem', contacts, 'Telefon / SMS / e-mail / formularz') +
+      card('📞', 'Kontakt z Adminem', contacts, 'Telefon / SMS / e-mail / formularz') + card('❤️', 'Polubienia aplikacji', siteLikes, 'Kliknięcia Polub na wizytówce') +
     '</div>' +
     '<button type="button" onclick="loadAdminStats()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;">🔄 Odśwież statystyki</button>' +
     '<button type="button" onclick="toggleOwnerDeviceExclude()" style="margin-top:8px;width:100%;padding:11px;border-radius:8px;background:' + (isExcl ? 'rgba(21,128,61,0.22)' : 'rgba(197,155,72,0.18)') + ';border:1px solid ' + (isExcl ? '#22c55e' : '#C59B48') + ';color:' + (isExcl ? '#4ade80' : '#facc15') + ';font-size:13px;font-weight:700;cursor:pointer;">📱 ' + (isExcl ? 'Jesteś wykluczony ze statystyk' : 'Uczestniczysz w statystykach') + '</button>' +
@@ -3361,4 +3361,5 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.initHeroShareAndLike, { once: true });
   else window.initHeroShareAndLike();
 })();
+
 
