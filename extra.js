@@ -1230,7 +1230,7 @@ window.ensureAdminStatsTab = function() {
 const _origSwitchAdmTabWithStats = window.switchAdmTab;
 window.switchAdmTab = function(n) {
   window.ensureAdminStatsTab(); window.ensureAdminOfferTab?.();
-  ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
+  ['photos', 'blacklist', 'lock', 'stats', 'offer'].forEach(t => {
     const e = document.getElementById('admTab-' + t);
     if (e) e.style.display = (t === n ? 'block' : 'none');
   });
@@ -2744,6 +2744,27 @@ window.syncTopBackButton = function(activePageId) {
     await origLoadStats?.();
     const statsBox = document.getElementById('admStatsBox');
     if (!statsBox) return;
+      document.addEventListener('click', async (ev) => {
+    const sumBtn = ev.target.closest('#jagaSummarySubTabBtn');
+    const visBtn = ev.target.closest('#jagaVisitorsSubTabBtn');
+    if (!sumBtn && !visBtn) return;
+    ev.preventDefault();
+    const sBox = document.getElementById('admStatsBox');
+    const vMount = document.getElementById('admVisitorsMount');
+    const sB = document.getElementById('jagaSummarySubTabBtn');
+    const vB = document.getElementById('jagaVisitorsSubTabBtn');
+    if (!sBox || !vMount) return;
+    if (sumBtn) {
+      sBox.style.display = 'block'; vMount.style.display = 'none';
+      if (sB) sB.className = 'btn-card btn-card-gold';
+      if (vB) vB.className = 'btn-card btn-card-outline';
+    } else if (visBtn) {
+      sBox.style.display = 'none'; vMount.style.display = 'block';
+      if (vB) vB.className = 'btn-card btn-card-gold';
+      if (sB) sB.className = 'btn-card btn-card-outline';
+      await window.renderVisitorsHistoryTab?.();
+    }
+  }, true);
     if (!document.getElementById('jagaStatsSubNav')) {
       statsBox.insertAdjacentHTML('beforebegin',
         '<div id="jagaStatsSubNav" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">' +
@@ -2831,15 +2852,15 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     document.getElementById('jagaZoomOverlay')?.remove();
     const ov = document.createElement('div');
     ov.id = 'jagaZoomOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;user-select:none;';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100dvh;max-height:100dvh;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;touch-action:manipulation;user-select:none;';
     ov.innerHTML =
-      '<div id="jagaZoomViewport" style="flex:1;width:100%;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;">' +
-        '<img src="' + url + '" style="max-width:94%;max-height:86vh;object-fit:contain;border-radius:10px;border:2px solid #d4af37;box-shadow:0 12px 40px rgba(0,0,0,0.85);">' +
+      '<div id="jagaZoomViewport" style="flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;cursor:zoom-out;">' +
+        '<img src="' + url + '" style="max-width:95%;max-height:calc(100dvh - 84px);object-fit:contain;border-radius:10px;border:2px solid #d4af37;box-shadow:0 12px 40px rgba(0,0,0,0.85);">' +
       '</div>' +
-      '<div style="background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;">' +
+      '<div style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:10px 16px;color:#eee;box-sizing:border-box;">' +
         '<div style="max-width:860px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
-          '<strong style="color:#d4af37;font-size:14px;">' + escHtml(title || 'Podgląd miniaturki') + '</strong>' +
-          '<button type="button" id="jagaCloseSingleZoom" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;">✕ Zamknij</button>' +
+          '<strong style="color:#d4af37;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(title || 'Podgląd miniaturki') + '</strong>' +
+          '<button type="button" id="jagaCloseSingleZoom" style="flex-shrink:0;background:#d4af37;color:#141110;border:none;border-radius:8px;padding:8px 16px;font-weight:800;font-size:13px;cursor:pointer;">✕ Zamknij</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(ov);
@@ -2863,7 +2884,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
       const safeUrl = (it.thumbUrl || '').replace(/'/g, "\\'");
       const safeTitle = (it.title || '').replace(/'/g, "\\'");
       const thumbHtml = it.thumbUrl
-        ? '<img src="' + it.thumbUrl + '" alt="' + escHtml(it.title) + '" title="Dotknij, aby powiększyć zdjęcie" onclick="event.stopPropagation();openSinglePhotoZoom(\'' + safeUrl + '\', \'' + safeTitle + '\')" style="position:absolute;top:14px;right:14px;width:64px;height:64px;object-fit:cover;border-radius:12px;border:2px solid #C59B48;box-shadow:0 4px 12px rgba(0,0,0,0.45);cursor:zoom-in;z-index:5;background:#141110;">'
+        ? '<img src="' + it.thumbUrl + '" alt="' + escHtml(it.title) + '" title="Dotknij, aby powiększyć zdjęcie" onclick="event.stopPropagation();openSinglePhotoZoom(\'' + safeUrl + '\', \'' + safeTitle + '\')" style="position:absolute;top:12px;right:12px;width:62px;height:62px;object-fit:cover;border-radius:12px;border:2px solid #C59B48;box-shadow:0 4px 12px rgba(0,0,0,0.45);cursor:zoom-in;touch-action:manipulation;z-index:10;background:#141110;">'
         : '';
       const padRight = it.thumbUrl ? 'padding-right:76px;' : '';
       const target = ['kontakt', 'zamowienia', 'album', 'opinie'].includes(it.targetPage) ? it.targetPage : 'kontakt';
@@ -2874,7 +2895,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
           '<h3 style="margin-bottom:10px;' + padRight + '">' + escHtml(it.title || '') + '</h3>' +
           '<p style="margin-bottom:18px;">' + escHtml(it.desc || '') + '</p>' +
         '</div>' +
-        '<div><a onclick="showPage(\'' + target + '\')" class="btn-card btn-card-outline" style="cursor:pointer;">' + escHtml(it.btnText || 'Zapytaj →') + '</a></div>' +
+        '<div><a onclick="showPage(\'' + target + '\')" class="btn-card btn-card-gold" style="display:inline-flex;align-items:center;justify-content:center;width:100%;background:#1e1916!important;color:#facc15!important;border:1.5px solid #C59B48!important;font-weight:700;cursor:pointer;">' + escHtml(it.btnText || 'Zapytaj →') + '</a></div>' +
       '</div>';
     }).join('');
   };
@@ -3074,10 +3095,12 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     if (n === 'offer') window.renderAdminOfferManager();
   };
 
-  const bootOffer = () => { window.ensureAdminOfferTab(); window.loadOfferItemsFromDb(); };
+  const bootOffer = () => { window.ensureAdminOfferTab(); window.loadOfferItemsFromDb(); }; window.addEventListener('hashchange', () => { if (location.hash === '#oferta') window.loadOfferItemsFromDb(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootOffer, { once: true });
   else bootOffer();
 })();
+
+
 
 
 

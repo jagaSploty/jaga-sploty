@@ -29,9 +29,9 @@
       return;
     }
     btn.title = 'Wróć na stronę główną';
-    btn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
     if (btn.parentElement !== document.body) document.body.appendChild(btn);
-    btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:82px!important;left:6px!important;padding:6px 8px!important;min-width:auto!important;background:rgba(20,17,16,0.92)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
+    btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:82px!important;left:4px!important;padding:5px 6px!important;min-width:auto!important;background:rgba(20,17,16,0.92)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
   };
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -40,3 +40,4 @@
   });
   window.addEventListener('resize', window.cleanHeaderAndLayout);
 })();
+
