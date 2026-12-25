@@ -3309,7 +3309,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
         '</button>' +
       '</div>';
 
-    heroBox.insertAdjacentHTML('afterend', barHtml);
+    heroBox.insertAdjacentHTML((window.innerWidth >= 769) ? 'beforebegin' : 'afterend', barHtml);
     window._syncSiteLikeVisual();
 
     try {
@@ -3325,10 +3325,13 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     const heart = document.getElementById('siteLikeHeart');
     const lbl = document.getElementById('siteLikeLabel');
     if (!btn) return;
-    if (heart) heart.textContent = liked ? '❤️' : '🤍';
+    if (heart) {
+      heart.textContent = liked ? '❤️' : '🤍';
+      heart.style.filter = liked ? 'drop-shadow(0 0 8px rgba(239,68,68,0.95)) brightness(1.25)' : 'none';
+    }
     if (lbl) lbl.textContent = liked ? 'Polubiono' : 'Polub';
-    btn.style.background = liked ? 'rgba(220,38,38,0.25)' : 'rgba(197,155,72,0.16)';
-    btn.style.borderColor = liked ? '#ef4444' : '#C59B48';
+    btn.style.background = 'rgba(197,155,72,0.16)';
+    btn.style.borderColor = '#C59B48';
   };
 
   let likeBusy = false;

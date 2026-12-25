@@ -299,57 +299,62 @@
 
 
 
+
+
 // === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM NA LAPTOPIE + CZERWONE SERDUSZKO BEZ RAMKI ===
 (function(){
-  if (window._jagaDesktopHeroHeartV37) return;
-  window._jagaDesktopHeroHeartV37 = true;
+  if (window._jagaDesktopHeroHeartV39) return;
+  window._jagaDesktopHeroHeartV39 = true;
 
-  const isLaptop = () => window.innerWidth >= 769 || document.documentElement.classList.contains('is-desktop');
+  const syncHeroBarLayout = () => {
+    const bar = document.getElementById('jagaHeroSocialBar');
+    const heroBox = document.querySelector('#page-home .hero-image-box');
+    const likeBtn = document.getElementById('btnLikeWholeSite');
+    if (!bar || !heroBox) return false;
 
-  const syncHeroHeartUi = () => {
-    const likeBtn = document.getElementById('likeSiteBtn');
-    const iconEl = document.getElementById('likeSiteIcon');
-    const heroImg = document.querySelector('#page-home img[src*="hero-sploty"], img[src*="hero-sploty"]');
-    if (!likeBtn || !heroImg) return false;
-
-    const actionsRow = likeBtn.parentElement;
-    const isLiked = likeBtn.classList.contains('liked') || localStorage.getItem('jaga_site_liked') === '1';
-    if (iconEl) {
-      iconEl.textContent = '❤️';
-      iconEl.style.filter = isLiked ? 'drop-shadow(0 0 8px rgba(239,68,68,0.95)) brightness(1.25)' : 'grayscale(0.45) opacity(0.8)';
+    if (likeBtn) {
+      likeBtn.style.setProperty('border-color', '#C59B48', 'important');
+      likeBtn.style.setProperty('background', 'rgba(197,155,72,0.16)', 'important');
     }
 
-    if (isLaptop() && actionsRow) {
-      let rightCol = heroImg.closest('.hero-right-col');
-      if (!rightCol) {
-        rightCol = document.createElement('div');
-        rightCol.className = 'hero-right-col';
-        heroImg.parentNode.insertBefore(rightCol, heroImg);
-        rightCol.appendChild(heroImg);
+    if (window.innerWidth >= 769) {
+      let col = heroBox.closest('.hero-right-col');
+      if (!col) {
+        col = document.createElement('div');
+        col.className = 'hero-right-col';
+        heroBox.parentNode.insertBefore(col, heroBox);
+        col.appendChild(heroBox);
       }
-      if (actionsRow.parentNode !== rightCol) {
-        actionsRow.classList.add('hero-top-actions-desktop');
-        rightCol.insertBefore(actionsRow, heroImg);
+      if (bar.parentNode !== col || bar.nextElementSibling !== heroBox) {
+        col.insertBefore(bar, heroBox);
       }
-      const w = Math.round(heroImg.getBoundingClientRect().width || heroImg.offsetWidth || 0);
-      if (w > 120) {
-        rightCol.style.width = w + 'px';
-        actionsRow.style.width = w + 'px';
+      bar.style.setProperty('margin-top', '0', 'important');
+      bar.style.setProperty('margin-bottom', '10px', 'important');
+      bar.style.setProperty('width', '100%', 'important');
+      bar.querySelectorAll('button').forEach(b => {
+        b.style.setProperty('max-width', 'none', 'important');
+        b.style.setProperty('flex', '1 1 50%', 'important');
+      });
+    } else {
+      if (bar.previousElementSibling !== heroBox) {
+        heroBox.insertAdjacentElement('afterend', bar);
       }
+      bar.style.setProperty('margin-top', '12px', 'important');
+      bar.style.setProperty('margin-bottom', '0', 'important');
     }
     return true;
   };
 
-  let tries = 0;
-  const timer = setInterval(() => {
-    tries++;
-    if (syncHeroHeartUi() && tries > 8) clearInterval(timer);
-    if (tries > 40) clearInterval(timer);
+  let t = 0;
+  const iv = setInterval(() => {
+    t++;
+    if (syncHeroBarLayout() && t > 8) clearInterval(iv);
+    if (t > 40) clearInterval(iv);
   }, 150);
 
-  window.addEventListener('load', syncHeroHeartUi);
-  window.addEventListener('resize', syncHeroHeartUi);
+  window.addEventListener('load', syncHeroBarLayout);
+  window.addEventListener('resize', syncHeroBarLayout);
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#likeSiteBtn')) setTimeout(syncHeroHeartUi, 120);
+    if (e.target.closest('#btnLikeWholeSite')) setTimeout(syncHeroBarLayout, 80);
   });
 })();
