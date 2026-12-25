@@ -2613,10 +2613,10 @@ window.syncTopBackButton = function(activePageId) {
     if ((!window.allPhotos || !window.allPhotos.length) && typeof sb !== 'undefined') {
       try { const { data: phRows } = await sb.from('photos').select('id, photo_number, album_name, image_url'); if (phRows) window.allPhotos = phRows; } catch (x) {}
     }
-    const thS = 'padding:5px 7px;font-size:12px;line-height:1.15;text-align:left;color:#C59B48;background:#141110;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
+        const thS = 'padding:5px 7px;font-size:12px;line-height:1.15;text-align:left;color:#C59B48;background:#141110;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
     const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="' + thS + 'cursor:pointer;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
-    const thead = '<thead style="position:sticky;top:84px;z-index:940;background:#141110;box-shadow:0 2px 6px rgba(0,0,0,0.9);"><tr style="background:#141110;">' +
-      '<th style="' + thS + 'text-align:center;width:48px;" title="Kliknij numer w wierszu, aby rozwinąć wszystkie kolumny">Lp.</th>' +
+    const thead = '<thead><tr style="background:#141110;">' +
+      '<th style="' + thS + 'text-align:center;width:48px;">Lp.</th>' +
       th('client_name', 'Nazwa (z opinii)') +
       th('last_seen', 'Data i godzina') +
       th('country', 'Państwo') +
@@ -2627,31 +2627,84 @@ window.syncTopBackButton = function(activePageId) {
       '<th onclick="sortVisitorArchive(\'ip_address\')" style="padding:5px 7px;font-size:12px;line-height:1.15;text-align:left;color:#C59B48;background:#141110;border-bottom:2px solid #C59B48;white-space:nowrap;cursor:pointer;">IP' + (col === 'ip_address' ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>' +
     '</tr></thead>';
 
+    const buildStickyTable = (rowsHtml) =>
+      '<div class="jaga-sticky-table-wrap" style="border:1px solid rgba(197,155,72,0.45);border-radius:8px;position:relative;">' +
+        '<div class="jaga-sticky-dock" style="position:sticky;top:72px;z-index:950;background:#141110;border-radius:8px 8px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.9);">' +
+          '<div class="jaga-top-scrollbar" style="overflow-x:auto;overflow-y:hidden;height:16px;background:#141110;border-bottom:1px solid rgba(197,155,72,0.35);">' +
+            '<div class="jaga-top-scrollbar-inner" style="height:1px;"></div>' +
+          '</div>' +
+          '<div class="jaga-head-mirror" style="overflow:hidden;background:#141110;">' +
+            '<table class="jaga-mirror-table" style="border-collapse:collapse;font-size:12px;">' + thead + '</table>' +
+          '</div>' +
+        '</div>' +
+        '<div class="jaga-table-scroller" style="overflow-x:auto;overflow-y:visible;">' +
+          '<table class="jaga-body-table" style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + rowsHtml + '</tbody></table>' +
+        '</div>' +
+      '</div>';
+
     mount.innerHTML =
       '<div style="background:#1e1916;border:1px solid ' + (newList.length ? '#ef4444' : 'rgba(197,155,72,0.4)') + ';border-radius:12px;padding:14px;margin-bottom:18px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
           '<div style="display:flex;align-items:center;gap:10px;"><h4 style="color:#facc15;margin:0;">🆕 Nowe i ponowne odwiedziny (' + newList.length + ')</h4><button type="button" onclick="renderVisitorsHistoryTab()" style="background:transparent;border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">🔄 Odśwież</button></div>' +
           (newList.length ? '<button type="button" onclick="markVisitsAsSeen()" class="btn-card btn-card-gold" style="padding:8px 14px;font-size:13px;cursor:pointer;">✅ Zapoznałem się (przenieś do starej listy)</button>' : '') +
         '</div>' +
-        (newList.length ? '<div class="jaga-sticky-table-wrap" style="overflow:visible;border:1px solid rgba(197,155,72,0.35);border-radius:8px;position:relative;"><div class="jaga-top-scrollbar" style="position:sticky;top:68px;z-index:950;overflow-x:auto;overflow-y:hidden;height:16px;background:#141110;border-bottom:1px solid rgba(197,155,72,0.35);"><div class="jaga-top-scrollbar-inner" style="height:1px;"></div></div><div class="jaga-table-scroller" style="overflow-x:auto;overflow-y:visible;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + newList.map((v, idx) => window._renderVisitorRow(v, true, idx)).join('') + '</tbody></table></div></div>' : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
+        (newList.length ? buildStickyTable(newList.map((v, idx) => window._renderVisitorRow(v, true, idx)).join('')) : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
       '</div>' +
       '<details open style="background:#1e1916;border:1px solid #C59B48;border-radius:12px;padding:14px;">' +
         '<summary style="color:#C59B48;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:10px;">📋 Lista zapoznanych odwiedzin (' + oldList.length + ') — kliknij nagłówek kolumny, aby sortować</summary>' +
-        (oldList.length ? '<div class="jaga-sticky-table-wrap" style="overflow:visible;border:1px solid rgba(197,155,72,0.45);border-radius:8px;position:relative;"><div class="jaga-top-scrollbar" style="position:sticky;top:68px;z-index:950;overflow-x:auto;overflow-y:hidden;height:16px;background:#141110;border-bottom:1px solid rgba(197,155,72,0.35);"><div class="jaga-top-scrollbar-inner" style="height:1px;"></div></div><div class="jaga-table-scroller" style="overflow-x:auto;overflow-y:visible;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + oldList.map((v, idx) => window._renderVisitorRow(v, false, idx)).join('') + '</tbody></table></div></div>' : '<p style="color:#8a827a;font-size:13px;margin:6px 0 0;">Lista jest jeszcze pusta.</p>') +
+        (oldList.length ? buildStickyTable(oldList.map((v, idx) => window._renderVisitorRow(v, false, idx)).join('')) : '<p style="color:#8a827a;font-size:13px;margin:6px 0 0;">Lista jest jeszcze pusta.</p>') +
       '</details>';
-    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
-      const topBar = wrap.querySelector('.jaga-top-scrollbar');
-      const topInner = wrap.querySelector('.jaga-top-scrollbar-inner');
-      const scroller = wrap.querySelector('.jaga-table-scroller');
-      const tbl = scroller?.querySelector('table');
-      if (!topBar || !topInner || !scroller || !tbl) return;
-      const syncW = () => { topInner.style.width = tbl.scrollWidth + 'px'; };
-      syncW();
-      setTimeout(syncW, 120);
-      let lock = false;
-      topBar.addEventListener('scroll', () => { if (lock) return; lock = true; scroller.scrollLeft = topBar.scrollLeft; lock = false; });
-      scroller.addEventListener('scroll', () => { if (lock) return; lock = true; topBar.scrollLeft = scroller.scrollLeft; lock = false; });
-    });
+
+    const syncAllTables = () => {
+      document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+        const topBar = wrap.querySelector('.jaga-top-scrollbar');
+        const topInner = wrap.querySelector('.jaga-top-scrollbar-inner');
+        const mirrorWrap = wrap.querySelector('.jaga-head-mirror');
+        const mirrorTbl = wrap.querySelector('.jaga-mirror-table');
+        const scroller = wrap.querySelector('.jaga-table-scroller');
+        const bodyTbl = wrap.querySelector('.jaga-body-table');
+        if (!topBar || !topInner || !mirrorWrap || !mirrorTbl || !scroller || !bodyTbl) return;
+
+        // Ukrywamy oryginalny thead w ciele tabeli (zastępuje go sztywny lustrzany nagłówek na górze)
+        const bodyThead = bodyTbl.querySelector('thead');
+        const bodyThs = bodyTbl.querySelectorAll('thead th');
+        const mirrorThs = mirrorTbl.querySelectorAll('thead th');
+        if (bodyThead) bodyThead.style.visibility = 'collapse';
+
+        mirrorTbl.style.width = bodyTbl.offsetWidth + 'px';
+        topInner.style.width = bodyTbl.scrollWidth + 'px';
+        bodyThs.forEach((thEl, idx) => {
+          if (mirrorThs[idx]) {
+            const w = thEl.getBoundingClientRect().width + 'px';
+            mirrorThs[idx].style.width = w;
+            mirrorThs[idx].style.minWidth = w;
+            mirrorThs[idx].style.maxWidth = w;
+          }
+        });
+
+        if (!wrap.dataset.scrollBound) {
+          wrap.dataset.scrollBound = '1';
+          let lock = false;
+          topBar.addEventListener('scroll', () => {
+            if (lock) return; lock = true;
+            scroller.scrollLeft = topBar.scrollLeft;
+            mirrorWrap.scrollLeft = topBar.scrollLeft;
+            lock = false;
+          });
+          scroller.addEventListener('scroll', () => {
+            if (lock) return; lock = true;
+            topBar.scrollLeft = scroller.scrollLeft;
+            mirrorWrap.scrollLeft = scroller.scrollLeft;
+            lock = false;
+          });
+        }
+      });
+    };
+    syncAllTables();
+    setTimeout(syncAllTables, 150);
+    window.removeEventListener('resize', window._jagaSyncStickyTables);
+    window._jagaSyncStickyTables = syncAllTables;
+    window.addEventListener('resize', syncAllTables);
     window._drawVisitBadges?.(newList.length);
   };
 
@@ -2678,6 +2731,7 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
 
 
 
