@@ -3740,3 +3740,81 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
   }, 1500);
 })();
+
+// === CZYSTA NAWIGACJA ADMINA (TYLKO PRZYCISK PANEL ADMINA + COFANIE NA TELEFONIE + "I OPIS") ===
+(function(){
+  if (window._jagaCleanNavV33) return;
+  window._jagaCleanNavV33 = true;
+  window._currentAdmSubTab = 'hub';
+
+  window.renderDynamicAdminNav = function(activeTab) {
+    window._currentAdmSubTab = activeTab;
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    if (tabsBar) {
+      if (activeTab === 'hub') {
+        tabsBar.style.display = 'none';
+      } else {
+        tabsBar.style.display = 'flex';
+        tabsBar.style.justifyContent = 'flex-start';
+        tabsBar.style.marginBottom = '12px';
+        tabsBar.innerHTML =
+          '<button type="button" id="admBtn-hub" class="btn-card btn-card-gold" onclick="switchAdmTab(\'hub\')" style="cursor:pointer;">🎛️ Panel Admina</button>';
+      }
+    }
+  };
+
+  const _origSwitchV33 = window.switchAdmTab;
+  window.switchAdmTab = function(n, fromPop) {
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    if (!fromPop && target !== 'hub' && window._currentAdmSubTab === 'hub') {
+      try { history.pushState({ jagaAdmSub: target }, '', '#admin-' + target); } catch (e) {}
+    }
+    if (typeof _origSwitchV33 === 'function') _origSwitchV33(target);
+    window.renderDynamicAdminNav(target);
+  };
+
+  window.addEventListener('popstate', function(e) {
+    const admView = document.getElementById('view-admin');
+    const isAdmVisible = admView && (admView.classList.contains('active') || admView.style.display === 'block');
+    if (isAdmVisible && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') {
+      e.stopImmediatePropagation();
+      window.switchAdmTab('hub', true);
+    }
+  }, true);
+
+  const _origPubFbV33 = window.publishPhotoToFacebook;
+  window.publishPhotoToFacebook = async function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph) return alert('Nie znaleziono danych zdjęcia.');
+    const descTxt = (ph.description && ph.description.trim()) ? ('I Opis: "' + ph.description.trim() + '"') : 'Bez opisu?';
+    if (!confirm('Czy na pewno chcesz upublicznić zdjęcie Nr ' + ph.photo_number + ' na Facebooku?\n\n' + descTxt)) return;
+
+    const DEFAULT_HOOK = 'https://hook.eu1.' + 'make.com' + '/6rc98n4qt6ai1udemujgoglrq91ulrvj';
+    const webhookUrl = (localStorage.getItem('jaga_fb_webhook_url') || DEFAULT_HOOK).trim();
+    const desc = (ph.description && ph.description.trim()) ? ph.description.trim() : 'Nowa realizacja w Jaga-Studio Splotów!';
+    const caption = desc + '\n\n✨ Jaga-Studio Splotów • 58-260 Bielawa (dolnośląskie) • Wysyłka cała Polska\n🌐 Zobacz więcej i zamów termin: https://jaga-sploty.pl';
+
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          photo_id: ph.id,
+          photo_number: ph.photo_number,
+          album_name: ph.album_name || 'Ogólny',
+          image_url: ph.image_url,
+          description: desc,
+          caption: caption,
+          site_url: 'https://jaga-sploty.pl'
+        })
+      });
+      if (res.ok) {
+        alert('✅ Wysłano zdjęcie Nr ' + ph.photo_number + ' wraz z opisem i linkiem do bota Make.com!');
+      } else {
+        alert('⚠️ Bot odpowiedział błędem HTTP ' + res.status + '.');
+      }
+    } catch (err) {
+      alert('❌ Błąd połączenia z botem: ' + String(err));
+    }
+  };
+})();
