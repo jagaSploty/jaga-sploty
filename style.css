@@ -837,3 +837,26 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
 }
 /* === END JAGA STICKY TABLE === */
 
+
+/* === WYRÓWNANIE GÓRNEJ LINII ZŁOTEJ RAMKI Z PRZYCISKAMI UDOSTĘPNIJ/POLUB === */
+@media (min-width: 769px) {
+  html.is-desktop #page-home.active .card-top-grid {
+    align-items: flex-start !important;
+  }
+  html.is-desktop #page-home.active .card-left-col {
+    justify-content: flex-start !important;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+  html.is-desktop #page-home.active .card-left-col > div:first-child {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+  html.is-desktop #page-home.active .badge {
+    position: relative !important;
+    z-index: 20 !important;
+    top: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 16px !important;
+  }
+}
