@@ -3106,11 +3106,122 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   else bootOffer();
 })();
 
+// === KOLEKTOR TELEMETRII ANALITYCZNEJ ===
+(function(){
+  if (window._jagaTelemetryCollectorV24) return;
+  window._jagaTelemetryCollectorV24 = true;
 
+  const detectDevice = () => {
+    const ua = navigator.userAgent || '';
+    const isMob = /Android|iPhone|iPod|Mobile/i.test(ua);
+    const isTab = /iPad|Tablet/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth >= 768 && window.innerWidth <= 1366);
+    const type = isTab ? 'Tablet' : (isMob ? 'Telefon' : 'Komputer');
 
+    let os = 'Inny';
+    if (/Windows NT 10/i.test(ua)) os = 'Windows 10/11';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
 
+    let br = 'Inna';
+    const mEdg = ua.match(/Edg\/([\d.]+)/), mChr = ua.match(/Chrome\/([\d.]+)/), mFir = ua.match(/Firefox\/([\d.]+)/), mSaf = ua.match(/Version\/([\d.]+).*Safari/);
+    if (mEdg) br = 'Edge ' + mEdg[1].split('.')[0];
+    else if (mChr && !/OPR|Brave/i.test(ua)) br = 'Chrome ' + mChr[1].split('.')[0];
+    else if (mFir) br = 'Firefox ' + mFir[1].split('.')[0];
+    else if (mSaf) br = 'Safari ' + mSaf[1].split('.')[0];
 
+    return {
+      type, os, browser: br,
+      screen: screen.width + 'x' + screen.height,
+      viewport: window.innerWidth + 'x' + window.innerHeight,
+      lang: navigator.language || '',
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+      touch: ('ontouchstart' in window || navigator.maxTouchPoints > 0),
+      orient: window.innerWidth >= window.innerHeight ? 'Pozioma' : 'Pionowa'
+    };
+  };
 
+  window.getExtendedGeoInfo = async function() {
+    if (window._jagaExtGeo) return window._jagaExtGeo;
+    try {
+      const r = await fetch('https://ipwho.is');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.success !== false && d.ip) {
+          const conn = d.connection || {};
+          const sec = d.security || {};
+          window._jagaExtGeo = {
+            ip: d.ip,
+            city: d.city || '',
+            region: d.region || '',
+            country: d.country || '',
+            postal: d.postal || '',
+            isp: conn.isp || conn.org || '',
+            asn: conn.asn ? ('AS' + conn.asn) : '',
+            is_vpn: !!(sec.vpn || sec.proxy || sec.tor || sec.hosting)
+          };
+          window._jagaGeoCache = { ip: d.ip, city: d.city || 'Nieznane', country: d.country || 'Nieznane' };
+          return window._jagaExtGeo;
+        }
+      }
+    } catch (x) {}
+    return { ip: '', city: '', region: '', country: '', postal: '', isp: '', asn: '', is_vpn: false };
+  };
 
+  window.sendTelemetryPulse = async function(pageName, addSec, secEvt) {
+    if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (sess?.session) return;
+      const geo = await window.getExtendedGeoInfo();
+      if (geo.ip && geo.ip === localStorage.getItem('jaga_owner_ip')) return;
+      const cid = window.getJagaClientId?.() || '';
+      const key = geo.ip ? ('IP:' + geo.ip) : ('CID:' + cid);
+      await sb.rpc('jaga_log_full_analytics', {
+        p_key: key, p_ip: geo.ip, p_cid: cid, p_city: geo.city, p_region: geo.region,
+        p_country: geo.country, p_postal: geo.postal, p_isp: geo.isp, p_asn: geo.asn,
+        p_is_vpn: geo.is_vpn, p_device: detectDevice(), p_page: pageName || '',
+        p_add_seconds: addSec || 0, p_sec_event: secEvt || ''
+      });
+    } catch (x) {}
+  };
 
+  // Śledzenie otwieranych zakładek i czasu aktywności
+  const pageNames = { home: 'Wizytówka', oferta: 'Oferta', album: 'Album', opinie: 'Opinie', kontakt: 'Kontakt', zamowienia: 'Zamówienia' };
+  const logTabOpen = () => {
+    const raw = (location.hash || '#home').replace(/^#?(page-)?/, '') || 'home';
+    if (raw === 'admin') return;
+    window.sendTelemetryPulse(pageNames[raw] || raw, 0, '');
+  };
+
+  window.addEventListener('load', () => setTimeout(logTabOpen, 1200));
+  window.addEventListener('hashchange', logTabOpen);
+
+  // Co 20 sekund aktywnej karty dopisuje czas spędzony w aplikacji (maks. 30 min na sesję)
+  let activeTicks = 0;
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && activeTicks < 90) {
+      activeTicks++;
+      window.sendTelemetryPulse('', 20, '');
+    }
+  }, 20000);
+
+  // Rozpoczęcie wypełniania formularza kontaktowego
+  let formStarted = false;
+  document.addEventListener('input', (e) => {
+    if (!formStarted && e.target.closest('#bookingForm, #page-kontakt')) {
+      formStarted = true;
+      window.sendTelemetryPulse('Formularz (rozpoczęto wpisywanie)', 0, '');
+    }
+  }, true);
+
+  // Rejestracja prób naruszeń (zbanowany użytkownik lub próba dodania opinii bez gwiazdek/pustej)
+  const origBanCheck = window.checkClientBanStatus;
+  window.checkClientBanStatus = async function() {
+    const banned = await origBanCheck?.();
+    if (banned) window.sendTelemetryPulse('', 0, '🚫 Próba wejścia/akcji przez zbanowanego użytkownika');
+    return banned;
+  };
+})();
 

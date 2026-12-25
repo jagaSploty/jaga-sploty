@@ -41,3 +41,137 @@
   window.addEventListener('resize', window.cleanHeaderAndLayout);
 })();
 
+// === PEŁNA ANALITYKA ADMINA (TYLKO LAPTOP) ===
+(function(){
+  if (!document.documentElement.classList.contains('is-desktop')) return;
+  if (window._jagaDesktopAnalyticsV24) return;
+  window._jagaDesktopAnalyticsV24 = true;
+
+  const injectBtn = () => {
+    const subNav = document.getElementById('jagaStatsSubNav');
+    const visMount = document.getElementById('admVisitorsMount');
+    if (!subNav || !visMount || document.getElementById('jagaDesktopAnalyticsBtn')) return;
+
+    subNav.insertAdjacentHTML('beforeend',
+      '<button type="button" id="jagaDesktopAnalyticsBtn" class="btn-card btn-card-outline" style="padding:9px 16px;font-size:13px;cursor:pointer;">🖥️ Pełna analityka (Laptop)</button>'
+    );
+    visMount.insertAdjacentHTML('afterend', '<div id="admDesktopAnalyticsMount" style="display:none;"></div>');
+
+    const sumB = document.getElementById('jagaSummarySubTabBtn');
+    const visB = document.getElementById('jagaVisitorsSubTabBtn');
+    const dskB = document.getElementById('jagaDesktopAnalyticsBtn');
+    const sBox = document.getElementById('admStatsBox');
+    const dMount = document.getElementById('admDesktopAnalyticsMount');
+
+    const hideAll = () => {
+      if (sBox) sBox.style.display = 'none';
+      visMount.style.display = 'none';
+      dMount.style.display = 'none';
+      [sumB, visB, dskB].forEach(b => { if (b) b.className = 'btn-card btn-card-outline'; });
+    };
+
+    sumB?.addEventListener('click', () => { hideAll(); if (sBox) sBox.style.display = 'block'; sumB.className = 'btn-card btn-card-gold'; });
+    visB?.addEventListener('click', () => { hideAll(); visMount.style.display = 'block'; visB.className = 'btn-card btn-card-gold'; });
+    dskB.addEventListener('click', async () => {
+      hideAll();
+      dMount.style.display = 'block';
+      dskB.className = 'btn-card btn-card-gold';
+      await window.renderDesktopFullAnalytics();
+    });
+  };
+  window._injectDesktopAnalyticsBtn = injectBtn;
+
+  window.renderDesktopFullAnalytics = async function() {
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    if (!mount || typeof sb === 'undefined') return;
+    mount.innerHTML = '<p style="color:#d4af37;text-align:center;padding:20px;">Analizowanie danych ruchu i urządzeń...</p>';
+
+    const [{ data: logs, error }, { data: bans }, { data: revs }] = await Promise.all([
+      sb.rpc('jaga_get_visitor_logs'),
+      sb.from('blacklist').select('id'),
+      sb.from('reviews').select('id, is_spam')
+    ]);
+    if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
+
+    const all = logs || [], now = Date.now(), dayMs = 86400000;
+    let dVisits = 0, wVisits = 0, mVisits = 0, yVisits = 0, newIps = 0, returningIps = 0;
+    const ipBrowsers = new Map(), hoursCount = new Array(24).fill(0), tabCounts = new Map();
+    let secEventsCount = 0;
+
+    all.forEach(v => {
+      const vc = Math.max(1, Number(v.visit_count || 1));
+      if (vc === 1) newIps++; else returningIps++;
+      const lastTs = new Date(v.last_seen).getTime() || 0;
+      if (now - lastTs <= dayMs) dVisits += vc;
+      if (now - lastTs <= 7 * dayMs) wVisits += vc;
+      if (now - lastTs <= 30 * dayMs) mVisits += vc;
+      if (now - lastTs <= 365 * dayMs) yVisits += vc;
+
+      const ip = v.ip_address || v.client_id || 'nieznane';
+      if (!ipBrowsers.has(ip)) ipBrowsers.set(ip, new Set());
+      ipBrowsers.get(ip).add(v.device_info?.browser || 'Nieznana');
+      if (lastTs) hoursCount[new Date(lastTs).getHours()]++;
+
+      (Array.isArray(v.pages_visited) ? v.pages_visited : []).forEach(p => {
+        const pg = String(p.page || '').trim();
+        if (pg) tabCounts.set(pg, (tabCounts.get(pg) || 0) + 1);
+      });
+      if (Array.isArray(v.security_events)) secEventsCount += v.security_events.length;
+    });
+
+    const multiBr = Array.from(ipBrowsers.values()).filter(s => s.size > 1).length;
+    const spamCnt = (revs || []).filter(r => r.is_spam).length;
+    const banCnt = (bans || []).length;
+
+    const kpi = (t, val, sub) => '<div style="background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:10px;padding:12px;text-align:center;"><div style="font-size:12px;color:#C8BFB6;">' + t + '</div><div style="font-size:22px;font-weight:800;color:#facc15;margin:4px 0;">' + val + '</div><div style="font-size:11px;color:#8a827a;">' + sub + '</div></div>';
+    const maxH = Math.max(1, ...hoursCount);
+    const hoursHtml = hoursCount.map((c, h) => '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;" title="Godz. ' + String(h).padStart(2,'0') + ':00 – ' + c + '"><div style="width:100%;height:68px;background:#141110;border-radius:4px;display:flex;align-items:flex-end;"><div style="width:100%;height:' + Math.round((c/maxH)*100) + '%;background:' + (c===maxH && c>0 ? '#facc15' : '#C59B48') + ';"></div></div><span style="font-size:10px;color:#999;">' + String(h).padStart(2,'0') + '</span></div>').join('');
+    const sortedTabs = Array.from(tabCounts.entries()).sort((a, b) => b[1] - a[1]);
+    const tabsHtml = sortedTabs.length ? sortedTabs.map(([n, c]) => '<div style="display:flex;justify-content:space-between;padding:5px 9px;background:#141110;border-radius:6px;margin-bottom:4px;font-size:12px;"><span>' + escHtml(n) + '</span><strong style="color:#facc15;">' + c + 'x</strong></div>').join('') : '<p style="color:#8a827a;font-size:12px;">Brak zebranych ścieżek</p>';
+
+    const thS = 'padding:7px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.35);white-space:nowrap;font-size:12px;';
+    const tdS = 'padding:8px;border-right:1px solid rgba(197,155,72,0.25);vertical-align:top;font-size:12px;';
+    const rowsHtml = all.map((v, i) => {
+      const d = v.device_info || {};
+      const pathStr = (Array.isArray(v.pages_visited) ? v.pages_visited : []).map(p => p.page).filter(Boolean).join(' → ') || 'Brak ścieżki';
+      const sec = Number(v.active_seconds || 0);
+      const tStr = sec < 60 ? (sec + ' sek.') : (Math.round(sec / 60) + ' min');
+      const vpnTag = v.is_vpn ? '<span style="background:#991b1b;color:#fecaca;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:4px;">VPN/Proxy</span>' : '';
+      return '<tr style="border-bottom:1px solid rgba(197,155,72,0.25);">' +
+        '<td style="' + tdS + 'text-align:center;font-weight:700;color:#C59B48;">' + (i + 1) + '</td>' +
+        '<td style="' + tdS + 'white-space:nowrap;"><strong style="color:#facc15;font-family:monospace;">' + escHtml(v.ip_address || '-') + '</strong>' + vpnTag + '<div style="color:#aaa;font-size:11px;">' + escHtml(v.isp || 'ISP nieznany') + ' ' + escHtml(v.asn || '') + '</div></td>' +
+        '<td style="' + tdS + 'white-space:nowrap;">' + escHtml(v.country || '-') + ', ' + escHtml(v.region || '-') + '<div style="color:#C59B48;font-size:11px;">' + escHtml(v.postal_code || '') + ' ' + escHtml(v.city || '-') + '</div></td>' +
+        '<td style="' + tdS + 'white-space:nowrap;"><strong>' + escHtml(d.type || '-') + '</strong> • ' + escHtml(d.os || '-') + '<div style="color:#aaa;font-size:11px;">' + escHtml(d.browser || '-') + ' • ' + escHtml(d.screen || '-') + ' (' + (d.touch ? 'Dotyk' : 'Mysz') + ')</div></td>' +
+        '<td style="' + tdS + 'min-width:220px;"><div style="color:#4ade80;font-weight:700;margin-bottom:3px;">Czas aktywny: ' + tStr + ' • Wizyt: ' + (v.visit_count || 1) + '</div><div style="color:#ddd;">' + escHtml(pathStr) + '</div></td>' +
+      '</tr>';
+    }).join('');
+
+    mount.innerHTML =
+      '<div style="background:#1e1916;border:1px solid #C59B48;border-radius:12px;padding:16px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+          '<h4 style="color:#facc15;margin:0;">🖥️ Pełna analityka ruchu, urządzeń i bezpieczeństwa (Widok Laptop)</h4>' +
+          '<button type="button" onclick="renderDesktopFullAnalytics()" class="btn-card btn-card-outline" style="padding:5px 12px;font-size:12px;cursor:pointer;">🔄 Odśwież</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px;">' +
+          kpi('Dziś / Tydzień', dVisits + ' / ' + wVisits, 'Miesiąc: ' + mVisits + ' • Rok: ' + yVisits) +
+          kpi('Unikalne IP', all.length, 'Nowe: ' + newIps + ' • Powracające: ' + returningIps) +
+          kpi('Wiele przeglądarek / IP', multiBr, 'Współdzielone lub różne urządzenia') +
+          kpi('Bezpieczeństwo i Bany', banCnt, 'Spam: ' + spamCnt + ' • Zdarzeń: ' + secEventsCount) +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:16px;">' +
+          '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;"><div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">⏰ Godziny największej aktywności (00–23)</div><div style="display:flex;gap:3px;align-items:flex-end;">' + hoursHtml + '</div></div>' +
+          '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;"><div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">🧭 Najczęstsze zakładki</div>' + tabsHtml + '</div>' +
+        '</div>' +
+        '<div style="overflow-x:auto;border:1px solid rgba(197,155,72,0.4);border-radius:8px;">' +
+          '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#141110;"><th style="' + thS + 'text-align:center;">Lp.</th><th style="' + thS + '">IP / ISP / ASN / VPN</th><th style="' + thS + '">Kraj / Woj. / Kod / Miasto</th><th style="' + thS + '">Urządzenie / OS / Przeglądarka</th><th style="padding:7px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;font-size:12px;">Czas aktywny i kolejność zakładek</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        '</div>' +
+      '</div>';
+  };
+
+  const origStats = window.loadAdminStats;
+  window.loadAdminStats = async function() {
+    await origStats?.();
+    window._injectDesktopAnalyticsBtn?.();
+  };
+})();
+
