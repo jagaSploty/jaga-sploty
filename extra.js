@@ -3721,14 +3721,15 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   window.publishPhotoToFacebook = async function(photoId) {
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
     if (!ph) return alert('Nie znaleziono danych zdjęcia.');
-    if (!confirm('Czy na pewno chcesz upublicznić zdjęcie Nr ' + ph.photo_number + ' na Facebooku?\n\n[OK = TAK / Anuluj = NIE]')) return;
+    const descTxt = (ph.description && ph.description.trim()) ? ('Opis: "' + ph.description.trim() + '"') : 'Bez opisu?';
+    if (!confirm('Czy na pewno chcesz upublicznić zdjęcie Nr ' + ph.photo_number + ' na Facebooku?\n\n' + descTxt)) return;
     if (typeof _origPubFbV32 === 'function') await _origPubFbV32(photoId);
   };
 
   window.deletePhotoFromFacebook = async function(photoId) {
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
     if (!ph || !ph.fb_post_id) return;
-    if (!confirm('Czy na pewno chcesz USUNĄĆ post ze zdjęciem Nr ' + ph.photo_number + ' z Facebooka?\n\n[OK = TAK / Anuluj = NIE]')) return;
+    if (!confirm('Czy na pewno chcesz USUNĄĆ post ze zdjęciem Nr ' + ph.photo_number + ' z Facebooka?')) return;
     alert('Gotowe do podpięcia Webhooka usuwania w kroku 2 (ID posta: ' + ph.fb_post_id + ').');
   };
 
