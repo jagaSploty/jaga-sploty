@@ -2299,8 +2299,9 @@ window.syncTopBackButton = function(activePageId) {
 
   window.addEventListener('load', () => {
     setTimeout(() => {
-      if (!sessionStorage.getItem('jaga_visit_logged')) {
-        sessionStorage.setItem('jaga_visit_logged', '1');
+      const todayKey = new Date().toLocaleDateString('pl-PL');
+      if (sessionStorage.getItem('jaga_visit_logged') !== todayKey) {
+        sessionStorage.setItem('jaga_visit_logged', todayKey);
         window.recordVisitorActivity('Wejście na stronę', '', true);
       }
     }, 900);
@@ -2471,7 +2472,18 @@ window.syncTopBackButton = function(activePageId) {
     return dt.toLocaleDateString('pl-PL') + ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
   };
 
-    window._renderVisitorRow = (v, isNew) => {
+      window.toggleVisitorRowDetails = function(trEl, lpBtn) {
+    if (!trEl) return;
+    const dets = Array.from(trEl.querySelectorAll('details'));
+    if (!dets.length) return;
+    const shouldOpen = dets.some(d => !d.open);
+    dets.forEach(d => { d.open = shouldOpen; });
+    if (lpBtn) {
+      const num = lpBtn.getAttribute('data-lp') || '';
+      lpBtn.innerHTML = num + (shouldOpen ? ' <span style="font-size:10px;">▼</span>' : ' <span style="font-size:10px;">▶</span>');
+    }
+  };
+  window._renderVisitorRow = (v, isNew, rowIdx) => {
     const acts = Array.isArray(v.actions) ? v.actions : [];
     const photos = Array.isArray(window.allPhotos) ? window.allPhotos : [];
 
@@ -2508,7 +2520,35 @@ window.syncTopBackButton = function(activePageId) {
       }
     });
 
+    // Wyciągamy wszystkie unikalne dni odwiedzin z historii zdarzeń + last_seen (od najnowszej na górze)
+    const visitDatesMap = new Map();
+    if (v.last_seen) {
+      const dObj = new Date(v.last_seen);
+      const dayKey = dObj.toLocaleDateString('pl-PL');
+      visitDatesMap.set(dayKey, fmtDate(v.last_seen));
+    }
+    acts.forEach(a => {
+      if (!a.at) return;
+      const m = String(a.at).match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+      if (m) {
+        const plDay = m[3] + '.' + m[2] + '.' + m[1];
+        const fullPl = plDay + ' ' + m[4];
+        if (!visitDatesMap.has(plDay)) visitDatesMap.set(plDay, fullPl);
+      }
+    });
+    if (v.first_seen) {
+      const fObj = new Date(v.first_seen);
+      const fDay = fObj.toLocaleDateString('pl-PL');
+      if (!visitDatesMap.has(fDay)) visitDatesMap.set(fDay, fmtDate(v.first_seen));
+    }
+    const allVisitDates = Array.from(visitDatesMap.values());
+    const topDateStr = allVisitDates[0] || fmtDate(v.last_seen);
+    const dateCellHtml = allVisitDates.length > 1
+      ? '<details style="cursor:pointer;"><summary style="color:#C8BFB6;font-weight:700;">' + escHtml(topDateStr) + ' <span style="color:#facc15;font-size:10px;">(+' + (allVisitDates.length - 1) + ')</span></summary><div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(197,155,72,0.3);">' + allVisitDates.slice(1).map(d => '<div style="padding:2px 0;color:#a89f96;">' + escHtml(d) + '</div>').join('') + '</div></details>'
+      : escHtml(topDateStr);
+
     const cellStyle = 'padding:10px 9px;border-right:1px solid rgba(197,155,72,0.32);vertical-align:top;';
+    const lpNum = (Number(rowIdx) || 0) + 1;
     const rep = v.visit_count > 1
       ? '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + v.visit_count + 'x)</span>'
       : '<span style="background:rgba(34,197,94,0.18);border:1px solid #22c55e;color:#4ade80;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Nowa</span>';
@@ -2518,7 +2558,7 @@ window.syncTopBackButton = function(activePageId) {
       : '<span style="color:#666;">—</span>';
 
     const photoCol = photoItems.length
-      ? '<details open style="cursor:pointer;"><summary style="color:#38bdf8;font-weight:700;">Zdjęcia (' + photoItems.length + ')</summary><div style="margin-top:5px;max-height:120px;overflow-y:auto;">' + photoItems.join('') + '</div></details>'
+      ? '<details style="cursor:pointer;"><summary style="color:#38bdf8;font-weight:700;">Zdjęcia (' + photoItems.length + ')</summary><div style="margin-top:5px;max-height:120px;overflow-y:auto;">' + photoItems.join('') + '</div></details>'
       : '<span style="color:#666;">—</span>';
 
     const cCount = Math.max(Number(v.contact_clicks || 0), contactItems.length);
@@ -2532,8 +2572,9 @@ window.syncTopBackButton = function(activePageId) {
     const banTag = isBanned ? '<span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;font-weight:800;">🚫 BAN</span>' : '';
 
     return '<tr style="border-bottom:1px solid rgba(197,155,72,0.3);background:' + (isNew ? 'rgba(220,38,38,0.08)' : 'transparent') + ';">' +
+      '<td onclick="toggleVisitorRowDetails(this.parentElement, this)" data-lp="' + lpNum + '" title="Kliknij, aby rozwinąć lub zwinąć wszystkie informacje z tej pozycji" style="' + cellStyle + 'white-space:nowrap;text-align:center;font-weight:800;color:#141110;background:#C59B48;cursor:pointer;user-select:none;">' + lpNum + ' <span style="font-size:10px;">▶</span></td>' +
       '<td style="' + cellStyle + banBoxStyle + 'white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + banTag + '</td>' +
-      '<td style="' + cellStyle + 'white-space:nowrap;color:#C8BFB6;font-size:12px;">' + fmtDate(v.last_seen) + '</td>' +
+      '<td style="' + cellStyle + 'white-space:nowrap;color:#C8BFB6;font-size:12px;">' + dateCellHtml + '</td>' +
       '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.country || '-') + '</td>' +
       '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.city || '-') + '</td>' +
       '<td style="' + cellStyle + 'min-width:170px;font-size:12px;color:#eee;">' + revCol + '</td>' +
@@ -2575,6 +2616,7 @@ window.syncTopBackButton = function(activePageId) {
     const thS = 'padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
     const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="' + thS + 'cursor:pointer;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
     const thead = '<thead><tr style="background:#141110;">' +
+      '<th style="' + thS + 'text-align:center;width:48px;" title="Kliknij numer w wierszu, aby rozwinąć wszystkie kolumny">Lp.</th>' +
       th('client_name', 'Nazwa (z opinii)') +
       th('last_seen', 'Data i godzina') +
       th('country', 'Państwo') +
@@ -2591,11 +2633,11 @@ window.syncTopBackButton = function(activePageId) {
           '<div style="display:flex;align-items:center;gap:10px;"><h4 style="color:#facc15;margin:0;">🆕 Nowe i ponowne odwiedziny (' + newList.length + ')</h4><button type="button" onclick="renderVisitorsHistoryTab()" style="background:transparent;border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">🔄 Odśwież</button></div>' +
           (newList.length ? '<button type="button" onclick="markVisitsAsSeen()" class="btn-card btn-card-gold" style="padding:8px 14px;font-size:13px;cursor:pointer;">✅ Zapoznałem się (przenieś do starej listy)</button>' : '') +
         '</div>' +
-        (newList.length ? '<div style="overflow-x:auto;max-height:280px;border:1px solid rgba(197,155,72,0.3);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + newList.map(v => window._renderVisitorRow(v, true)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
+        (newList.length ? '<div style="overflow-x:auto;max-height:280px;border:1px solid rgba(197,155,72,0.3);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + newList.map((v, idx) => window._renderVisitorRow(v, true, idx)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak nowych niezapoznanych wejść.</p>') +
       '</div>' +
       '<details open style="background:#1e1916;border:1px solid #C59B48;border-radius:12px;padding:14px;">' +
         '<summary style="color:#C59B48;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:10px;">📋 Lista zapoznanych odwiedzin (' + oldList.length + ') — kliknij nagłówek kolumny, aby sortować</summary>' +
-        (oldList.length ? '<div style="overflow-x:auto;overflow-y:auto;max-height:420px;border:1px solid rgba(197,155,72,0.35);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + oldList.map(v => window._renderVisitorRow(v, false)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:6px 0 0;">Lista jest jeszcze pusta.</p>') +
+        (oldList.length ? '<div style="overflow-x:auto;overflow-y:auto;max-height:420px;border:1px solid rgba(197,155,72,0.35);border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">' + thead + '<tbody>' + oldList.map((v, idx) => window._renderVisitorRow(v, false, idx)).join('') + '</tbody></table></div>' : '<p style="color:#8a827a;font-size:13px;margin:6px 0 0;">Lista jest jeszcze pusta.</p>') +
       '</details>';
     window._drawVisitBadges?.(newList.length);
   };
@@ -2623,6 +2665,8 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
+
 
 
 
