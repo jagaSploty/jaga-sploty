@@ -120,7 +120,7 @@ window.loadReviews = async function() {
     const mineBadge = isMine ? ' <span style="background:#C59B48;color:#141110;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:6px;font-weight:700;">Twoja opinia</span>' : '';
     const photoHtml = r.photo_url ? '<div style="margin:8px 0 10px;"><img src="' + r.photo_url + '" onclick="window.open(\'' + r.photo_url + '\',\'_blank\')" style="max-width:220px;max-height:220px;border-radius:8px;border:1px solid rgba(197,155,72,0.5);object-fit:cover;cursor:zoom-in;display:block;"></div>' : '';
     const thread = parseReviewThread(r.admin_reply);
-    const threadHtml = thread.length ? '<div style="margin:8px 0 10px 12px;">' + thread.map(m => '<div style="background:' + (m.role==='admin'?'#F9F6F0':'#EFE9DF') + ';border-left:3px solid ' + (m.role==='admin'?'#C59B48':'#78716C') + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><strong>' + (m.role==='admin'?'💬 Jaga-Studio Splotów':'↩️ ' + String(m.author||r.author_name).replace(/</g,'&lt;')) + '</strong> <span style="color:#888;font-size:0.78rem;">' + (m.date||'') + '</span><div style="white-space:pre-line;margin-top:2px;">' + String(m.text||'').replace(/</g,'&lt;') + '</div></div>').join('') + '</div>' : '';
+    const threadHtml = thread.length ? '<div style="margin:8px 0 10px 0;">' + thread.map((m, mIdx) => '<div style="margin-left:' + (Math.min(mIdx + 1, 5) * 16) + 'px;background:' + (m.role==='admin'?'#F9F6F0':'#EFE9DF') + ';border-left:3px solid ' + (m.role==='admin'?'#C59B48':'#78716C') + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><strong>' + (m.role==='admin'?'💬 Jaga-Studio Splotów':'↩️ ' + String(m.author||r.author_name).replace(/</g,'&lt;')) + '</strong> <span style="color:#888;font-size:0.78rem;">' + (m.date||'') + '</span><div style="white-space:pre-line;margin-top:2px;">' + String(m.text||'').replace(/</g,'&lt;') + '</div></div>').join('') + '</div>' : '';
 
     const likeBtn = '<button type="button" onclick="likeReview(' + r.id + ')" style="background:' + (isLiked?'#C59B48':'#F9F6F0') + ';color:' + (isLiked?'#141110':'#5C524B') + ';border:1px solid #C59B48;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">👍 ' + (r.likes || 0) + '</button>';
     const replyBtn = (isAdm || isMine) ? '<button type="button" onclick="replyToReview(' + r.id + ', ' + (!isAdm) + ')" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">💬 Odpowiedz</button>' : '';
@@ -2406,9 +2406,48 @@ window.syncTopBackButton = function(activePageId) {
     } catch (x) {}
   };
 
-  const oLoad = window.loadReviews;
+    const oLoad = window.loadReviews;
   window.loadReviews = async function() {
+    let seenBefore = 0;
+    let isAdmNow = false;
+    try {
+      const [{ data: sess }, { data: st }] = await Promise.all([
+        sb.auth.getSession(),
+        sb.from('site_settings').select('admin_opinie_seen_at').eq('id', 1).maybeSingle()
+      ]);
+      isAdmNow = !!sess?.session;
+      seenBefore = st?.admin_opinie_seen_at ? new Date(st.admin_opinie_seen_at).getTime() : 0;
+    } catch (x) {}
+
     await oLoad?.();
+
+    if (isAdmNow && seenBefore > 0) {
+      const mount = document.getElementById('opinieMount');
+      const listWrap = mount?.querySelector('div[style*="overflow-y:auto"]');
+      const list = window._allReviews || [];
+      if (listWrap && list.length) {
+        const cards = Array.from(listWrap.children);
+        const unreadCards = [];
+        cards.forEach((card, idx) => {
+          const r = list[idx];
+          if (!r) return;
+          const cTs = new Date(r.created_at).getTime() || 0;
+          const th = window.parseReviewThread?.(r.admin_reply) || [];
+          const lm = th[th.length - 1];
+          const isUnread = (cTs > seenBefore) || (lm && lm.role === 'client' && Number(lm.ts || 0) > seenBefore);
+          if (isUnread) {
+            card.style.borderLeft = '5px solid #dc2626';
+            const hdr = card.querySelector('strong');
+            if (hdr && !hdr.querySelector('.jaga-new-rev-tag')) {
+              hdr.insertAdjacentHTML('beforeend', ' <span class="jaga-new-rev-tag" style="background:#dc2626;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;font-weight:800;">🆕 NOWE</span>');
+            }
+            unreadCards.push(card);
+          }
+        });
+        unreadCards.reverse().forEach(c => listWrap.insertBefore(c, listWrap.firstChild));
+      }
+    }
+
     if (document.getElementById('page-opinie')?.classList.contains('active')) await window.markOpinieAsSeenInDb();
   };
   window.addEventListener('hashchange', window.checkUnreadReviewsBadge);
@@ -2440,7 +2479,7 @@ window.syncTopBackButton = function(activePageId) {
         sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
         sb.rpc('jaga_get_visitor_logs')
       ]);
-      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0; window._visitsSeenTs = seenTs;
       drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
     } catch (x) {}
   };
@@ -2508,8 +2547,14 @@ window.syncTopBackButton = function(activePageId) {
       } else if (/opini|wątk/i.test(rawTxt)) {
         revItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cleanTxt) + '</div>');
       } else if (/kontakt z adminem/i.test(rawTxt)) {
-        const cLabel = cleanTxt.replace(/^📞\s*Kontakt z Adminem\s*/i, '').replace(/[()]/g, '') || 'Kontakt';
-        contactItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cLabel) + '</div>');
+        let actTs = 0;
+        const mAt = String(a.at || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+        if (mAt) actTs = new Date(Number(mAt[1]), Number(mAt[2]) - 1, Number(mAt[3]), Number(mAt[4]), Number(mAt[5])).getTime();
+        const seenCut = Number(window._visitsSeenTs || 0);
+        if (!isNew || !seenCut || !actTs || actTs > seenCut) {
+          const cLabel = cleanTxt.replace(/^📞\s*Kontakt z Adminem\s*/i, '').replace(/[()]/g, '') || 'Kontakt';
+          contactItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cLabel) + '</div>');
+        }
       }
     });
 
@@ -2547,7 +2592,7 @@ window.syncTopBackButton = function(activePageId) {
       ? '<details style="cursor:pointer;"><summary style="color:#38bdf8;font-weight:700;">Zdjęcia (' + photoItems.length + ')</summary><div style="margin-top:5px;max-height:120px;overflow-y:auto;">' + photoItems.join('') + '</div></details>'
       : '<span style="color:#666;">—</span>';
 
-    const cCount = Math.max(Number(v.contact_clicks || 0), contactItems.length);
+    const cCount = isNew ? contactItems.length : Math.max(Number(v.contact_clicks || 0), contactItems.length);
     const contactCol = cCount > 0
       ? '<details style="cursor:pointer;"><summary style="color:#4ade80;font-weight:800;">📞 ' + cCount + 'x</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;">' + (contactItems.join('') || 'Kontakt') + '</div></details>'
       : '<span style="color:#666;">0</span>';
@@ -2586,7 +2631,7 @@ window.syncTopBackButton = function(activePageId) {
     window._bannedSet = new Set((banRows || []).map(b => String(b.ip_or_id || '').trim()).filter(Boolean));
     if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
 
-    const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+    const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0; window._visitsSeenTs = seenTs;
     const all = logs || [];
     const newList = all.filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs);
     const oldList = all.filter(v => (new Date(v.last_seen).getTime() || 0) <= seenTs);
@@ -3224,5 +3269,6 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     return banned;
   };
 })();
+
 
 
