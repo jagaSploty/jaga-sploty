@@ -304,12 +304,15 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK POD LOGO W NAGŁÓWKU ===
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB + ZIELONY LICZNIK + ZŁOTA RAMKA (TYLKO LAPTOP) ===
 (function(){
-  if (window._jagaDesktopHeroHeartV42) return;
-  window._jagaDesktopHeroHeartV42 = true;
+  if (window._jagaDesktopHeroHeartV43) return;
+  window._jagaDesktopHeroHeartV43 = true;
 
   const syncHeroBarLayout = () => {
+    if (window.innerWidth < 769) return true;
+
     const card = document.querySelector('#page-home .business-card');
     const bar = document.getElementById('jagaHeroSocialBar');
     const heroBox = document.querySelector('#page-home .hero-image-box');
@@ -324,7 +327,7 @@
         headerEl.appendChild(liveBox);
       }
       const leftPx = brandEl ? Math.max(12, Math.round(brandEl.getBoundingClientRect().left)) : 24;
-      liveBox.style.cssText = 'position:absolute!important;top:100%!important;left:' + leftPx + 'px!important;margin-top:4px!important;display:inline-flex!important;align-items:center!important;gap:7px!important;background:rgba(16,24,18,0.95)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:4px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;z-index:1050!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
+      liveBox.style.cssText = 'position:absolute!important;top:calc(100% - 14px)!important;left:' + leftPx + 'px!important;margin:0!important;display:inline-flex!important;align-items:center!important;gap:7px!important;background:rgba(16,24,18,0.96)!important;border:1.5px solid #22c55e!important;color:#4ade80!important;padding:4px 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;z-index:1050!important;box-shadow:0 4px 12px rgba(0,0,0,0.65)!important;';
     }
 
     if (!bar || !heroBox) return false;
@@ -334,31 +337,23 @@
       likeBtn.style.setProperty('background', 'rgba(197,155,72,0.16)', 'important');
     }
 
-    if (window.innerWidth >= 769) {
-      let col = heroBox.closest('.hero-right-col');
-      if (!col) {
-        col = document.createElement('div');
-        col.className = 'hero-right-col';
-        heroBox.parentNode.insertBefore(col, heroBox);
-        col.appendChild(heroBox);
-      }
-      if (bar.parentNode !== col || bar.nextElementSibling !== heroBox) {
-        col.insertBefore(bar, heroBox);
-      }
-      const leftCol = card ? Array.from(card.children).find(el => el !== col && !el.classList.contains('card-footer') && !el.classList.contains('contact-strip')) : null;
-      if (leftCol) {
-        const leftH = Math.round(leftCol.getBoundingClientRect().height);
-        const barH = 40 + 8;
-        if (leftH > 180) {
-          heroBox.style.setProperty('height', (leftH - barH) + 'px', 'important');
-          heroBox.style.setProperty('max-height', (leftH - barH) + 'px', 'important');
-        }
-      }
-    } else {
-      heroBox.style.removeProperty('height');
-      heroBox.style.removeProperty('max-height');
-      if (bar.previousElementSibling !== heroBox) {
-        heroBox.insertAdjacentElement('afterend', bar);
+    let col = heroBox.closest('.hero-right-col');
+    if (!col) {
+      col = document.createElement('div');
+      col.className = 'hero-right-col';
+      heroBox.parentNode.insertBefore(col, heroBox);
+      col.appendChild(heroBox);
+    }
+    if (bar.parentNode !== col || bar.nextElementSibling !== heroBox) {
+      col.insertBefore(bar, heroBox);
+    }
+    const leftCol = card ? Array.from(card.children).find(el => el !== col && !el.classList.contains('card-footer') && !el.classList.contains('contact-strip')) : null;
+    if (leftCol) {
+      const leftH = Math.round(leftCol.getBoundingClientRect().height);
+      const barH = 40 + 8;
+      if (leftH > 180) {
+        heroBox.style.setProperty('height', (leftH - barH) + 'px', 'important');
+        heroBox.style.setProperty('max-height', (leftH - barH) + 'px', 'important');
       }
     }
     return true;
