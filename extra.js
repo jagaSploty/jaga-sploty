@@ -3561,3 +3561,62 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
   }, 600);
 })();
+
+// === AUTOMATYCZNY BOT FB (WEBHOOK MAKE.COM) ===
+(function(){
+  if (window._jagaFbBotWebhookV31) return;
+  window._jagaFbBotWebhookV31 = true;
+  const DEFAULT_HOOK = 'https://hook.eu1.make.com/6rc98n4qt6ai1udemujgoglrq91ulrvj';
+
+  window.saveFbWebhookUrl = function() {
+    const val = (document.getElementById('admFbWebhookInput')?.value || '').trim();
+    localStorage.setItem('jaga_fb_webhook_url', val);
+    alert(val ? 'Zapisano link Webhooka bota FB!' : 'Przywrócono domyślny link bota FB.');
+  };
+
+  const _origSettingsBot31 = window.buildFullSettingsTab;
+  window.buildFullSettingsTab = async function() {
+    if (typeof _origSettingsBot31 === 'function') await _origSettingsBot31();
+    const lockTab = document.getElementById('admTab-lock');
+    if (lockTab && !document.getElementById('admFbWebhookInput')) {
+      const saved = localStorage.getItem('jaga_fb_webhook_url') || DEFAULT_HOOK;
+      lockTab.insertAdjacentHTML('beforeend',
+        '<hr style="border-color:rgba(212,175,55,0.3);margin:22px 0;">' +
+        '<h3 style="color:#1877F2;margin-bottom:8px;">🤖 Automatyczny Bot Facebook (Webhook Make.com)</h3>' +
+        '<div class="form-group"><label>Adres Webhook URL:</label><input type="url" id="admFbWebhookInput" value="' + saved.replace(/"/g, '&quot;') + '"></div>' +
+        '<button type="button" onclick="saveFbWebhookUrl()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">💾 Zapisz link bota FB</button>'
+      );
+    }
+  };
+
+  window.publishPhotoToFacebook = async function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph) return alert('Nie znaleziono danych zdjęcia.');
+    const webhookUrl = (localStorage.getItem('jaga_fb_webhook_url') || DEFAULT_HOOK).trim();
+    const desc = (ph.description && ph.description.trim()) ? ph.description.trim() : 'Nowa realizacja w Jaga-Studio Splotów!';
+    const caption = desc + '\n\n✨ Jaga-Studio Splotów • 58-260 Bielawa (dolnośląskie) • Wysyłka cała Polska\n🌐 Zobacz więcej i zamów termin: https://jaga-sploty.pl';
+
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          photo_id: ph.id,
+          photo_number: ph.photo_number,
+          album_name: ph.album_name || 'Ogólny',
+          image_url: ph.image_url,
+          description: desc,
+          caption: caption,
+          site_url: 'https://jaga-sploty.pl'
+        })
+      });
+      if (res.ok) {
+        alert('✅ Wysłano zdjęcie Nr ' + ph.photo_number + ' wraz z opisem i linkiem do bota Make.com!');
+      } else {
+        alert('⚠️ Bot odpowiedział błędem HTTP ' + res.status + '.');
+      }
+    } catch (e) {
+      alert('❌ Błąd połączenia z botem: ' + String(e));
+    }
+  };
+})();
