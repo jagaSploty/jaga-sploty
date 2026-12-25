@@ -824,4 +824,14 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
 }
 /* === END JAGA DESKTOP HERO FILL === */
 
+/* === JAGA STICKY TABLE === */
+.jaga-table-scroller {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.jaga-table-scroller::-webkit-scrollbar {
+  display: none !important;
+  height: 0 !important;
+}
+/* === END JAGA STICKY TABLE === */
 
