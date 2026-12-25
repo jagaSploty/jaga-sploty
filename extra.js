@@ -2702,7 +2702,10 @@ window.syncTopBackButton = function(activePageId) {
     };
     const pinDocksOnScroll = () => {
       const headerEl = document.querySelector('header');
-      const topOffset = headerEl ? Math.round(headerEl.getBoundingClientRect().bottom) : 70;
+      const adminPage = document.getElementById('page-admin');
+      const hBot = headerEl ? Math.round(headerEl.getBoundingClientRect().bottom) : 70;
+      const pTop = (adminPage && adminPage.scrollTop > 0) ? Math.round(adminPage.getBoundingClientRect().top) : 0;
+      const topOffset = Math.max(hBot, pTop, 68);
 
       document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
         const dock = wrap.querySelector('.jaga-sticky-dock');
@@ -2741,11 +2744,11 @@ window.syncTopBackButton = function(activePageId) {
     setTimeout(() => { syncAllTables(); pinDocksOnScroll(); }, 150);
 
     window.removeEventListener('resize', window._jagaSyncStickyTables);
-    window.removeEventListener('scroll', window._jagaPinStickyDocks);
+    document.removeEventListener('scroll', window._jagaPinStickyDocks, true);
     window._jagaSyncStickyTables = () => { syncAllTables(); pinDocksOnScroll(); };
     window._jagaPinStickyDocks = pinDocksOnScroll;
     window.addEventListener('resize', window._jagaSyncStickyTables);
-    window.addEventListener('scroll', pinDocksOnScroll, { passive: true });
+    document.addEventListener('scroll', pinDocksOnScroll, { capture: true, passive: true });
     window._drawVisitBadges?.(newList.length);
   };
 
@@ -2772,6 +2775,7 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
 
 
 
