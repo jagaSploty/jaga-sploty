@@ -2526,15 +2526,21 @@ window.syncTopBackButton = function(activePageId) {
       ? '<details style="cursor:pointer;"><summary style="color:#4ade80;font-weight:800;">📞 ' + cCount + 'x</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;">' + (contactItems.join('') || 'Kontakt') + '</div></details>'
       : '<span style="color:#666;">0</span>';
 
+    const bSet = window._bannedSet || new Set();
+    const isBanned = [v.ip_address, v.client_id, v.client_name ? ('AUTOR:' + v.client_name) : ''].some(k => k && bSet.has(String(k).trim()));
+    const banBoxStyle = isBanned ? 'border:2px solid #ef4444!important;background:rgba(153,27,27,0.28)!important;box-shadow:inset 0 0 8px rgba(239,68,68,0.45);' : '';
+    const banTag = isBanned ? '<span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;font-weight:800;">🚫 BAN</span>' : '';
+
     return '<tr style="border-bottom:1px solid rgba(197,155,72,0.3);background:' + (isNew ? 'rgba(220,38,38,0.08)' : 'transparent') + ';">' +
-      '<td style="' + cellStyle + 'white-space:nowrap;font-family:monospace;color:#facc15;font-weight:700;">' + escHtml(v.ip_address || v.client_id || '-') + '</td>' +
-      '<td style="' + cellStyle + 'white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + '</td>' +
+      '<td style="' + cellStyle + banBoxStyle + 'white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + banTag + '</td>' +
       '<td style="' + cellStyle + 'white-space:nowrap;color:#C8BFB6;font-size:12px;">' + fmtDate(v.last_seen) + '</td>' +
       '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.country || '-') + '</td>' +
       '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.city || '-') + '</td>' +
       '<td style="' + cellStyle + 'min-width:170px;font-size:12px;color:#eee;">' + revCol + '</td>' +
       '<td style="' + cellStyle + 'min-width:165px;font-size:12px;color:#eee;">' + photoCol + '</td>' +
-      '<td style="padding:10px 9px;min-width:120px;font-size:12px;vertical-align:top;">' + contactCol +
+      '<td style="' + cellStyle + 'min-width:110px;font-size:12px;">' + contactCol + '</td>' +
+      '<td style="padding:10px 9px;min-width:140px;vertical-align:top;' + banBoxStyle + '">' +
+        '<div style="white-space:nowrap;font-family:monospace;color:' + (isBanned ? '#fca5a5' : '#facc15') + ';font-weight:700;">' + escHtml(v.ip_address || v.client_id || '-') + '</div>' +
         '<button type="button" onclick="deleteVisitorRow(' + v.id + ')" style="margin-top:6px;display:block;background:transparent;border:1px solid #7f1d1d;color:#f87171;border-radius:5px;padding:2px 7px;font-size:10px;cursor:pointer;">🗑️ Usuń</button>' +
       '</td>' +
     '</tr>';
@@ -2545,10 +2551,12 @@ window.syncTopBackButton = function(activePageId) {
     const mount = document.getElementById('admVisitorsMount');
     if (!mount || typeof sb === 'undefined') return;
     mount.innerHTML = '<p style="color:#d4af37;text-align:center;padding:16px;">Wczytywanie rejestru odwiedzin...</p>';
-    const [{ data: st }, { data: logs, error }] = await Promise.all([
+    const [{ data: st }, { data: logs, error }, { data: banRows }] = await Promise.all([
       sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
-      sb.rpc('jaga_get_visitor_logs')
+      sb.rpc('jaga_get_visitor_logs'),
+      sb.from('blacklist').select('ip_or_id')
     ]);
+    window._bannedSet = new Set((banRows || []).map(b => String(b.ip_or_id || '').trim()).filter(Boolean));
     if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
 
     const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
@@ -2567,14 +2575,14 @@ window.syncTopBackButton = function(activePageId) {
     const thS = 'padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
     const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="' + thS + 'cursor:pointer;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
     const thead = '<thead><tr style="background:#141110;">' +
-      th('ip_address', 'IP') +
       th('client_name', 'Nazwa (z opinii)') +
       th('last_seen', 'Data i godzina') +
       th('country', 'Państwo') +
       th('city', 'Miasto') +
       '<th style="' + thS + '">Opinie i lajki opinii</th>' +
       '<th style="' + thS + '">Lajki zdjęć (Album)</th>' +
-      '<th onclick="sortVisitorArchive(\'contact_clicks\')" style="padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;white-space:nowrap;cursor:pointer;">Kontakt' + (col === 'contact_clicks' ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>' +
+      th('contact_clicks', 'Kontakt') +
+      '<th onclick="sortVisitorArchive(\'ip_address\')" style="padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;white-space:nowrap;cursor:pointer;">IP' + (col === 'ip_address' ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>' +
     '</tr></thead>';
 
     mount.innerHTML =
@@ -2615,6 +2623,7 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
 
 
 
