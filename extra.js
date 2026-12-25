@@ -2506,7 +2506,7 @@ window.syncTopBackButton = function(activePageId) {
   const fmtDate = (iso) => {
     if (!iso) return '-';
     const dt = new Date(iso);
-    return dt.toLocaleDateString('pl-PL') + ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+    return dt.toLocaleDateString('pl-PL') + ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   };
 
       window.toggleVisitorRowDetails = function(trEl, lpBtn) {
@@ -2581,9 +2581,9 @@ window.syncTopBackButton = function(activePageId) {
     if (v.last_seen) allVisitDates.push(fmtDate(v.last_seen));
     acts.slice().reverse().forEach(a => {
       if (!a.at || !/Wejście na stronę/i.test(a.txt || '')) return;
-      const m = String(a.at).match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+      const m = String(a.at).match(/^(\d{4})-(\d{2})-(\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2})?)/);
       if (m) {
-        const fullPl = m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4];
+        const fullPl = m[3] + '.' + m[2] + '.' + m[1] + ' ' + (m[4].length === 5 ? (m[4] + ':00') : m[4]);
         if (!allVisitDates.includes(fullPl)) allVisitDates.push(fullPl);
       }
     });
