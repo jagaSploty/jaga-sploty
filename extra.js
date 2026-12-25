@@ -3620,3 +3620,122 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
   };
 })();
+
+// === PRZEBUDOWA NAWIGACJI PANELU ADMINA (BEZ DUBLI + WYLOGUJ + LICZNIK + TAK/NIE) ===
+(function(){
+  if (window._jagaCleanAdminNavV32) return;
+  window._jagaCleanAdminNavV32 = true;
+
+  const SECTIONS = [
+    { id: 'hub',       icon: '🎛️', title: 'Panel Admina',          desc: 'Główne centrum zarządzania stroną i studiem' },
+    { id: 'photos',    icon: '🖼️', title: 'Zdjęcia i Albumy',      desc: 'Dodawanie zdjęć, własne albumy, opisy oraz publikacja na FB' },
+    { id: 'offer',     icon: '✂️', title: 'Edytuj ofertę splotów', desc: 'Edycja 3 kart systemowych, własne usługi i miniaturki' },
+    { id: 'blacklist', icon: '🚫', title: 'Czarna Lista / Anty-Spam', desc: 'Blokady IP/ID oraz kwarantanna ukrytych opinii' },
+    { id: 'lock',      icon: '⚙️', title: 'Ustawienia',            desc: 'Telefon, e-mail, złota ramka promocyjna, bot FB i blokada' },
+    { id: 'stats',     icon: '📊', title: 'Statystyki',            desc: 'Licznik odwiedzin, polubień oraz rejestr odwiedzających' }
+  ];
+
+  window.getNewVisitsBadgeHtml = function() {
+    const src = document.querySelector('#admBtn-stats span, #admBtn-stats .badge, #admStatsBadge');
+    const txt = src ? src.textContent.trim() : '';
+    const num = parseInt(txt, 10);
+    if (!num || num <= 0) return '';
+    return ' <span style="display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;margin-left:6px;">' + num + '</span>';
+  };
+
+  window.renderDynamicAdminNav = function(activeTab) {
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    const hubBox  = document.getElementById('admTab-hub');
+    const badge   = window.getNewVisitsBadgeHtml();
+
+    if (tabsBar) {
+      if (activeTab === 'hub') {
+        tabsBar.style.display = 'none';
+      } else {
+        tabsBar.style.display = 'flex';
+        tabsBar.style.flexWrap = 'wrap';
+        tabsBar.style.gap = '8px';
+        const others = SECTIONS.filter(s => s.id !== activeTab);
+        tabsBar.innerHTML = others.map(s =>
+          '<button type="button" id="admBtn-' + s.id + '" class="btn-card' + (s.id === 'hub' ? ' btn-card-gold' : '') + '" onclick="switchAdmTab(\'' + s.id + '\')" style="cursor:pointer;">' +
+            s.icon + ' ' + s.title + (s.id === 'stats' ? badge : '') +
+          '</button>'
+        ).join('') +
+        '<button type="button" class="btn-card" onclick="adminLogout()" style="cursor:pointer;border-color:#ef4444;color:#fca5a5;">🚪 Wyloguj</button>';
+      }
+    }
+
+    if (hubBox) {
+      const cards = SECTIONS.filter(s => s.id !== 'hub').map(s =>
+        '<button type="button" onclick="switchAdmTab(\'' + s.id + '\')" style="text-align:left;background:#1e1916;border:1.5px solid #C59B48;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="font-size:24px;display:flex;align-items:center;">' + s.icon + (s.id === 'stats' ? badge : '') + '</div>' +
+          '<strong style="color:#facc15;font-size:15px;display:flex;align-items:center;">' + s.title + (s.id === 'stats' ? badge : '') + '</strong>' +
+          '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">' + s.desc + '</span>' +
+        '</button>'
+      ).join('') +
+      '<button type="button" onclick="adminLogout()" style="text-align:left;background:#261414;border:1.5px solid #ef4444;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="font-size:24px;">🚪</div>' +
+        '<strong style="color:#fca5a5;font-size:15px;">Wyloguj</strong>' +
+        '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">Bezpieczne wylogowanie z panelu administratora</span>' +
+      '</button>';
+
+      hubBox.innerHTML =
+        '<h3 style="color:#d4af37;margin-bottom:6px;">🎛️ Centrum Zarządzania (Panel Admina)</h3>' +
+        '<p style="font-size:13px;color:#C8BFB6;margin-bottom:16px;">Wybierz sekcję, którą chcesz zarządzać. Wszystkie zdjęcia znajdują się w zakładce „Zdjęcia i Albumy”.</p>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">' + cards + '</div>';
+    }
+  };
+
+  const _origSwitchV32 = window.switchAdmTab;
+  window.switchAdmTab = function(n) {
+    if (typeof _origSwitchV32 === 'function') _origSwitchV32(n);
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    window.renderDynamicAdminNav(target);
+  };
+
+  window.injectFbButtonsInAdmin = function() {
+    const box = document.getElementById('adminPhotoGrid');
+    if (!box || typeof allPhotos === 'undefined') return;
+    const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
+    box.querySelectorAll('.admin-photo-card').forEach((card, idx) => {
+      const p = srt[idx];
+      if (!p) return;
+      card.querySelectorAll('.btn-fb-publish, .btn-fb-delete, .fb-btn-row').forEach(el => el.remove());
+      const gridBtns = card.querySelector('div[style*="grid-template-columns"]');
+      if (gridBtns) {
+        const hasFbPost = !!(p.fb_post_id && String(p.fb_post_id).trim());
+        const delStyle = hasFbPost
+          ? 'padding:7px;background:#dc2626;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;'
+          : 'padding:7px;background:#374151;color:#9ca3af;border:1px solid #4b5563;border-radius:4px;font-weight:700;cursor:not-allowed;opacity:0.65;';
+        gridBtns.insertAdjacentHTML('beforeend',
+          '<div class="fb-btn-row" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">' +
+            '<button type="button" class="btn-fb-publish" onclick="publishPhotoToFacebook(' + p.id + ')" style="padding:7px;background:#1877F2;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;">📢 Upublicznij FB</button>' +
+            '<button type="button" class="btn-fb-delete" ' + (hasFbPost ? ('onclick="deletePhotoFromFacebook(' + p.id + ')"') : 'disabled title="Zdjęcie nie zostało jeszcze upublicznione na FB"') + ' style="' + delStyle + '">🗑️ Usuń z FB</button>' +
+          '</div>'
+        );
+      }
+    });
+  };
+
+  const _origPubFbV32 = window.publishPhotoToFacebook;
+  window.publishPhotoToFacebook = async function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph) return alert('Nie znaleziono danych zdjęcia.');
+    if (!confirm('Czy na pewno chcesz upublicznić zdjęcie Nr ' + ph.photo_number + ' na Facebooku?\n\n[OK = TAK / Anuluj = NIE]')) return;
+    if (typeof _origPubFbV32 === 'function') await _origPubFbV32(photoId);
+  };
+
+  window.deletePhotoFromFacebook = async function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph || !ph.fb_post_id) return;
+    if (!confirm('Czy na pewno chcesz USUNĄĆ post ze zdjęciem Nr ' + ph.photo_number + ' z Facebooka?\n\n[OK = TAK / Anuluj = NIE]')) return;
+    alert('Gotowe do podpięcia Webhooka usuwania w kroku 2 (ID posta: ' + ph.fb_post_id + ').');
+  };
+
+  setInterval(() => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (hubBox && hubBox.style.display !== 'none') {
+      window.renderDynamicAdminNav('hub');
+    }
+  }, 1500);
+})();
