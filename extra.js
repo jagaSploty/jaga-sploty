@@ -481,6 +481,7 @@ window.clearPromoBadge = async function() {
 };
 
 window.initPromoBadgeManager = async function() {
+  window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
   if (lockTab && !document.getElementById('admPromoBadgeInput')) {
     lockTab.insertAdjacentHTML('beforeend',
@@ -560,6 +561,7 @@ window.clearPromoBadge = async function() {
 };
 
 window.initPromoBadgeManager = async function() {
+  window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
   if (lockTab && !document.getElementById('admPromoBadgeInput')) {
     lockTab.insertAdjacentHTML('beforeend',
@@ -811,6 +813,7 @@ window.buildFullSettingsTab = async function() {
     });
   }
 
+  window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
   if (!lockTab) return;
 
@@ -1206,6 +1209,7 @@ window.isRealTouchPhone = function() {
 
 window.ensureAdminStatsTab = function() {
   const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+  window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
   if (tabsBar && !document.getElementById('admBtn-stats')) {
     const logoutBtn = tabsBar.querySelector('button[onclick*="adminLogout"]');
@@ -1225,7 +1229,7 @@ window.ensureAdminStatsTab = function() {
 
 const _origSwitchAdmTabWithStats = window.switchAdmTab;
 window.switchAdmTab = function(n) {
-  window.ensureAdminStatsTab();
+  window.ensureAdminStatsTab(); window.ensureAdminOfferTab?.();
   ['photos', 'blacklist', 'lock', 'stats'].forEach(t => {
     const e = document.getElementById('admTab-' + t);
     if (e) e.style.display = (t === n ? 'block' : 'none');
@@ -1236,7 +1240,7 @@ window.switchAdmTab = function(n) {
 };
 
 window.addEventListener('load', () => {
-  window.ensureAdminStatsTab();
+  window.ensureAdminStatsTab(); window.ensureAdminOfferTab?.();
   window.cleanHeaderAndLayout();
 });
 
@@ -1421,6 +1425,7 @@ window.renderCustomAlbumsManager = function() {
 // === PRZYWRÓCENIE NAPISU NA PRZYCISKU BLOKADY + USUNIĘCIE DOLNYCH PRZYCISKÓW POWROTU ===
 window.fixLockButtonAndBottomReturns = function() {
   // 1. Czerwony przycisk blokady w zakladce Ustawienia
+  window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
   if (lockTab) {
     lockTab.querySelectorAll('button').forEach(btn => {
@@ -2039,7 +2044,7 @@ window.syncTopBackButton = function(activePageId) {
     window.syncActiveNavLink?.(k);
     if(k === 'opinie') window.loadReviews?.();
     if(k === 'album') window.renderAlbum?.();
-    if(k === 'admin') window.buildFullSettingsTab?.();
+    if(k === 'admin') { window.ensureAdminOfferTab?.(); window.buildFullSettingsTab?.(); }
   };
 
   // Start z aktualnego hasha (lub 'home') bez niszczenia historii przeglądarki
@@ -2849,11 +2854,9 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   window.renderOfferCardsOnPage = function(items) {
     const page = document.getElementById('page-oferta');
     if (!page) return;
-    let grid = page.querySelector('.offer-grid, .cards-grid, .services-grid');
-    if (!grid) {
-      const firstH3 = page.querySelector('h3');
-      grid = firstH3 ? firstH3.parentElement?.parentElement : null;
-    }
+    const firstH3 = Array.from(page.querySelectorAll('h3')).find(h => /Zaplatanie z dojazdem/i.test(h.textContent || '')) || page.querySelector('h3');
+    const cardEl = firstH3 ? firstH3.closest('div') : page.querySelector('.service-card, .offer-card, .card');
+    let grid = cardEl ? cardEl.parentElement : page.querySelector('.offer-grid, .cards-grid, .services-grid');
     if (!grid) return;
 
     grid.innerHTML = items.map(it => {
@@ -3028,7 +3031,8 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
 
   window.ensureAdminOfferTab = function() {
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
-    const lockTab = document.getElementById('admTab-lock');
+    window.ensureAdminOfferTab?.();
+  const lockTab = document.getElementById('admTab-lock');
     if (tabsBar && !document.getElementById('admBtn-offer')) {
       const statsBtn = document.getElementById('admBtn-stats');
       const btnHtml = '<button type="button" id="admBtn-offer" class="btn-card btn-card-outline" onclick="switchAdmTab(\'offer\')" style="cursor:pointer;">✂️ Edytuj ofertę splotów</button>';
@@ -3074,4 +3078,6 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootOffer, { once: true });
   else bootOffer();
 })();
+
+
 
