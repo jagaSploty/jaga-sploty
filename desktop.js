@@ -226,7 +226,7 @@
           '<button type="button" onclick="renderDesktopFullAnalytics()" class="btn-card btn-card-outline" style="padding:5px 12px;font-size:12px;cursor:pointer;">🔄 Odśwież</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px;">' +
-          kpi('Dziś / Tydzień', dVisits + ' / ' + wVisits, 'Miesiąc: ' + mVisits + ' • Rok: ' + yVisits) +
+          '<div style="background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:10px;padding:10px 12px;text-align:left;font-size:12px;line-height:1.55;color:#C8BFB6;"><div style="color:#C59B48;font-weight:700;margin-bottom:3px;">📊 Liczba odwiedzin</div><div>Dziś: <strong style="color:#facc15;">' + dVisits + '</strong></div><div>Tydzień: <strong style="color:#facc15;">' + wVisits + '</strong></div><div>Miesiąc: <strong style="color:#facc15;">' + mVisits + '</strong></div><div>Rok: <strong style="color:#facc15;">' + yVisits + '</strong></div></div>' +
           kpi('Unikalne IP', all.length, 'Nowe: ' + newIps + ' • Powracające: ' + returningIps) +
           kpi('Wiele przeglądarek / IP', multiBr, 'Współdzielone lub różne urządzenia') +
           kpi('Bezpieczeństwo i Bany', banCnt, 'Spam: ' + spamCnt + ' • Zdarzeń: ' + secEventsCount) +
@@ -289,6 +289,7 @@
 
   window.addEventListener('load', () => setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 800));
 })();
+
 
 
 
