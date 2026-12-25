@@ -2782,10 +2782,10 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     const inContact = !!el.closest('#bookingForm, #page-kontakt, #page-zamowienia');
 
     if (inContact) {
-      if (oc.includes('sendemail') || /wyślij e-?mail/i.test(txt)) return logFormChannel('Formularz → E-mail');
-      if (oc.includes('sendsms') || /wyślij sms/i.test(txt)) return logFormChannel('Formularz → SMS');
-      if (el.type === 'submit' || /wyślij przez whatsapp/i.test(txt)) return logFormChannel('Formularz → WhatsApp');
-      if (/facebook/i.test(txt) || h.includes('facebook.com') || h.includes('fb.com') || oc.includes('facebook')) return logFormChannel('Formularz → Facebook');
+      if (oc.includes('sendemail') || /wyślij e-?mail/i.test(txt)) return logFormChannel('Formularz kontaktowy E-mail');
+      if (oc.includes('sendsms') || /wyślij sms/i.test(txt)) return logFormChannel('Formularz kontaktowy SMS');
+      if (el.type === 'submit' || /wyślij przez whatsapp/i.test(txt)) return logFormChannel('Formularz kontaktowy WhatsApp');
+      if (/facebook/i.test(txt) || h.includes('facebook.com') || h.includes('fb.com') || oc.includes('facebook')) return logFormChannel('Formularz kontaktowy Facebook');
     }
 
     if (h.includes('facebook.com') || h.includes('fb.com') || h.includes('m.me')) logFormChannel('Facebook');
