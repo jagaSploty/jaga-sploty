@@ -323,14 +323,16 @@ html.is-desktop #page-home.active .card-top-grid {
   display: grid !important;
   grid-template-columns: 1.15fr 0.85fr !important;
   gap: 36px !important;
-  align-items: center !important;
+  align-items: flex-start !important;
   width: 100% !important;
 }
 
 html.is-desktop #page-home.active .card-left-col {
   display: flex !important;
   flex-direction: column !important;
-  justify-content: center !important;
+  justify-content: flex-start !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
   width: 100% !important;
 }
 
