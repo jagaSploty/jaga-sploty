@@ -3453,3 +3453,111 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 };
 
 
+
+
+// === NOWA ZAKŁADKA "PANEL ADMINA" + PRZENIESIENIE ZDJĘĆ + UPUBLICZNIJ NA FB ===
+(function(){
+  if (window._jagaAdminHubV28) return;
+  window._jagaAdminHubV28 = true;
+
+  window.publishPhotoToFacebook = async function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph) return alert('Nie znaleziono danych zdjęcia.');
+    const descPart = (ph.description && ph.description.trim()) ? (ph.description.trim() + '\n\n') : '';
+    const postText = descPart + '✨ Jaga-Studio Splotów • Bielawa (58-260, dolnośląskie) • Wysyłka cała Polska\n📸 Zobacz więcej realizacji w albumie: https://jaga-sploty.pl';
+    try { await navigator.clipboard.writeText(postText); } catch (e) {}
+    const fbBase = 'https://facebook.com' + '/sharer/sharer.php?u=';
+    const shareUrl = fbBase + encodeURIComponent('https://jaga-sploty.pl') + '&quote=' + encodeURIComponent(postText);
+    const w = window.open(shareUrl, '_blank', 'noopener,noreferrer,width=640,height=680');
+    if (!w) setTimeout(() => { location.href = shareUrl; }, 1600);
+    const toast = document.createElement('div');
+    toast.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1877F2;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:700;z-index:2147483647;box-shadow:0 6px 20px rgba(0,0,0,0.6);text-align:center;max-width:92%;';
+    toast.innerText = '📋 Opis skopiowany! W oknie FB ustaw "Tylko ja" i wklej opis (Ctrl+V / Wklej).';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 6500);
+  };
+
+  window.injectFbButtonsInAdmin = function() {
+    const box = document.getElementById('adminPhotoGrid');
+    if (!box || typeof allPhotos === 'undefined') return;
+    const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
+    box.querySelectorAll('.admin-photo-card').forEach((card, idx) => {
+      const p = srt[idx];
+      if (!p || card.querySelector('.btn-fb-publish')) return;
+      const gridBtns = card.querySelector('div[style*="grid-template-columns"]');
+      if (gridBtns) {
+        gridBtns.insertAdjacentHTML('beforeend',
+          '<button type="button" class="btn-fb-publish" onclick="publishPhotoToFacebook(' + p.id + ')" style="grid-column:1/-1;padding:7px;background:#1877F2;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;margin-top:2px;">📢 Upublicznij na FB</button>'
+        );
+      }
+    });
+  };
+
+  window.ensureAdminHubTab = function() {
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    const photosTab = document.getElementById('admTab-photos');
+    if (!tabsBar || !photosTab) return;
+
+    if (!document.getElementById('admBtn-hub')) {
+      tabsBar.insertAdjacentHTML('afterbegin',
+        '<button type="button" id="admBtn-hub" class="btn-card btn-card-gold" onclick="switchAdmTab(\'hub\')" style="cursor:pointer;">🎛️ Panel Admina</button>'
+      );
+    }
+
+    if (!document.getElementById('admTab-hub')) {
+      const cardBtn = (tab, icon, title, desc) =>
+        '<button type="button" onclick="switchAdmTab(\'' + tab + '\')" style="text-align:left;background:#1e1916;border:1.5px solid #C59B48;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="font-size:24px;">' + icon + '</div>' +
+          '<strong style="color:#facc15;font-size:15px;">' + title + '</strong>' +
+          '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">' + desc + '</span>' +
+        '</button>';
+
+      photosTab.insertAdjacentHTML('beforebegin',
+        '<div id="admTab-hub" style="display:block;margin-top:18px;">' +
+          '<h3 style="color:#d4af37;margin-bottom:6px;">🎛️ Centrum Zarządzania (Panel Admina)</h3>' +
+          '<p style="font-size:13px;color:#C8BFB6;margin-bottom:16px;">Wybierz sekcję, którą chcesz zarządzać. Wszystkie zdjęcia znajdują się w zakładce „Zdjęcia i Albumy”.</p>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">' +
+            cardBtn('photos', '🖼️', 'Zdjęcia i Albumy', 'Dodawanie zdjęć, własne albumy, opisy oraz publikacja na Facebooku') +
+            cardBtn('offer', '✂️', 'Edytuj ofertę splotów', 'Edycja 3 kart systemowych, własne usługi i miniaturki') +
+            cardBtn('blacklist', '🚫', 'Czarna Lista / Anty-Spam', 'Blokady IP/ID oraz kwarantanna ukrytych opinii') +
+            cardBtn('lock', '⚙️', 'Ustawienia', 'Telefon, e-mail, złota ramka promocyjna oraz blokada strony') +
+            cardBtn('stats', '📊', 'Statystyki', 'Licznik odwiedzin, polubień oraz rejestr odwiedzających') +
+          '</div>' +
+        '</div>'
+      );
+    }
+  };
+
+  window.switchAdmTab = function(n) {
+    window.ensureAdminOfferTab?.();
+    window.ensureAdminStatsTab?.();
+    window.ensureAdminHubTab();
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].forEach(t => {
+      const el = document.getElementById('admTab-' + t);
+      if (el) el.style.display = (t === target ? 'block' : 'none');
+    });
+    window.syncAdminTabHighlight?.(target);
+    if (target === 'photos') { window.renderAdminPhotos?.(); window.renderCustomAlbumsManager?.(); window.injectFbButtonsInAdmin(); }
+    if (target === 'stats') window.loadAdminStats?.();
+    if (target === 'lock') window.buildFullSettingsTab?.();
+    if (target === 'offer') window.renderAdminOfferManager?.();
+  };
+
+  const _origRenderAdmPhotos28 = window.renderAdminPhotos;
+  window.renderAdminPhotos = function() {
+    _origRenderAdmPhotos28?.();
+    window.injectFbButtonsInAdmin();
+  };
+
+  setInterval(() => {
+    const panel = document.getElementById('adminPanelBox');
+    if (panel && panel.style.display !== 'none') {
+      if (!document.getElementById('admBtn-hub')) {
+        window.ensureAdminHubTab();
+        window.switchAdmTab('hub');
+      }
+      window.injectFbButtonsInAdmin();
+    }
+  }, 600);
+})();
