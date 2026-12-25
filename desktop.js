@@ -296,51 +296,16 @@
 
 
 
+
 // === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM NA LAPTOPIE + CZERWONY KCIUK BEZ RAMKI ===
 (function(){
-  if (window._jagaDesktopHeroLikeV34) return;
-  window._jagaDesktopHeroLikeV34 = true;
-
-  const st = document.createElement('style');
-  st.textContent = `
-    #likeSiteBtn, #likeSiteBtn.liked {
-      border: 1.5px solid #C59B48 !important;
-      background: rgba(30, 25, 22, 0.88) !important;
-      box-shadow: none !important;
-    }
-    #likeSiteBtn.liked #likeSiteIcon {
-      display: inline-block;
-      color: #ef4444 !important;
-      filter: sepia(1) saturate(9) hue-rotate(-50deg) brightness(1.05);
-      text-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
-    }
-    @media (min-width: 769px) {
-      .hero-right-col {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        gap: 10px !important;
-      }
-      .hero-top-actions-desktop {
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        gap: 12px !important;
-        width: 100% !important;
-        margin: 0 0 4px 0 !important;
-      }
-      .hero-top-actions-desktop > button {
-        width: auto !important;
-        min-width: 145px;
-      }
-    }
-  `;
-  document.head.appendChild(st);
+  if (window._jagaDesktopHeroLikeV35) return;
+  window._jagaDesktopHeroLikeV35 = true;
 
   const syncHeroLikeUi = () => {
     const likeBtn = document.getElementById('likeSiteBtn');
     const iconEl = document.getElementById('likeSiteIcon');
-    const heroImg = document.querySelector('#view-home img[src*="hero-sploty"]');
+    const heroImg = document.querySelector('#page-home img[src*="hero-sploty"], img[src*="hero-sploty"]');
     if (!likeBtn || !heroImg) return;
 
     const actionsRow = likeBtn.parentElement;
@@ -350,7 +315,7 @@
       iconEl.style.color = isLiked ? '#ef4444' : '';
     }
 
-    if (window.innerWidth >= 769 && actionsRow) {
+    if (document.documentElement.classList.contains('is-desktop') && actionsRow) {
       let rightCol = heroImg.closest('.hero-right-col');
       if (!rightCol) {
         rightCol = document.createElement('div');
@@ -362,17 +327,21 @@
         actionsRow.classList.add('hero-top-actions-desktop');
         rightCol.insertBefore(actionsRow, heroImg);
       }
+      const w = heroImg.offsetWidth || heroImg.getBoundingClientRect().width;
+      if (w > 120) {
+        rightCol.style.width = w + 'px';
+        actionsRow.style.width = w + 'px';
+      }
     }
   };
 
+  syncHeroLikeUi();
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { syncHeroLikeUi(); setTimeout(syncHeroLikeUi, 400); });
-  } else {
-    syncHeroLikeUi();
-    setTimeout(syncHeroLikeUi, 400);
+    document.addEventListener('DOMContentLoaded', syncHeroLikeUi);
   }
+  window.addEventListener('load', syncHeroLikeUi);
   window.addEventListener('resize', syncHeroLikeUi);
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#likeSiteBtn')) setTimeout(syncHeroLikeUi, 120);
+    if (e.target.closest('#likeSiteBtn')) setTimeout(syncHeroLikeUi, 100);
   });
 })();
