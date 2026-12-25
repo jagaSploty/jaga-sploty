@@ -2311,7 +2311,7 @@ window.syncTopBackButton = function(activePageId) {
     const had = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(id);
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => x.id === id) : null;
     await origLikePhoto?.(id);
-    if (!had && ph) window.recordVisitorActivity('👍 Polubił(a) zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + (ph.description ? ' – ' + ph.description.slice(0, 35) : '') + ')');
+    if (!had && ph) window.recordVisitorActivity('👍 Zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + ') [pid:' + ph.id + '|u:' + (ph.image_url || '') + ']');
   };
 
   const origLikeRev = window.likeReview;
@@ -2471,18 +2471,72 @@ window.syncTopBackButton = function(activePageId) {
     return dt.toLocaleDateString('pl-PL') + ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
   };
 
-  window._renderVisitorRow = (v, isNew) => {
+    window._renderVisitorRow = (v, isNew) => {
     const acts = Array.isArray(v.actions) ? v.actions : [];
-    const lastAct = acts.length ? acts[acts.length - 1].txt : 'Wejście na stronę';
-    const hist = acts.length ? acts.map(a => '<div style="padding:3px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(a.at || '') + '</span> – ' + escHtml(a.txt || '') + '</div>').join('') : '<em>Brak zdarzeń</em>';
-    const rep = v.visit_count > 1 ? '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + v.visit_count + 'x)</span>' : '<span style="background:rgba(34,197,94,0.18);border:1px solid #22c55e;color:#4ade80;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Nowa</span>';
-    return '<tr style="border-bottom:1px solid rgba(197,155,72,0.25);background:' + (isNew ? 'rgba(220,38,38,0.08)' : 'transparent') + ';">' +
-      '<td style="padding:10px 8px;white-space:nowrap;font-family:monospace;color:#facc15;font-weight:700;">' + escHtml(v.ip_address || v.client_id || '-') + '</td>' +
-      '<td style="padding:10px 8px;white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + '</td>' +
-      '<td style="padding:10px 8px;white-space:nowrap;color:#C8BFB6;font-size:12px;">' + fmtDate(v.last_seen) + '</td>' +
-      '<td style="padding:10px 8px;white-space:nowrap;color:#F9F6F0;">' + escHtml(v.country || '-') + '</td>' +
-      '<td style="padding:10px 8px;white-space:nowrap;color:#F9F6F0;">' + escHtml(v.city || '-') + '</td>' +
-      '<td style="padding:10px 8px;min-width:220px;font-size:12px;color:#ddd;"><details style="cursor:pointer;"><summary style="color:#C59B48;font-weight:700;">' + escHtml(lastAct) + ' (' + acts.length + ')</summary><div style="margin-top:6px;padding:8px;background:#141110;border:1px solid rgba(197,155,72,0.3);border-radius:6px;max-height:140px;overflow-y:auto;">' + hist + '</div></details></td>' +
+    const photos = Array.isArray(window.allPhotos) ? window.allPhotos : [];
+
+    const revItems = [];
+    const photoItems = [];
+    const contactItems = [];
+
+    acts.forEach(a => {
+      const rawTxt = String(a.txt || '');
+      const cleanTxt = rawTxt.replace(/\s*\[pid:[^\]]+\]/g, '').trim();
+      const timeStr = a.at ? ('<span style="color:#C59B48;">' + escHtml(a.at) + '</span> ') : '';
+
+      if (/zdjęcie/i.test(rawTxt)) {
+        // Weryfikacja czy zdjęcie nadal istnieje i nie zostało zamienione
+        const mPid = rawTxt.match(/\[pid:(\d+)\|u:([^\]]*)\]/);
+        let exists = true;
+        if (photos.length > 0) {
+          if (mPid) {
+            exists = photos.some(p => String(p.id) === mPid[1] && (!mPid[2] || p.image_url === mPid[2]));
+          } else {
+            const mLeg = cleanTxt.match(/Nr\s*(\d+)\s*\(([^)]+)\)/i);
+            if (mLeg) exists = photos.some(p => String(p.photo_number) === mLeg[1] && p.album_name === mLeg[2].trim());
+          }
+        }
+        if (exists) {
+          const shortPhoto = cleanTxt.replace(/^👍\s*Polubił\(a\)\s*zdjęcie\s*/i, '👍 ').replace(/^👍\s*Zdjęcie\s*/i, '👍 ');
+          photoItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(shortPhoto) + '</div>');
+        }
+      } else if (/opini|wątk/i.test(rawTxt)) {
+        revItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cleanTxt) + '</div>');
+      } else if (/kontakt z adminem/i.test(rawTxt)) {
+        const cLabel = cleanTxt.replace(/^📞\s*Kontakt z Adminem\s*/i, '').replace(/[()]/g, '') || 'Kontakt';
+        contactItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cLabel) + '</div>');
+      }
+    });
+
+    const cellStyle = 'padding:10px 9px;border-right:1px solid rgba(197,155,72,0.32);vertical-align:top;';
+    const rep = v.visit_count > 1
+      ? '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + v.visit_count + 'x)</span>'
+      : '<span style="background:rgba(34,197,94,0.18);border:1px solid #22c55e;color:#4ade80;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Nowa</span>';
+
+    const revCol = revItems.length
+      ? '<details style="cursor:pointer;"><summary style="color:#facc15;font-weight:700;">Wpisy (' + revItems.length + ')</summary><div style="margin-top:5px;max-height:120px;overflow-y:auto;">' + revItems.join('') + '</div></details>'
+      : '<span style="color:#666;">—</span>';
+
+    const photoCol = photoItems.length
+      ? '<details open style="cursor:pointer;"><summary style="color:#38bdf8;font-weight:700;">Zdjęcia (' + photoItems.length + ')</summary><div style="margin-top:5px;max-height:120px;overflow-y:auto;">' + photoItems.join('') + '</div></details>'
+      : '<span style="color:#666;">—</span>';
+
+    const cCount = Math.max(Number(v.contact_clicks || 0), contactItems.length);
+    const contactCol = cCount > 0
+      ? '<details style="cursor:pointer;"><summary style="color:#4ade80;font-weight:800;">📞 ' + cCount + 'x</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;">' + (contactItems.join('') || 'Kontakt') + '</div></details>'
+      : '<span style="color:#666;">0</span>';
+
+    return '<tr style="border-bottom:1px solid rgba(197,155,72,0.3);background:' + (isNew ? 'rgba(220,38,38,0.08)' : 'transparent') + ';">' +
+      '<td style="' + cellStyle + 'white-space:nowrap;font-family:monospace;color:#facc15;font-weight:700;">' + escHtml(v.ip_address || v.client_id || '-') + '</td>' +
+      '<td style="' + cellStyle + 'white-space:nowrap;font-weight:700;color:#F9F6F0;">' + (v.client_name ? escHtml(v.client_name) : '<span style="color:#777;">Gość</span>') + rep + '</td>' +
+      '<td style="' + cellStyle + 'white-space:nowrap;color:#C8BFB6;font-size:12px;">' + fmtDate(v.last_seen) + '</td>' +
+      '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.country || '-') + '</td>' +
+      '<td style="' + cellStyle + 'white-space:nowrap;color:#F9F6F0;">' + escHtml(v.city || '-') + '</td>' +
+      '<td style="' + cellStyle + 'min-width:170px;font-size:12px;color:#eee;">' + revCol + '</td>' +
+      '<td style="' + cellStyle + 'min-width:165px;font-size:12px;color:#eee;">' + photoCol + '</td>' +
+      '<td style="padding:10px 9px;min-width:120px;font-size:12px;vertical-align:top;">' + contactCol +
+        '<button type="button" onclick="deleteVisitorRow(' + v.id + ')" style="margin-top:6px;display:block;background:transparent;border:1px solid #7f1d1d;color:#f87171;border-radius:5px;padding:2px 7px;font-size:10px;cursor:pointer;">🗑️ Usuń</button>' +
+      '</td>' +
     '</tr>';
   };
   window._drawVisitBadges = drawVisitBadges;
@@ -2507,8 +2561,21 @@ window.syncTopBackButton = function(activePageId) {
       ? ((new Date(a.last_seen).getTime() || 0) - (new Date(b.last_seen).getTime() || 0)) * dir
       : String(a[col] || '').toLowerCase().localeCompare(String(b[col] || '').toLowerCase(), 'pl') * dir);
 
-    const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;cursor:pointer;white-space:nowrap;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
-    const thead = '<thead><tr style="background:#141110;">' + th('ip_address', 'IP') + th('client_name', 'Nazwa (z opinii)') + th('last_seen', 'Data i godzina') + th('country', 'Państwo') + th('city', 'Miasto') + '<th style="padding:10px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;">Zachowanie</th>' + th('contact_clicks', 'Kontakt') + '</tr></thead>';
+    if ((!window.allPhotos || !window.allPhotos.length) && typeof sb !== 'undefined') {
+      try { const { data: phRows } = await sb.from('photos').select('id, photo_number, album_name, image_url'); if (phRows) window.allPhotos = phRows; } catch (x) {}
+    }
+    const thS = 'padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
+    const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="' + thS + 'cursor:pointer;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
+    const thead = '<thead><tr style="background:#141110;">' +
+      th('ip_address', 'IP') +
+      th('client_name', 'Nazwa (z opinii)') +
+      th('last_seen', 'Data i godzina') +
+      th('country', 'Państwo') +
+      th('city', 'Miasto') +
+      '<th style="' + thS + '">Opinie i lajki opinii</th>' +
+      '<th style="' + thS + '">Lajki zdjęć (Album)</th>' +
+      '<th onclick="sortVisitorArchive(\'contact_clicks\')" style="padding:10px 9px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;white-space:nowrap;cursor:pointer;">Kontakt' + (col === 'contact_clicks' ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>' +
+    '</tr></thead>';
 
     mount.innerHTML =
       '<div style="background:#1e1916;border:1px solid ' + (newList.length ? '#ef4444' : 'rgba(197,155,72,0.4)') + ';border-radius:12px;padding:14px;margin-bottom:18px;">' +
@@ -2548,6 +2615,8 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
+
 
 
 
