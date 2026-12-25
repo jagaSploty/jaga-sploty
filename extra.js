@@ -3942,3 +3942,33 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   setInterval(cleanSubLogout, 250);
   window.addEventListener('load', cleanSubLogout);
 })();
+
+// === SYGNAŁ O ODWIEDZINACH NA NOWYM KAFELKU STATYSTYKI (V40) ===
+(function(){
+  if (window._jagaStatsHubTileV40) return;
+  window._jagaStatsHubTileV40 = true;
+
+  const syncNewStatsTileSignal = () => {
+    const oldPill = document.querySelector('#admBtn-stats .jaga-visit-pill, .jaga-visit-pill');
+    const cnt = oldPill ? (parseInt(oldPill.textContent.trim(), 10) || 0) : Number(window._unreadVisitsCount || 0);
+    window._unreadVisitsCount = cnt;
+
+    const hubBox = document.getElementById('admTab-hub');
+    if (!hubBox) return;
+
+    const tile = Array.from(hubBox.querySelectorAll('button')).find(b => /Statystyki/i.test(b.textContent || ''));
+    if (!tile) return;
+
+    tile.querySelectorAll('.jaga-hub-visit-pill').forEach(el => el.remove());
+    if (cnt > 0) {
+      const target = tile.querySelector('strong') || tile;
+      target.insertAdjacentHTML('beforeend',
+        ' <span class="jaga-hub-visit-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:8px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.85);">' + cnt + '</span>'
+      );
+    }
+  };
+
+  setInterval(syncNewStatsTileSignal, 600);
+  window.addEventListener('load', () => setTimeout(syncNewStatsTileSignal, 800));
+  window.addEventListener('hashchange', () => setTimeout(syncNewStatsTileSignal, 300));
+})();
