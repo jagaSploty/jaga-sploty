@@ -1837,7 +1837,7 @@ window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_
   if (!el) return;
   const custom = (txt && txt.trim()) ? txt.trim() : '';
   if (custom.length > 0) {
-    el.style.setProperty('animation', 'jagaBonusFlash 0.9s ease-in-out infinite', 'important');
+    el.style.removeProperty('animation');
     const inner = el.querySelector('.badge-scroll-inner');
     if (inner) {
       inner.style.setProperty('animation', 'jagaMarqueeFromFull 24s linear infinite', 'important');
