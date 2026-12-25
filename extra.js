@@ -1,5 +1,4 @@
-﻿window.renderReplyLikeBtn = function(revId, mIdx, likesVal) {
-  let lr = [];
+﻿
   try { lr = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
   const isRepLiked = lr.includes(revId + ':' + mIdx);
   const repLikes = Math.max(0, Number(likesVal || 0));
@@ -2122,6 +2121,11 @@ window.syncTopBackButton = function(activePageId) {
     if(!id || busy.has(id) || typeof sb === 'undefined') return;
     const r = (window._allReviews || []).find(x => Number(x.id) === id);
     if(!r) return;
+    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').map(Number);
+    const myCid = window.getJagaClientId?.() || '';
+    if (myIds.includes(id) || (myCid && r.client_id && r.client_id === myCid)) {
+      return alert('Nie możesz polubić własnej opinii.');
+    }
     busy.add(id);
     try {
       let l = [];
@@ -3378,32 +3382,70 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   else window.initHeroShareAndLike();
 })();
 
-window.likeReplyMessage = async function(revId, msgIdx) {
-  if (typeof sb === 'undefined') return;
-  const rev = (window._allReviews || []).find(x => Number(x.id) === Number(revId));
+window.renderReplyLikeBtn = function(revId, mIdx, likesVal) {
+  let lr = [];
+  try { lr = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
+  const isRepLiked = lr.includes(Number(revId) + ':' + Number(mIdx));
+  const repLikes = Math.max(0, Number(likesVal || 0));
+  const col = isRepLiked ? '#d97706' : '#8a827a';
+  const txtCol = isRepLiked ? '#d97706' : '#5C524B';
+  const svg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="' + col + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  return '<button type="button" data-rep-like="' + revId + ':' + mIdx + '" onfocus="this.blur()" onclick="event.preventDefault();event.stopPropagation();likeReplyMessage(' + revId + ',' + mIdx + ', this)" style="margin-left:10px;background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:2px 5px;cursor:pointer;font-weight:700;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;color:' + txtCol + ';">' + svg + '<span>' + repLikes + '</span></button>';
+};
+
+const _replyLikeBusy = new Set();
+window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
+  const rId = Number(revId), idx = Number(msgIdx);
+  const key = rId + ':' + idx;
+  if (!rId || _replyLikeBusy.has(key) || typeof sb === 'undefined') return;
+
+  const rev = (window._allReviews || []).find(x => Number(x.id) === rId);
   if (!rev) return;
   const thread = parseReviewThread(rev.admin_reply);
-  const item = thread[msgIdx];
+  const item = thread[idx];
   if (!item) return;
 
-  const key = revId + ':' + msgIdx;
-  let likedList = [];
-  try { likedList = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
-  const had = likedList.includes(key);
-  const delta = had ? -1 : 1;
+  // Blokada polubienia własnej odpowiedzi (klientki lub zalogowanego Admina)
+  const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').map(Number);
+  const myCid = window.getJagaClientId?.() || '';
+  const isMyReview = myIds.includes(rId) || (myCid && rev.client_id && rev.client_id === myCid);
+  const isAdmNow = document.documentElement.classList.contains('jaga-adm-ok') && Object.keys(localStorage).some(k => k.includes('auth-token'));
 
-  if (had) {
-    likedList = likedList.filter(k => k !== key);
-    item.likes = Math.max(0, Number(item.likes || 0) - 1);
-  } else {
-    likedList.push(key);
-    item.likes = Number(item.likes || 0) + 1;
+  if ((item.role === 'client' && isMyReview) || (item.role === 'admin' && isAdmNow)) {
+    return alert('Nie możesz polubić własnej odpowiedzi.');
   }
-  localStorage.setItem('jaga_liked_replies', JSON.stringify(likedList));
-  rev.admin_reply = JSON.stringify(thread);
-  if (typeof window.loadReviews === 'function') await window.loadReviews();
 
-  const { data: updatedRaw, error } = await sb.rpc('jaga_like_reply', { p_rev_id: Number(revId), p_msg_idx: Number(msgIdx), p_delta: delta });
-  if (!error && updatedRaw) rev.admin_reply = updatedRaw;
-  if (!error && !had) window.recordVisitorActivity?.('👍 Polubił(a) odpowiedź w wątku opinii (' + rev.author_name + ')');
+  _replyLikeBusy.add(key);
+  try {
+    let likedList = [];
+    try { likedList = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
+    const had = likedList.includes(key);
+    const delta = had ? -1 : 1;
+    const nextLikes = Math.max(0, Number(item.likes || 0) + delta);
+
+    if (had) likedList = likedList.filter(k => k !== key);
+    else likedList.push(key);
+    localStorage.setItem('jaga_liked_replies', JSON.stringify(likedList));
+
+    item.likes = nextLikes;
+    rev.admin_reply = JSON.stringify(thread);
+
+    // Aktualizacja wizualna samego przycisku na miejscu (ZERO skoku strony do góry!)
+    const targetBtn = btnEl || document.querySelector('button[data-rep-like="' + key + '"]');
+    if (targetBtn) {
+      const nowLiked = !had;
+      targetBtn.style.color = nowLiked ? '#d97706' : '#5C524B';
+      const svgPath = targetBtn.querySelector('svg');
+      if (svgPath) svgPath.setAttribute('fill', nowLiked ? '#d97706' : '#8a827a');
+      const cntSpan = targetBtn.querySelector('span');
+      if (cntSpan) cntSpan.textContent = String(nextLikes);
+    }
+
+    const { data: updatedRaw, error } = await sb.rpc('jaga_like_reply', { p_rev_id: rId, p_msg_idx: idx, p_delta: delta });
+    if (!error && updatedRaw) rev.admin_reply = updatedRaw;
+    if (!error && !had) window.recordVisitorActivity?.('👍 Polubił(a) odpowiedź w wątku opinii (' + rev.author_name + ')');
+  } finally {
+    setTimeout(() => _replyLikeBusy.delete(key), 450);
+  }
 };
+
