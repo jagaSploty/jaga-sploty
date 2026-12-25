@@ -3270,5 +3270,95 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   };
 })();
 
+// === PRZYCISKI UDOSTĘPNIJ I POLUB POD RAMKĄ ZE ZDJĘCIEM NA STRONIE GŁÓWNEJ ===
+(function(){
+  if (window._jagaHeroShareLikeV26) return;
+  window._jagaHeroShareLikeV26 = true;
 
+  window.initHeroShareAndLike = async function() {
+    const heroBox = document.querySelector('#page-home .hero-image-box');
+    if (!heroBox || document.getElementById('jagaHeroSocialBar') || typeof sb === 'undefined') return;
+
+    const barHtml =
+      '<div id="jagaHeroSocialBar" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:12px;">' +
+        '<button type="button" onclick="shareWholeApp()" style="flex:1;max-width:190px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:10px;background:rgba(255,255,255,0.05);border:1.5px solid #C59B48;color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;">' +
+          '<span>📤</span><span>Udostępnij</span>' +
+        '</button>' +
+        '<button type="button" id="btnLikeWholeSite" onclick="toggleWholeSiteLike()" style="flex:1;max-width:190px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:10px;background:rgba(197,155,72,0.16);border:1.5px solid #C59B48;color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s;">' +
+          '<span id="siteLikeHeart" style="font-size:15px;">🤍</span>' +
+          '<span id="siteLikeLabel">Polub</span>' +
+          '<strong id="siteLikeCount" style="color:#facc15;font-size:14px;">0</strong>' +
+        '</button>' +
+      '</div>';
+
+    heroBox.insertAdjacentHTML('afterend', barHtml);
+    window._syncSiteLikeVisual();
+
+    try {
+      const { data } = await sb.from('site_settings').select('site_likes').eq('id', 1).maybeSingle();
+      const cntEl = document.getElementById('siteLikeCount');
+      if (cntEl) cntEl.textContent = String(Number(data?.site_likes || 0));
+    } catch (x) {}
+  };
+
+  window._syncSiteLikeVisual = function() {
+    const liked = localStorage.getItem('jaga_site_liked') === '1';
+    const btn = document.getElementById('btnLikeWholeSite');
+    const heart = document.getElementById('siteLikeHeart');
+    const lbl = document.getElementById('siteLikeLabel');
+    if (!btn) return;
+    if (heart) heart.textContent = liked ? '❤️' : '🤍';
+    if (lbl) lbl.textContent = liked ? 'Polubiono' : 'Polub';
+    btn.style.background = liked ? 'rgba(220,38,38,0.25)' : 'rgba(197,155,72,0.16)';
+    btn.style.borderColor = liked ? '#ef4444' : '#C59B48';
+  };
+
+  let likeBusy = false;
+  window.toggleWholeSiteLike = async function() {
+    if (likeBusy || typeof sb === 'undefined') return;
+    likeBusy = true;
+    const cntEl = document.getElementById('siteLikeCount');
+    const wasLiked = localStorage.getItem('jaga_site_liked') === '1';
+    const delta = wasLiked ? -1 : 1;
+    const curVal = Number(cntEl?.textContent || 0) || 0;
+
+    localStorage.setItem('jaga_site_liked', wasLiked ? '0' : '1');
+    if (cntEl) cntEl.textContent = String(Math.max(0, curVal + delta));
+    window._syncSiteLikeVisual();
+
+    try {
+      const { data, error } = await sb.rpc('jaga_toggle_site_like', { p_delta: delta });
+      if (!error && cntEl && typeof data === 'number') cntEl.textContent = String(data);
+      if (!wasLiked) window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
+    } finally {
+      setTimeout(() => { likeBusy = false; }, 300);
+    }
+  };
+
+  window.shareWholeApp = async function() {
+    const url = location.origin + location.pathname;
+    window.recordVisitorActivity?.('📤 Udostępnił(a) aplikację');
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Jaga-Studio Splotów – Bielawa',
+          text: 'Warkocze, afro loki, stylizacje z dojazdem i wysyłką całą Polskę! Zobacz aplikację:',
+          url: url
+        });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      alert('Skopiowano link do aplikacji! Możesz go teraz wysłać znajomym:\n' + url);
+    } catch (e) {
+      prompt('Skopiuj link do aplikacji:', url);
+    }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.initHeroShareAndLike, { once: true });
+  else window.initHeroShareAndLike();
+})();
 
