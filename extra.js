@@ -2538,7 +2538,7 @@ window.syncTopBackButton = function(activePageId) {
       return Number.isNaN(d) ? 0 : d;
     };
 
-    acts.forEach(a => {
+    acts.slice().reverse().forEach(a => {
       const rawTxt = String(a.txt || '');
       const cleanTxt = rawTxt.replace(/\s*\[pid:[^\]]+\]/g, '').trim();
       const timeStr = a.at ? ('<span style="color:#C59B48;">' + escHtml(a.at) + '</span> ') : '';

@@ -187,7 +187,7 @@
       const d = v.device_info || {};
       const pages = Array.isArray(v.pages_visited) ? v.pages_visited : [];
       const pathListHtml = pages.length
-        ? pages.map(p => '<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(p.at || '') + '</span> – ' + escHtml(p.page || '') + '</div>').join('')
+        ? pages.slice().reverse().map(p => '<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(p.at || '') + '</span> – ' + escHtml(p.page || '') + '</div>').join('')
         : '<em>Brak zarejestrowanej ścieżki</em>';
       const sec = Number(v.active_seconds || 0);
       const tStr = sec < 60 ? (sec + ' sek.') : (Math.round(sec / 60) + ' min');
