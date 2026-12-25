@@ -173,5 +173,15 @@
     await origStats?.();
     window._injectDesktopAnalyticsBtn?.();
   };
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#admBtn-stats')) {
+      setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 150);
+      setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 600);
+    }
+  }, true);
+
+  window.addEventListener('load', () => setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 800));
 })();
+
 
