@@ -2875,9 +2875,15 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   window.renderOfferCardsOnPage = function(items) {
     const page = document.getElementById('page-oferta');
     if (!page) return;
-    const firstH3 = Array.from(page.querySelectorAll('h3')).find(h => /Zaplatanie z dojazdem/i.test(h.textContent || '')) || page.querySelector('h3');
-    const cardEl = firstH3 ? firstH3.closest('div') : page.querySelector('.service-card, .offer-card, .card');
-    let grid = cardEl ? cardEl.parentElement : page.querySelector('.offer-grid, .cards-grid, .services-grid');
+    let grid = page.querySelector('.offer-grid, .cards-grid, .services-grid');
+    if (!grid) {
+      const h3s = Array.from(page.querySelectorAll('h3'));
+      if (h3s.length >= 2) {
+        let p = h3s[0].parentElement;
+        while (p && p !== page && !p.contains(h3s[1])) p = p.parentElement;
+        if (p && p !== page) grid = p;
+      }
+    }
     if (!grid) return;
 
     grid.innerHTML = items.map(it => {
@@ -3052,7 +3058,6 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
 
   window.ensureAdminOfferTab = function() {
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
-    window.ensureAdminOfferTab?.();
   const lockTab = document.getElementById('admTab-lock');
     if (tabsBar && !document.getElementById('admBtn-offer')) {
       const statsBtn = document.getElementById('admBtn-stats');
@@ -3083,22 +3088,25 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     }
   };
 
-  const prevSwitch = window.switchAdmTab;
-  window.switchAdmTab = function(n) {
-    window.ensureAdminOfferTab();
-    if (typeof prevSwitch === 'function') prevSwitch(n);
+    window.switchAdmTab = function(n) {
+    window.ensureAdminOfferTab?.();
+    window.ensureAdminStatsTab?.();
     ['photos', 'blacklist', 'lock', 'stats', 'offer'].forEach(t => {
       const el = document.getElementById('admTab-' + t);
       if (el) el.style.display = (t === n ? 'block' : 'none');
     });
     if (typeof window.syncAdminTabHighlight === 'function') window.syncAdminTabHighlight(n);
-    if (n === 'offer') window.renderAdminOfferManager();
+    if (n === 'stats' && typeof window.loadAdminStats === 'function') window.loadAdminStats();
+    if (n === 'lock' && typeof window.buildFullSettingsTab === 'function') window.buildFullSettingsTab();
+    if (n === 'offer' && typeof window.renderAdminOfferManager === 'function') window.renderAdminOfferManager();
   };
 
   const bootOffer = () => { window.ensureAdminOfferTab(); window.loadOfferItemsFromDb(); }; window.addEventListener('hashchange', () => { if (location.hash === '#oferta') window.loadOfferItemsFromDb(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootOffer, { once: true });
   else bootOffer();
 })();
+
+
 
 
 
