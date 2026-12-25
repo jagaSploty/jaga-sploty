@@ -3821,3 +3821,58 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
   };
 })();
+
+// === PRZYWRÓCENIE KAFELKA WYLOGUJ + 2-STOPNIOWE COFANIE NA TELEFONIE W ADMINIE ===
+(function(){
+  if (window._jagaAdminMobileBackV34) return;
+  window._jagaAdminMobileBackV34 = true;
+
+  const ensureLogoutCardInHub = () => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (!hubBox) return;
+    const grid = hubBox.querySelector('div[style*="grid-template-columns"]');
+    if (grid && !grid.querySelector('.jaga-hub-logout-btn')) {
+      grid.insertAdjacentHTML('beforeend',
+        '<button type="button" class="jaga-hub-logout-btn" onclick="adminLogout()" style="text-align:left;background:#261414;border:1.5px solid #ef4444;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="font-size:24px;">🚪</div>' +
+          '<strong style="color:#fca5a5;font-size:15px;">Wyloguj</strong>' +
+          '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">Bezpieczne wylogowanie z panelu administratora</span>' +
+        '</button>'
+      );
+    }
+  };
+
+  const _origNavV34 = window.renderDynamicAdminNav;
+  window.renderDynamicAdminNav = function(activeTab) {
+    if (typeof _origNavV34 === 'function') _origNavV34(activeTab);
+    ensureLogoutCardInHub();
+  };
+
+  const _origSwitchV34 = window.switchAdmTab;
+  window.switchAdmTab = function(n, fromPop) {
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    if (!fromPop && target !== 'hub') {
+      try {
+        if (!history.state || history.state.jagaAdmSub !== target) {
+          history.pushState({ jagaAdmSub: target }, '', '#admin');
+        }
+      } catch (e) {}
+    }
+    if (typeof _origSwitchV34 === 'function') _origSwitchV34(target, true);
+    ensureLogoutCardInHub();
+  };
+
+  window.addEventListener('popstate', function(e) {
+    const admPage = document.getElementById('page-admin');
+    const isAdmOpen = admPage && admPage.classList.contains('active');
+    if (isAdmOpen && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') {
+      e.stopImmediatePropagation();
+      window.switchAdmTab('hub', true);
+    }
+  }, true);
+
+  setInterval(() => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (hubBox && hubBox.style.display !== 'none') ensureLogoutCardInHub();
+  }, 800);
+})();
