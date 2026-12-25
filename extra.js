@@ -2700,11 +2700,52 @@ window.syncTopBackButton = function(activePageId) {
         }
       });
     };
+    const pinDocksOnScroll = () => {
+      const headerEl = document.querySelector('header');
+      const topOffset = headerEl ? Math.round(headerEl.getBoundingClientRect().bottom) : 70;
+
+      document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+        const dock = wrap.querySelector('.jaga-sticky-dock');
+        let spacer = wrap.querySelector('.jaga-dock-spacer');
+        if (!dock) return;
+        if (!spacer) {
+          spacer = document.createElement('div');
+          spacer.className = 'jaga-dock-spacer';
+          dock.parentNode.insertBefore(spacer, dock);
+        }
+
+        const wRect = wrap.getBoundingClientRect();
+        const dHeight = dock.offsetHeight || 46;
+        const shouldPin = (wRect.width > 0) && (wRect.top < topOffset) && (wRect.bottom > topOffset + dHeight + 36);
+
+        if (shouldPin) {
+          spacer.style.height = dHeight + 'px';
+          dock.style.position = 'fixed';
+          dock.style.top = topOffset + 'px';
+          dock.style.left = Math.round(wRect.left) + 'px';
+          dock.style.width = Math.round(wRect.width) + 'px';
+          dock.style.zIndex = '990';
+        } else {
+          spacer.style.height = '0px';
+          dock.style.position = 'static';
+          dock.style.top = '';
+          dock.style.left = '';
+          dock.style.width = '100%';
+          dock.style.zIndex = '950';
+        }
+      });
+    };
+
     syncAllTables();
-    setTimeout(syncAllTables, 150);
+    pinDocksOnScroll();
+    setTimeout(() => { syncAllTables(); pinDocksOnScroll(); }, 150);
+
     window.removeEventListener('resize', window._jagaSyncStickyTables);
-    window._jagaSyncStickyTables = syncAllTables;
-    window.addEventListener('resize', syncAllTables);
+    window.removeEventListener('scroll', window._jagaPinStickyDocks);
+    window._jagaSyncStickyTables = () => { syncAllTables(); pinDocksOnScroll(); };
+    window._jagaPinStickyDocks = pinDocksOnScroll;
+    window.addEventListener('resize', window._jagaSyncStickyTables);
+    window.addEventListener('scroll', pinDocksOnScroll, { passive: true });
     window._drawVisitBadges?.(newList.length);
   };
 
@@ -2731,6 +2772,7 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
 
 
 
