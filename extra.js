@@ -2703,9 +2703,10 @@ window.syncTopBackButton = function(activePageId) {
     const pinDocksOnScroll = () => {
       const headerEl = document.querySelector('header');
       const adminPage = document.getElementById('page-admin');
-      const hBot = headerEl ? Math.round(headerEl.getBoundingClientRect().bottom) : 70;
-      const pTop = (adminPage && adminPage.scrollTop > 0) ? Math.round(adminPage.getBoundingClientRect().top) : 0;
-      const topOffset = Math.max(hBot, pTop, 68);
+      const hRect = headerEl ? headerEl.getBoundingClientRect() : null;
+      const hBot = (hRect && hRect.bottom > 0 && hRect.top >= -5) ? Math.round(hRect.bottom) : 0;
+      const pTop = adminPage ? Math.max(0, Math.round(adminPage.getBoundingClientRect().top)) : 0;
+      const topOffset = Math.max(hBot, pTop);
 
       document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
         const dock = wrap.querySelector('.jaga-sticky-dock');
@@ -2775,6 +2776,7 @@ window.syncTopBackButton = function(activePageId) {
 })();
 
 window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+
 
 
 
