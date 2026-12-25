@@ -93,6 +93,58 @@
     ]);
     if (error) { mount.innerHTML = '<p style="color:#f87171;">Błąd: ' + escHtml(error.message) + '</p>'; return; }
 
+      const PL_CITY_INDEX = {
+    'bielawa': { code: '58-260', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'pieszyce': { code: '58-250', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'dzierzoniow': { code: '58-200', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'dzierżoniów': { code: '58-200', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'pilawa gorna': { code: '58-240', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'piława górna': { code: '58-240', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'niemcza': { code: '58-230', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'lagiewniki': { code: '58-210', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'łagiewniki': { code: '58-210', region: 'dolnośląskie (pow. dzierżoniowski)' },
+    'walbrzych': { code: '58-300', region: 'dolnośląskie (pow. wałbrzyski)' },
+    'wałbrzych': { code: '58-300', region: 'dolnośląskie (pow. wałbrzyski)' },
+    'swidnica': { code: '58-100', region: 'dolnośląskie (pow. świdnicki)' },
+    'świdnica': { code: '58-100', region: 'dolnośląskie (pow. świdnicki)' },
+    'klodzko': { code: '57-300', region: 'dolnośląskie (pow. kłodzki)' },
+    'kłodzko': { code: '57-300', region: 'dolnośląskie (pow. kłodzki)' },
+    'nowa ruda': { code: '57-400', region: 'dolnośląskie (pow. kłodzki)' },
+    'zabkowice slaskie': { code: '57-200', region: 'dolnośląskie (pow. ząbkowicki)' },
+    'ząbkowice śląskie': { code: '57-200', region: 'dolnośląskie (pow. ząbkowicki)' },
+    'jelenia gora': { code: '58-500', region: 'dolnośląskie (pow. jeleniogórski)' },
+    'jelenia góra': { code: '58-500', region: 'dolnośląskie (pow. jeleniogórski)' },
+    'wroclaw': { code: '50-001', region: 'dolnośląskie (Wrocław)' },
+    'wrocław': { code: '50-001', region: 'dolnośląskie (Wrocław)' },
+    'legnica': { code: '59-220', region: 'dolnośląskie (pow. legnicki)' }
+  };
+
+  const compareGeoLocation = (cityRaw, regionRaw, postalRaw) => {
+    const cClean = String(cityRaw || '').trim();
+    const pClean = String(postalRaw || '').trim();
+    const rClean = String(regionRaw || '').trim();
+    const ref = PL_CITY_INDEX[cClean.toLowerCase()];
+    if (!ref) {
+      return {
+        city: cClean || 'Nieznane',
+        ispCode: pClean || '-',
+        realCode: pClean || '-',
+        region: rClean || '-',
+        mismatch: false,
+        note: 'Brak wzorca lokalnego'
+      };
+    }
+    const prefixMatch = pClean && pClean.slice(0, 4) === ref.code.slice(0, 4);
+    const mismatch = !!(pClean && !prefixMatch);
+    return {
+      city: cClean,
+      ispCode: pClean || '-',
+      realCode: ref.code,
+      region: ref.region,
+      mismatch,
+      note: mismatch ? ('Węzeł ISP (' + pClean + ') ≠ miasto (' + ref.code + ')') : ('Zgodne (' + ref.code + ')')
+    };
+  };
     const all = logs || [], now = Date.now(), dayMs = 86400000;
     let dVisits = 0, wVisits = 0, mVisits = 0, yVisits = 0, newIps = 0, returningIps = 0;
     const ipBrowsers = new Map(), hoursCount = new Array(24).fill(0), tabCounts = new Map();
@@ -145,8 +197,12 @@
       const ipCell = '<details style="cursor:pointer;"><summary style="color:#facc15;font-family:monospace;font-weight:700;">' + escHtml(v.ip_address || '-') + vpnTag + '</summary>' +
         '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + '</div></details>';
 
-      const geoCell = '<details style="cursor:pointer;"><summary style="color:#F9F6F0;font-weight:700;">' + escHtml(v.city || '-') + ' (' + escHtml(v.country || '-') + ')</summary>' +
-        '<div style="margin-top:4px;color:#C8BFB6;font-size:11px;">Woj./Region: ' + escHtml(v.region || '-') + '<br>Kod pocztowy: ' + escHtml(v.postal_code || '-') + '</div></details>';
+      const gCmp = compareGeoLocation(v.city, v.region, v.postal_code);
+      const geoBadge = gCmp.mismatch
+        ? '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;" title="' + escHtml(gCmp.note) + '">⚠️ ISP: ' + escHtml(gCmp.ispCode) + ' → ' + escHtml(gCmp.realCode) + '</span>'
+        : '<span style="color:#4ade80;font-size:10px;margin-left:4px;">✓ ' + escHtml(gCmp.realCode) + '</span>';
+      const geoCell = '<details style="cursor:pointer;"><summary style="color:#F9F6F0;font-weight:700;">' + escHtml(gCmp.city) + geoBadge + '</summary>' +
+        '<div style="margin-top:4px;color:#C8BFB6;font-size:11px;">Kraj: ' + escHtml(v.country || '-') + '<br>Region/Powiat: ' + escHtml(gCmp.region) + '<br>Kod z bazy IP: <strong>' + escHtml(gCmp.ispCode) + '</strong><br>Właściwy kod miasta: <strong style="color:#4ade80;">' + escHtml(gCmp.realCode) + '</strong></div></details>';
 
       const devCell = '<details style="cursor:pointer;"><summary style="color:#F9F6F0;font-weight:700;">' + escHtml(d.type || '-') + ' • ' + escHtml(d.os || '-') + '</summary>' +
         '<div style="margin-top:4px;color:#bbb;font-size:11px;">Przeglądarka: ' + escHtml(d.browser || '-') + '<br>Ekran: ' + escHtml(d.screen || '-') + ' | Okno: ' + escHtml(d.viewport || '-') + '<br>Język: ' + escHtml(d.lang || '-') + ' | ' + (d.touch ? 'Dotyk' : 'Mysz') + '</div></details>';
@@ -179,6 +235,39 @@
           '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;"><div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">⏰ Godziny największej aktywności (00–23)</div><div style="display:flex;gap:3px;align-items:flex-end;">' + hoursHtml + '</div></div>' +
           '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;"><div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">🧭 Najczęstsze zakładki</div>' + tabsHtml + '</div>' +
         '</div>' +
+        '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;margin-bottom:16px;">' +
+          '<div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">📍 Analiza porównawcza: Miasta, Regiony i Kody pocztowe (Węzeł IP vs Miasto)</div>' +
+          (() => {
+            const cityStats = new Map();
+            all.forEach(v => {
+              const g = compareGeoLocation(v.city, v.region, v.postal_code);
+              const k = g.city + '|' + g.realCode;
+              const cur = cityStats.get(k) || { city: g.city, realCode: g.realCode, ispCodes: new Set(), region: g.region, visits: 0, ips: 0, mismatch: false };
+              cur.visits += Math.max(1, Number(v.visit_count || 1));
+              cur.ips += 1;
+              if (g.ispCode && g.ispCode !== '-') cur.ispCodes.add(g.ispCode);
+              if (g.mismatch) cur.mismatch = true;
+              cityStats.set(k, cur);
+            });
+            const list = Array.from(cityStats.values()).sort((a, b) => b.visits - a.visits);
+            if (!list.length) return '<p style="color:#8a827a;font-size:12px;">Brak danych lokalizacji.</p>';
+            const totV = Math.max(1, list.reduce((s, x) => s + x.visits, 0));
+            return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">' +
+              list.map(c => {
+                const pct = Math.round((c.visits / totV) * 100);
+                const ispArr = Array.from(c.ispCodes).join(', ') || '-';
+                const statusTxt = c.mismatch
+                  ? '<span style="color:#facc15;">⚠️ IP podaje: ' + escHtml(ispArr) + ' (właściwy: ' + escHtml(c.realCode) + ')</span>'
+                  : '<span style="color:#4ade80;">✅ Kod zgodny: ' + escHtml(c.realCode) + '</span>';
+                return '<div style="background:#1e1916;border:1px solid rgba(197,155,72,0.3);border-radius:8px;padding:9px 11px;font-size:12px;">' +
+                  '<div style="display:flex;justify-content:space-between;font-weight:700;color:#F9F6F0;"><span>' + escHtml(c.city) + '</span><span style="color:#facc15;">' + c.visits + ' wizyt (' + pct + '%)</span></div>' +
+                  '<div style="font-size:11px;color:#aaa;margin:2px 0;">' + escHtml(c.region) + ' • Unikalnych IP: ' + c.ips + '</div>' +
+                  '<div style="font-size:11px;">' + statusTxt + '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>';
+          })() +
+        '</div>' +
         '<div style="overflow-x:auto;border:1px solid rgba(197,155,72,0.4);border-radius:8px;">' +
           '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#141110;"><th style="' + thS + 'text-align:center;">Lp.</th><th style="' + thS + '">IP / ISP / ASN / VPN</th><th style="' + thS + '">Kraj / Woj. / Kod / Miasto</th><th style="' + thS + '">Urządzenie / OS / Przeglądarka</th><th style="padding:7px 8px;text-align:left;color:#C59B48;border-bottom:2px solid #C59B48;font-size:12px;">Czas aktywny i kolejność zakładek</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
         '</div>' +
@@ -200,6 +289,7 @@
 
   window.addEventListener('load', () => setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 800));
 })();
+
 
 
 
