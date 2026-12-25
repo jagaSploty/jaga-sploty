@@ -2527,11 +2527,24 @@ window.syncTopBackButton = function(activePageId) {
     const revItems = [];
     const photoItems = [];
     const contactItems = [];
+    const seenCut = Number(window._visitsSeenTs || 0);
+    const parseActTs = (rawAt) => {
+      const s = String(rawAt || '').trim();
+      let m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s]+(\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+      m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+      const d = Date.parse(s);
+      return Number.isNaN(d) ? 0 : d;
+    };
 
     acts.forEach(a => {
       const rawTxt = String(a.txt || '');
       const cleanTxt = rawTxt.replace(/\s*\[pid:[^\]]+\]/g, '').trim();
       const timeStr = a.at ? ('<span style="color:#C59B48;">' + escHtml(a.at) + '</span> ') : '';
+      const actTs = parseActTs(a.at);
+
+      if (isNew && seenCut > 0 && (!actTs || actTs <= seenCut)) return;
 
       if (/zdjęcie/i.test(rawTxt)) {
         // Weryfikacja czy zdjęcie nadal istnieje i nie zostało zamienione
