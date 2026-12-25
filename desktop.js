@@ -133,16 +133,33 @@
     const tdS = 'padding:8px;border-right:1px solid rgba(197,155,72,0.25);vertical-align:top;font-size:12px;';
     const rowsHtml = all.map((v, i) => {
       const d = v.device_info || {};
-      const pathStr = (Array.isArray(v.pages_visited) ? v.pages_visited : []).map(p => p.page).filter(Boolean).join(' → ') || 'Brak ścieżki';
+      const pages = Array.isArray(v.pages_visited) ? v.pages_visited : [];
+      const pathListHtml = pages.length
+        ? pages.map(p => '<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(p.at || '') + '</span> – ' + escHtml(p.page || '') + '</div>').join('')
+        : '<em>Brak zarejestrowanej ścieżki</em>';
       const sec = Number(v.active_seconds || 0);
       const tStr = sec < 60 ? (sec + ' sek.') : (Math.round(sec / 60) + ' min');
       const vpnTag = v.is_vpn ? '<span style="background:#991b1b;color:#fecaca;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:4px;">VPN/Proxy</span>' : '';
+      const lpNum = i + 1;
+
+      const ipCell = '<details style="cursor:pointer;"><summary style="color:#facc15;font-family:monospace;font-weight:700;">' + escHtml(v.ip_address || '-') + vpnTag + '</summary>' +
+        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + '</div></details>';
+
+      const geoCell = '<details style="cursor:pointer;"><summary style="color:#F9F6F0;font-weight:700;">' + escHtml(v.city || '-') + ' (' + escHtml(v.country || '-') + ')</summary>' +
+        '<div style="margin-top:4px;color:#C8BFB6;font-size:11px;">Woj./Region: ' + escHtml(v.region || '-') + '<br>Kod pocztowy: ' + escHtml(v.postal_code || '-') + '</div></details>';
+
+      const devCell = '<details style="cursor:pointer;"><summary style="color:#F9F6F0;font-weight:700;">' + escHtml(d.type || '-') + ' • ' + escHtml(d.os || '-') + '</summary>' +
+        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Przeglądarka: ' + escHtml(d.browser || '-') + '<br>Ekran: ' + escHtml(d.screen || '-') + ' | Okno: ' + escHtml(d.viewport || '-') + '<br>Język: ' + escHtml(d.lang || '-') + ' | ' + (d.touch ? 'Dotyk' : 'Mysz') + '</div></details>';
+
+      const actCell = '<details style="cursor:pointer;"><summary style="color:#4ade80;font-weight:700;">Wizyt: ' + (v.visit_count || 1) + 'x • Czas: ' + tStr + ' (' + pages.length + ' kroków)</summary>' +
+        '<div style="margin-top:5px;padding:6px;background:#141110;border:1px solid rgba(197,155,72,0.3);border-radius:6px;max-height:130px;overflow-y:auto;">' + pathListHtml + '</div></details>';
+
       return '<tr style="border-bottom:1px solid rgba(197,155,72,0.25);">' +
-        '<td style="' + tdS + 'text-align:center;font-weight:700;color:#C59B48;">' + (i + 1) + '</td>' +
-        '<td style="' + tdS + 'white-space:nowrap;"><strong style="color:#facc15;font-family:monospace;">' + escHtml(v.ip_address || '-') + '</strong>' + vpnTag + '<div style="color:#aaa;font-size:11px;">' + escHtml(v.isp || 'ISP nieznany') + ' ' + escHtml(v.asn || '') + '</div></td>' +
-        '<td style="' + tdS + 'white-space:nowrap;">' + escHtml(v.country || '-') + ', ' + escHtml(v.region || '-') + '<div style="color:#C59B48;font-size:11px;">' + escHtml(v.postal_code || '') + ' ' + escHtml(v.city || '-') + '</div></td>' +
-        '<td style="' + tdS + 'white-space:nowrap;"><strong>' + escHtml(d.type || '-') + '</strong> • ' + escHtml(d.os || '-') + '<div style="color:#aaa;font-size:11px;">' + escHtml(d.browser || '-') + ' • ' + escHtml(d.screen || '-') + ' (' + (d.touch ? 'Dotyk' : 'Mysz') + ')</div></td>' +
-        '<td style="' + tdS + 'min-width:220px;"><div style="color:#4ade80;font-weight:700;margin-bottom:3px;">Czas aktywny: ' + tStr + ' • Wizyt: ' + (v.visit_count || 1) + '</div><div style="color:#ddd;">' + escHtml(pathStr) + '</div></td>' +
+        '<td onclick="toggleVisitorRowDetails?.(this.parentElement, this)" data-lp="' + lpNum + '" title="Rozwiń/zwiń wszystkie kratki w wierszu" style="' + tdS + 'text-align:center;font-weight:800;color:#141110;background:#C59B48;cursor:pointer;white-space:nowrap;user-select:none;">' + lpNum + ' <span style="font-size:10px;">▶</span></td>' +
+        '<td style="' + tdS + 'white-space:nowrap;">' + ipCell + '</td>' +
+        '<td style="' + tdS + 'white-space:nowrap;">' + geoCell + '</td>' +
+        '<td style="' + tdS + 'white-space:nowrap;">' + devCell + '</td>' +
+        '<td style="' + tdS + 'min-width:220px;">' + actCell + '</td>' +
       '</tr>';
     }).join('');
 
@@ -183,5 +200,6 @@
 
   window.addEventListener('load', () => setTimeout(() => window._injectDesktopAnalyticsBtn?.(), 800));
 })();
+
 
 

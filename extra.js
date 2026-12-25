@@ -2293,7 +2293,7 @@ window.syncTopBackButton = function(activePageId) {
   window.addEventListener('load', () => {
     setTimeout(() => {
       const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
-      if ((Date.now() - lastTs) > 30 * 60 * 1000) {
+      if ((Date.now() - lastTs) > 2 * 60 * 1000) {
         localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
         window.recordVisitorActivity('Wejście na stronę', '', true);
       }
@@ -3224,4 +3224,5 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     return banned;
   };
 })();
+
 
