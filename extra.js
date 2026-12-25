@@ -3328,7 +3328,12 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
 
     try {
       const { data, error } = await sb.rpc('jaga_toggle_site_like', { p_delta: delta });
-      if (!error && cntEl && typeof data === 'number') cntEl.textContent = String(data);
+      if (error) {
+        console.warn('Błąd site_likes RPC:', error.message);
+      } else if (cntEl && typeof data === 'number') {
+        const finalNum = (!wasLiked && data < 1) ? 1 : data;
+        cntEl.textContent = String(finalNum);
+      }
       if (!wasLiked) window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
     } finally {
       setTimeout(() => { likeBusy = false; }, 300);
@@ -3361,5 +3366,6 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.initHeroShareAndLike, { once: true });
   else window.initHeroShareAndLike();
 })();
+
 
 
