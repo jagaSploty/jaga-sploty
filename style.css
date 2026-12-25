@@ -860,3 +860,39 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
     margin-bottom: 16px !important;
   }
 }
+
+/* === SMUKLEJSZA WYSOKOŚĆ (OŚ Y = 32PX) ZŁOTEJ RAMKI I PRZYCISKÓW NA LAPTOPIE === */
+@media (min-width: 769px) {
+  html.is-desktop #page-home.active .badge,
+  html.is-desktop #page-home.active .badge.promo-pulse {
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    line-height: 30px !important;
+    padding: 0 14px !important;
+    max-width: 92% !important;
+    width: 92% !important;
+    background: rgba(197, 155, 72, 0.14) !important;
+    border: 1.5px solid #C59B48 !important;
+    border-radius: 9px !important;
+    box-sizing: border-box !important;
+  }
+  html.is-desktop #jagaHeroSocialBar {
+    height: 32px !important;
+  }
+  html.is-desktop #jagaHeroSocialBar > button {
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    padding: 0 12px !important;
+    background: rgba(197, 155, 72, 0.14) !important;
+    border: 1.5px solid #C59B48 !important;
+    border-radius: 9px !important;
+    color: #F9F6F0 !important;
+    box-sizing: border-box !important;
+  }
+  html.is-desktop #page-home.active .hero-image-box {
+    height: 320px !important;
+    max-height: 320px !important;
+  }
+}
