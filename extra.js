@@ -1,4 +1,15 @@
-﻿window.currentAlbum = 'Ogólny';
+﻿window.renderReplyLikeBtn = function(revId, mIdx, likesVal) {
+  let lr = [];
+  try { lr = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
+  const isRepLiked = lr.includes(revId + ':' + mIdx);
+  const repLikes = Math.max(0, Number(likesVal || 0));
+  const col = isRepLiked ? '#d97706' : '#8a827a';
+  const txtCol = isRepLiked ? '#d97706' : '#5C524B';
+  const svg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="' + col + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+  return '<button type="button" onfocus="this.blur()" onclick="likeReplyMessage(' + revId + ',' + mIdx + ')" style="margin-left:10px;background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:2px 5px;cursor:pointer;font-weight:700;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;color:' + txtCol + ';">' + svg + '<span>' + repLikes + '</span></button>';
+};
+
+window.currentAlbum = 'Ogólny';
 
 window.renderAlbum = function() {
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
@@ -120,13 +131,7 @@ window.loadReviews = async function() {
     const mineBadge = isMine ? ' <span style="background:#C59B48;color:#141110;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:6px;font-weight:700;">Twoja opinia</span>' : '';
     const photoHtml = r.photo_url ? '<div style="margin:8px 0 10px;"><img src="' + r.photo_url + '" onclick="window.open(\'' + r.photo_url + '\',\'_blank\')" style="max-width:220px;max-height:220px;border-radius:8px;border:1px solid rgba(197,155,72,0.5);object-fit:cover;cursor:zoom-in;display:block;"></div>' : '';
     const thread = parseReviewThread(r.admin_reply);
-    const threadHtml = thread.length ? '<div style="margin:8px 0 10px 0;">' + thread.map((m, mIdx) => '<div style="margin-left:' + (Math.min(mIdx + 1, 5) * 16) + 'px;background:' + (m.role==='admin'?'#F9F6F0':'#EFE9DF') + ';border-left:3px solid ' + (m.role==='admin'?'#C59B48':'#78716C') + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><strong>' + (m.role==='admin'?'💬 Jaga-Studio Splotów':'↩️ ' + String(m.author||r.author_name).replace(/</g,'&lt;')) + '</strong> <span style="color:#888;font-size:0.78rem;">' + (m.date||'') + '</span>' + (() => {
-  let lr = []; try { lr = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch(x) {}
-  const isRepLiked = lr.includes(r.id + ':' + mIdx);
-  const repLikes = Math.max(0, Number(m.likes || 0));
-  const rSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="' + (isRepLiked ? '#d97706' : '#8a827a') + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-  return '<button type="button" onfocus="this.blur()" onclick="likeReplyMessage(' + r.id + ',' + mIdx + ')" style="margin-left:10px;background:transparent!important;border:none!important;outline:none!important;box-shadow:none!important;padding:2px 5px;cursor:pointer;font-weight:700;font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;color:' + (isRepLiked ? '#d97706' : '#5C524B') + ';">' + rSvg + '<span>' + repLikes + '</span></button>';
-})() + '<div style="white-space:pre-line;margin-top:2px;">' + String(m.text||'').replace(/</g,'&lt;') + '</div></div>').join('') + '</div>' : '';
+    const threadHtml = thread.length ? '<div style="margin:8px 0 10px 0;">' + thread.map((m, mIdx) => '<div style="margin-left:' + (Math.min(mIdx + 1, 5) * 16) + 'px;background:' + (m.role==='admin'?'#F9F6F0':'#EFE9DF') + ';border-left:3px solid ' + (m.role==='admin'?'#C59B48':'#78716C') + ';border-radius:6px;padding:8px 12px;margin-top:6px;font-size:0.88rem;color:#241C18;"><strong>' + (m.role==='admin'?'💬 Jaga-Studio Splotów':'↩️ ' + String(m.author||r.author_name).replace(/</g,'&lt;')) + '</strong> <span style="color:#888;font-size:0.78rem;">' + (m.date||'') + '</span>' + window.renderReplyLikeBtn(r.id, mIdx, m.likes) + '<div style="white-space:pre-line;margin-top:2px;">' + String(m.text||'').replace(/</g,'&lt;') + '</div></div>').join('') + '</div>' : '';
 
     const likeBtn = '<button type="button" onclick="likeReview(' + r.id + ')" style="background:' + (isLiked?'#C59B48':'#F9F6F0') + ';color:' + (isLiked?'#141110':'#5C524B') + ';border:1px solid #C59B48;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">👍 ' + (r.likes || 0) + '</button>';
     const replyBtn = (isAdm || isMine) ? '<button type="button" onclick="replyToReview(' + r.id + ', ' + (!isAdm) + ')" style="background:#EFE9DF;color:#241C18;border:1px solid #C59B48;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;">💬 Odpowiedz</button>' : '';
@@ -3385,24 +3390,20 @@ window.likeReplyMessage = async function(revId, msgIdx) {
   let likedList = [];
   try { likedList = JSON.parse(localStorage.getItem('jaga_liked_replies') || '[]'); } catch (x) {}
   const had = likedList.includes(key);
-  const curLikes = Math.max(0, Number(item.likes || 0));
+  const delta = had ? -1 : 1;
 
   if (had) {
     likedList = likedList.filter(k => k !== key);
-    item.likes = Math.max(0, curLikes - 1);
+    item.likes = Math.max(0, Number(item.likes || 0) - 1);
   } else {
     likedList.push(key);
-    item.likes = curLikes + 1;
+    item.likes = Number(item.likes || 0) + 1;
   }
   localStorage.setItem('jaga_liked_replies', JSON.stringify(likedList));
-
-  const serialized = JSON.stringify(thread);
-  rev.admin_reply = serialized;
+  rev.admin_reply = JSON.stringify(thread);
   if (typeof window.loadReviews === 'function') await window.loadReviews();
 
-  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId);
-  if (!error && !had) {
-    window.recordVisitorActivity?.('👍 Polubił(a) odpowiedź w wątku opinii (' + rev.author_name + ')');
-  }
+  const { data: updatedRaw, error } = await sb.rpc('jaga_like_reply', { p_rev_id: Number(revId), p_msg_idx: Number(msgIdx), p_delta: delta });
+  if (!error && updatedRaw) rev.admin_reply = updatedRaw;
+  if (!error && !had) window.recordVisitorActivity?.('👍 Polubił(a) odpowiedź w wątku opinii (' + rev.author_name + ')');
 };
-
