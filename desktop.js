@@ -301,10 +301,11 @@
 
 
 
-// === PRZYCISKI UDOSTĘPNIJ I POLUB NAD ZDJĘCIEM NA LAPTOPIE + CZERWONE SERDUSZKO BEZ RAMKI ===
+
+// === PRZYCISKI UDOSTĘPNIJ I POLUB WYRÓWNANE ZE ZŁOTĄ RAMKĄ NA LAPTOPIE (ZERO SKOKU) ===
 (function(){
-  if (window._jagaDesktopHeroHeartV39) return;
-  window._jagaDesktopHeroHeartV39 = true;
+  if (window._jagaDesktopHeroHeartV40) return;
+  window._jagaDesktopHeroHeartV40 = true;
 
   const syncHeroBarLayout = () => {
     const bar = document.getElementById('jagaHeroSocialBar');
@@ -329,7 +330,7 @@
         col.insertBefore(bar, heroBox);
       }
       bar.style.setProperty('margin-top', '0', 'important');
-      bar.style.setProperty('margin-bottom', '10px', 'important');
+      bar.style.setProperty('margin-bottom', '8px', 'important');
       bar.style.setProperty('width', '100%', 'important');
       bar.querySelectorAll('button').forEach(b => {
         b.style.setProperty('max-width', 'none', 'important');
@@ -348,13 +349,13 @@
   let t = 0;
   const iv = setInterval(() => {
     t++;
-    if (syncHeroBarLayout() && t > 8) clearInterval(iv);
-    if (t > 40) clearInterval(iv);
-  }, 150);
+    if (syncHeroBarLayout() && t > 6) clearInterval(iv);
+    if (t > 35) clearInterval(iv);
+  }, 100);
 
   window.addEventListener('load', syncHeroBarLayout);
   window.addEventListener('resize', syncHeroBarLayout);
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnLikeWholeSite')) setTimeout(syncHeroBarLayout, 80);
+    if (e.target.closest('#btnLikeWholeSite')) setTimeout(syncHeroBarLayout, 60);
   });
 })();

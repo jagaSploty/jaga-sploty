@@ -7,43 +7,6 @@
     document.documentElement.classList.add(d ? 'is-desktop' : 'is-mobile');
   })();
 </script>
-<style id="jaga-anti-fouc-desktop">
-  #likeSiteBtn, #likeSiteBtn.liked {
-    border: 1.5px solid #C59B48 !important;
-    background: rgba(30, 25, 22, 0.9) !important;
-    box-shadow: none !important;
-  }
-  html.is-desktop header .nav-links {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    gap: 15px !important;
-  }
-  html.is-desktop .hero-right-col {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-    flex-shrink: 0 !important;
-  }
-  html.is-desktop .hero-top-actions-desktop {
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-between !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-    width: 100% !important;
-    margin: 0 !important;
-  }
-  html.is-desktop .hero-top-actions-desktop > button {
-    flex: 1 1 50% !important;
-    width: 50% !important;
-    min-width: 0 !important;
-    justify-content: center !important;
-    margin: 0 !important;
-  }
-</style>
 <script id="jaga-head-device">
 (function(){
   var ph = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -56,7 +19,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=202612251701">
+    <link rel="stylesheet" href="style.css?v=202612251714">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -109,6 +72,60 @@
 
 
 <script id="jaga-fast-cache">document.addEventListener("DOMContentLoaded",function(){try{var c=localStorage.getItem("jaga_promo_cache"),e=document.querySelector("#page-home .badge,.business-card .badge");if(e&&c!==null){if(c.trim()){e.classList.add("promo-pulse");e.style.cssText="display:block!important;width:100%!important;overflow:hidden!important;white-space:nowrap!important;";e.innerHTML="<span class=\"badge-scroll-inner\">"+c.replace(/</g,"&lt;")+"</span>";}else{e.innerHTML="58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA";}}}catch(x){}});</script>
+<style id="jaga-anti-fouc-desktop">
+  html.is-desktop header .nav-links {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 15px !important;
+    width: auto !important;
+  }
+  html.is-desktop header .nav-links li {
+    display: inline-flex !important;
+    width: auto !important;
+  }
+  html.is-desktop header .nav-links li:has(#nav-admin) {
+    display: none !important;
+  }
+  html.is-desktop.jaga-adm-ok header .nav-links li:has(#nav-admin) {
+    display: inline-flex !important;
+  }
+  html.is-desktop #page-home .business-card {
+    align-items: flex-start !important;
+  }
+  html.is-desktop .hero-right-col {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    padding-top: 38px !important;
+    gap: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  html.is-desktop #page-home .business-card:has(#jagaLiveVisitorsBox) .hero-right-col {
+    padding-top: 40px !important;
+  }
+  html.is-desktop #jagaHeroSocialBar {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    height: 40px !important;
+    margin: 0 0 8px 0 !important;
+  }
+  html.is-desktop #jagaHeroSocialBar > button {
+    flex: 1 1 50% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    justify-content: center !important;
+  }
+</style>
 </head>
 <body>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
@@ -119,43 +136,6 @@
     document.documentElement.classList.add(d ? 'is-desktop' : 'is-mobile');
   })();
 </script>
-<style id="jaga-anti-fouc-desktop">
-  #likeSiteBtn, #likeSiteBtn.liked {
-    border: 1.5px solid #C59B48 !important;
-    background: rgba(30, 25, 22, 0.9) !important;
-    box-shadow: none !important;
-  }
-  html.is-desktop header .nav-links {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    gap: 15px !important;
-  }
-  html.is-desktop .hero-right-col {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-    flex-shrink: 0 !important;
-  }
-  html.is-desktop .hero-top-actions-desktop {
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-between !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-    width: 100% !important;
-    margin: 0 !important;
-  }
-  html.is-desktop .hero-top-actions-desktop > button {
-    flex: 1 1 50% !important;
-    width: 50% !important;
-    min-width: 0 !important;
-    justify-content: center !important;
-    margin: 0 !important;
-  }
-</style>
 <div class="container nav-wrapper">
         <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
         <ul class="nav-links">
@@ -429,10 +409,10 @@
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612251701"></script>
-<script src="extra.js?v=202612251701"></script>
-<script src="phone.js?v=202612251701"></script>
-<script src="desktop.js?v=202612251701"></script>
+<script src="cloud.js?v=202612251714"></script>
+<script src="extra.js?v=202612251714"></script>
+<script src="phone.js?v=202612251714"></script>
+<script src="desktop.js?v=202612251714"></script>
 
   
 
