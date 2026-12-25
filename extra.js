@@ -2796,3 +2796,282 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   }, true);
 })();
 
+// === MODUŁ: EDYCJA OFERTY SPLOTÓW + MINIATURKI ===
+(function(){
+  if (window._jagaOfferEditorV23) return;
+  window._jagaOfferEditorV23 = true;
+
+  window.DEFAULT_OFFER_ITEMS = [
+    { id: 'sys_1', isSystem: true, badge: 'Usługa lokalna • 58-260 Bielawa', title: 'Zaplatanie z dojazdem i u Jagi', desc: 'Profesjonalne zaplatanie włosów w przyjaznej atmosferze. Możesz odwiedzić moje domowe studio w Bielawie (58-260, dolnośląskie) lub zamówić wizytę z dojazdem bezpośrednio do Twojego domu w Bielawie i okolicznych miejscowościach.', btnText: 'Zapytaj o wolny termin →', targetPage: 'kontakt', thumbUrl: '' },
+    { id: 'sys_2', isSystem: true, badge: 'Wysyłka cała Polska', title: 'Warkocze na opaskach i treskach', desc: 'Ręcznie zaplatane warkocze syntetyczne zamocowane na wygodnych opaskach, gumkach lub treskach. Idealne na szybkie metamorfozy, festiwale i na co dzień – wykonuję na indywidualne zamówienie i wysyłam pod wskazany adres.', btnText: 'Zamów swój kolor →', targetPage: 'zamowienia', thumbUrl: '' },
+    { id: 'sys_3', isSystem: true, badge: 'Stylizacja i zagęszczanie', title: 'Łączenie z włosami syntetycznymi', desc: 'Estetyczne i trwałe wplatanie włosów syntetycznych w Twoje naturalne pasma. Pozwala uzyskać wymarzoną długość, objętość oraz ciekawe efekty kolorystyczne (ombre, pasemka) bez niszczenia naturalnych włosów.', btnText: 'Skonsultuj fryzurę →', targetPage: 'kontakt', thumbUrl: '' }
+  ];
+
+  window._cloneOfferDefaults = () => JSON.parse(JSON.stringify(window.DEFAULT_OFFER_ITEMS));
+
+  window.getMergedOfferItems = function(dbItems) {
+    const defs = window._cloneOfferDefaults();
+    if (!Array.isArray(dbItems) || !dbItems.length) return defs;
+    const byId = new Map(dbItems.map(x => [String(x.id), x]));
+    const mergedSys = defs.map(d => {
+      const saved = byId.get(d.id);
+      return saved ? { ...d, ...saved, id: d.id, isSystem: true } : d;
+    });
+    const custom = dbItems.filter(x => x && !String(x.id).startsWith('sys_')).map(x => ({ ...x, isSystem: false }));
+    return [...mergedSys, ...custom];
+  };
+
+  window.openSinglePhotoZoom = function(url, title) {
+    if (!url) return;
+    document.getElementById('jagaZoomOverlay')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'jagaZoomOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;user-select:none;';
+    ov.innerHTML =
+      '<div id="jagaZoomViewport" style="flex:1;width:100%;display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;">' +
+        '<img src="' + url + '" style="max-width:94%;max-height:86vh;object-fit:contain;border-radius:10px;border:2px solid #d4af37;box-shadow:0 12px 40px rgba(0,0,0,0.85);">' +
+      '</div>' +
+      '<div style="background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;">' +
+        '<div style="max-width:860px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+          '<strong style="color:#d4af37;font-size:14px;">' + escHtml(title || 'Podgląd miniaturki') + '</strong>' +
+          '<button type="button" id="jagaCloseSingleZoom" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;">✕ Zamknij</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    try { history.pushState({ zoom: true }, '', location.href); } catch (x) {}
+    const closeFn = () => window.closeJagaFeed?.(false);
+    document.getElementById('jagaCloseSingleZoom').onclick = closeFn;
+    document.getElementById('jagaZoomViewport').onclick = closeFn;
+  };
+
+  window.renderOfferCardsOnPage = function(items) {
+    const page = document.getElementById('page-oferta');
+    if (!page) return;
+    let grid = page.querySelector('.offer-grid, .cards-grid, .services-grid');
+    if (!grid) {
+      const firstH3 = page.querySelector('h3');
+      grid = firstH3 ? firstH3.parentElement?.parentElement : null;
+    }
+    if (!grid) return;
+
+    grid.innerHTML = items.map(it => {
+      const safeUrl = (it.thumbUrl || '').replace(/'/g, "\\'");
+      const safeTitle = (it.title || '').replace(/'/g, "\\'");
+      const thumbHtml = it.thumbUrl
+        ? '<img src="' + it.thumbUrl + '" alt="' + escHtml(it.title) + '" title="Dotknij, aby powiększyć zdjęcie" onclick="event.stopPropagation();openSinglePhotoZoom(\'' + safeUrl + '\', \'' + safeTitle + '\')" style="position:absolute;top:14px;right:14px;width:64px;height:64px;object-fit:cover;border-radius:12px;border:2px solid #C59B48;box-shadow:0 4px 12px rgba(0,0,0,0.45);cursor:zoom-in;z-index:5;background:#141110;">'
+        : '';
+      const padRight = it.thumbUrl ? 'padding-right:76px;' : '';
+      const target = ['kontakt', 'zamowienia', 'album', 'opinie'].includes(it.targetPage) ? it.targetPage : 'kontakt';
+      return '<div class="service-card" style="position:relative;display:flex;flex-direction:column;justify-content:space-between;">' +
+        thumbHtml +
+        '<div>' +
+          '<div class="service-tag" style="color:#C59B48;font-size:0.82rem;font-weight:700;letter-spacing:0.5px;margin-bottom:8px;' + padRight + '">' + escHtml(it.badge || '') + '</div>' +
+          '<h3 style="margin-bottom:10px;' + padRight + '">' + escHtml(it.title || '') + '</h3>' +
+          '<p style="margin-bottom:18px;">' + escHtml(it.desc || '') + '</p>' +
+        '</div>' +
+        '<div><a onclick="showPage(\'' + target + '\')" class="btn-card btn-card-outline" style="cursor:pointer;">' + escHtml(it.btnText || 'Zapytaj →') + '</a></div>' +
+      '</div>';
+    }).join('');
+  };
+
+  window.loadOfferItemsFromDb = async function() {
+    try {
+      const cached = localStorage.getItem('jaga_offer_cache');
+      if (cached) {
+        window._jagaOfferItems = window.getMergedOfferItems(JSON.parse(cached));
+        window.renderOfferCardsOnPage(window._jagaOfferItems);
+      }
+    } catch (x) {}
+    if (typeof sb === 'undefined') return;
+    try {
+      const { data } = await sb.from('site_settings').select('offer_items').eq('id', 1).maybeSingle();
+      const merged = window.getMergedOfferItems(data?.offer_items || null);
+      window._jagaOfferItems = merged;
+      try { localStorage.setItem('jaga_offer_cache', JSON.stringify(merged)); } catch (x) {}
+      window.renderOfferCardsOnPage(merged);
+    } catch (x) {}
+  };
+
+  window.saveOfferItemsToDb = async function(nextList) {
+    if (typeof sb === 'undefined') return false;
+    const { error } = await sb.from('site_settings').update({ offer_items: nextList }).eq('id', 1);
+    if (error) { alert('Błąd zapisu oferty: ' + error.message); return false; }
+    window._jagaOfferItems = nextList;
+    try { localStorage.setItem('jaga_offer_cache', JSON.stringify(nextList)); } catch (x) {}
+    window.renderOfferCardsOnPage(nextList);
+    if (document.getElementById('admOfferListMount')) window.renderAdminOfferManager();
+    return true;
+  };
+
+  window.uploadOfferThumbFile = async function(file) {
+    if (!file) return '';
+    if (typeof validateImageFile === 'function') {
+      const vErr = validateImageFile(file);
+      if (vErr) { alert(vErr); return null; }
+    }
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = 'offers/offer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+    const { error } = await sb.storage.from('album-photos').upload(path, file);
+    if (error) { alert('Błąd wysyłania miniaturki: ' + error.message); return null; }
+    return sb.storage.from('album-photos').getPublicUrl(path).data?.publicUrl || '';
+  };
+
+  window.addNewOfferItem = async function() {
+    const badge = document.getElementById('newOffBadge')?.value.trim() || 'Oferta specjalna';
+    const title = document.getElementById('newOffTitle')?.value.trim();
+    const desc = document.getElementById('newOffDesc')?.value.trim();
+    const btnText = document.getElementById('newOffBtn')?.value.trim() || 'Zapytaj o szczegóły →';
+    const targetPage = document.getElementById('newOffTarget')?.value || 'kontakt';
+    const file = document.getElementById('newOffFile')?.files?.[0];
+    if (!title || !desc) return alert('Wpisz nazwę usługi oraz jej opis!');
+    const btn = document.getElementById('btnAddOfferItem');
+    if (btn) { btn.disabled = true; btn.innerText = 'Zapisywanie...'; }
+    try {
+      let thumbUrl = '';
+      if (file) {
+        const up = await window.uploadOfferThumbFile(file);
+        if (up === null) return;
+        thumbUrl = up;
+      }
+      const list = window._jagaOfferItems ? [...window._jagaOfferItems] : window._cloneOfferDefaults();
+      list.push({ id: 'custom_' + Date.now(), isSystem: false, badge, title, desc, btnText, targetPage, thumbUrl });
+      if (await window.saveOfferItemsToDb(list)) {
+        ['newOffBadge','newOffTitle','newOffDesc','newOffBtn','newOffFile'].forEach(k => { const el = document.getElementById(k); if (el) el.value = ''; });
+        alert('Dodano nową pozycję do oferty!');
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerText = '➕ Dodaj do oferty splotów'; }
+    }
+  };
+
+  window.saveEditedOfferItem = async function(id) {
+    const list = window._jagaOfferItems ? [...window._jagaOfferItems] : window._cloneOfferDefaults();
+    const idx = list.findIndex(x => String(x.id) === String(id));
+    if (idx === -1) return;
+    const badge = document.getElementById('edOffBadge_' + id)?.value.trim() || '';
+    const title = document.getElementById('edOffTitle_' + id)?.value.trim();
+    const desc = document.getElementById('edOffDesc_' + id)?.value.trim();
+    const btnText = document.getElementById('edOffBtn_' + id)?.value.trim() || 'Zapytaj →';
+    const targetPage = document.getElementById('edOffTarget_' + id)?.value || 'kontakt';
+    const file = document.getElementById('edOffFile_' + id)?.files?.[0];
+    if (!title || !desc) return alert('Tytuł i opis nie mogą być puste!');
+    let thumbUrl = list[idx].thumbUrl || '';
+    if (file) {
+      const up = await window.uploadOfferThumbFile(file);
+      if (up === null) return;
+      thumbUrl = up;
+    }
+    list[idx] = { ...list[idx], badge, title, desc, btnText, targetPage, thumbUrl };
+    if (await window.saveOfferItemsToDb(list)) alert('Zapisano zmiany w karcie oferty!');
+  };
+
+  window.removeOfferThumbOnly = async function(id) {
+    if (!confirm('Usunąć miniaturkę zdjęcia z tej karty oferty?')) return;
+    const list = window._jagaOfferItems ? [...window._jagaOfferItems] : window._cloneOfferDefaults();
+    const idx = list.findIndex(x => String(x.id) === String(id));
+    if (idx !== -1) { list[idx].thumbUrl = ''; await window.saveOfferItemsToDb(list); }
+  };
+
+  window.restoreSystemOfferItem = async function(id) {
+    const def = window._cloneOfferDefaults().find(x => x.id === id);
+    if (!def || !confirm('Przywrócić domyślny tekst systemowy dla karty "' + def.title + '"?')) return;
+    const list = window._jagaOfferItems ? [...window._jagaOfferItems] : window._cloneOfferDefaults();
+    const idx = list.findIndex(x => x.id === id);
+    if (idx !== -1) { list[idx] = { ...def, thumbUrl: list[idx].thumbUrl || '' }; await window.saveOfferItemsToDb(list); }
+  };
+
+  window.deleteCustomOfferItem = async function(id) {
+    if (!confirm('Usunąć tę pozycję z oferty?')) return;
+    const list = (window._jagaOfferItems || []).filter(x => String(x.id) !== String(id));
+    await window.saveOfferItemsToDb(list);
+  };
+
+  window.renderAdminOfferManager = async function() {
+    const mount = document.getElementById('admOfferListMount');
+    if (!mount) return;
+    if (!window._jagaOfferItems) await window.loadOfferItemsFromDb();
+    const items = window._jagaOfferItems || window._cloneOfferDefaults();
+
+    mount.innerHTML = items.map((it, i) => {
+      const sysBadge = it.isSystem
+        ? '<span style="background:#C59B48;color:#141110;font-size:11px;padding:2px 8px;border-radius:4px;font-weight:800;">🔒 Karta systemowa #' + (i + 1) + '</span>'
+        : '<span style="background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#38bdf8;font-size:11px;padding:2px 8px;border-radius:4px;font-weight:700;">✨ Własna karta #' + (i + 1) + '</span>';
+
+      const thumbPreview = it.thumbUrl
+        ? '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;"><img src="' + it.thumbUrl + '" onclick="openSinglePhotoZoom(\'' + it.thumbUrl.replace(/'/g, "\\'") + '\',\'' + (it.title || '').replace(/'/g, "\\'") + '\')" style="width:58px;height:58px;object-fit:cover;border-radius:8px;border:1.5px solid #C59B48;cursor:zoom-in;"><button type="button" onclick="removeOfferThumbOnly(\'' + it.id + '\')" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🗑️ Usuń miniaturkę</button></div>'
+        : '<div style="font-size:12px;color:#8a827a;margin-top:6px;">Brak miniaturki w prawym górnym rogu karty</div>';
+
+      const rightAction = it.isSystem
+        ? '<button type="button" onclick="restoreSystemOfferItem(\'' + it.id + '\')" style="background:transparent;border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Przywróć domyślne</button>'
+        : '<button type="button" onclick="deleteCustomOfferItem(\'' + it.id + '\')" style="background:#991b1b;border:none;color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">🗑️ Usuń pozycję</button>';
+
+      return '<div style="background:#1e1916;border:1px solid rgba(197,155,72,0.45);border-radius:12px;padding:16px;margin-bottom:16px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' + sysBadge + rightAction + '</div>' +
+        '<div class="form-group"><label>Nadtytuł / kategoria:</label><input type="text" id="edOffBadge_' + it.id + '" value="' + escHtml(it.badge || '') + '"></div>' +
+        '<div class="form-group"><label>Nazwa usługi:</label><input type="text" id="edOffTitle_' + it.id + '" value="' + escHtml(it.title || '') + '"></div>' +
+        '<div class="form-group"><label>Opis usługi:</label><textarea id="edOffDesc_' + it.id + '" rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;font-family:inherit;">' + escHtml(it.desc || '') + '</textarea></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+          '<div class="form-group"><label>Tekst przycisku:</label><input type="text" id="edOffBtn_' + it.id + '" value="' + escHtml(it.btnText || '') + '"></div>' +
+          '<div class="form-group"><label>Przekierowanie:</label><select id="edOffTarget_' + it.id + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;">' +
+            '<option value="kontakt"' + (it.targetPage === 'kontakt' ? ' selected' : '') + '>Zakładka Kontakt</option>' +
+            '<option value="zamowienia"' + (it.targetPage === 'zamowienia' ? ' selected' : '') + '>Zakładka Zamówienia</option>' +
+            '<option value="album"' + (it.targetPage === 'album' ? ' selected' : '') + '>Zakładka Album</option>' +
+          '</select></div>' +
+        '</div>' +
+        '<div class="form-group"><label>📷 Miniaturka w prawym górnym rogu (dodaj lub zamień):</label><input type="file" id="edOffFile_' + it.id + '" accept="image/*" style="color:#ccc;font-size:13px;">' + thumbPreview + '</div>' +
+        '<button type="button" onclick="saveEditedOfferItem(\'' + it.id + '\')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">💾 Zapisz zmiany w tej karcie</button>' +
+      '</div>';
+    }).join('');
+  };
+
+  window.ensureAdminOfferTab = function() {
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    const lockTab = document.getElementById('admTab-lock');
+    if (tabsBar && !document.getElementById('admBtn-offer')) {
+      const statsBtn = document.getElementById('admBtn-stats');
+      const btnHtml = '<button type="button" id="admBtn-offer" class="btn-card btn-card-outline" onclick="switchAdmTab(\'offer\')" style="cursor:pointer;">✂️ Edytuj ofertę splotów</button>';
+      if (statsBtn) statsBtn.insertAdjacentHTML('beforebegin', btnHtml);
+      else tabsBar.insertAdjacentHTML('beforeend', btnHtml);
+    }
+    if (lockTab && !document.getElementById('admTab-offer')) {
+      lockTab.insertAdjacentHTML('afterend',
+        '<div id="admTab-offer" style="display:none;margin-top:18px;">' +
+          '<h3 style="color:#d4af37;margin-bottom:14px;">✂️ Edytuj ofertę splotów (Poznaj ofertę splotów)</h3>' +
+          '<div style="background:#141110;border:1px solid #C59B48;border-radius:12px;padding:16px;margin-bottom:22px;">' +
+            '<h4 style="color:#facc15;margin-bottom:12px;">➕ Dodaj nową pozycję do oferty</h4>' +
+            '<div class="form-group"><label>Nadtytuł (np. Nowość • Warkoczyki):</label><input type="text" id="newOffBadge" placeholder="Nowość • 58-260 Bielawa"></div>' +
+            '<div class="form-group"><label>Nazwa usługi / splotu:</label><input type="text" id="newOffTitle" placeholder="np. Warkoczyki bokserskie z kolorowymi pasmami"></div>' +
+            '<div class="form-group"><label>Opis:</label><textarea id="newOffDesc" rows="3" placeholder="Opisz krótko fryzurę, czas wykonania lub sposób zamówienia..." style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#1e1916;color:#fff;font-family:inherit;"></textarea></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+              '<div class="form-group"><label>Tekst przycisku:</label><input type="text" id="newOffBtn" placeholder="Zapytaj o termin →"></div>' +
+              '<div class="form-group"><label>Przekierowanie:</label><select id="newOffTarget" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#1e1916;color:#fff;"><option value="kontakt">Zakładka Kontakt</option><option value="zamowienia">Zakładka Zamówienia</option><option value="album">Zakładka Album</option></select></div>' +
+            '</div>' +
+            '<div class="form-group"><label>📷 Miniaturka zdjęcia w prawym górnym rogu (opcjonalnie):</label><input type="file" id="newOffFile" accept="image/*" style="color:#ccc;font-size:13px;"></div>' +
+            '<button type="button" id="btnAddOfferItem" onclick="addNewOfferItem()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">➕ Dodaj do oferty splotów</button>' +
+          '</div>' +
+          '<h4 style="color:#d4af37;margin-bottom:12px;">📋 Aktualna lista oferty (3 karty systemowe + dodane)</h4>' +
+          '<div id="admOfferListMount"></div>' +
+        '</div>'
+      );
+    }
+  };
+
+  const prevSwitch = window.switchAdmTab;
+  window.switchAdmTab = function(n) {
+    window.ensureAdminOfferTab();
+    if (typeof prevSwitch === 'function') prevSwitch(n);
+    ['photos', 'blacklist', 'lock', 'stats', 'offer'].forEach(t => {
+      const el = document.getElementById('admTab-' + t);
+      if (el) el.style.display = (t === n ? 'block' : 'none');
+    });
+    if (typeof window.syncAdminTabHighlight === 'function') window.syncAdminTabHighlight(n);
+    if (n === 'offer') window.renderAdminOfferManager();
+  };
+
+  const bootOffer = () => { window.ensureAdminOfferTab(); window.loadOfferItemsFromDb(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootOffer, { once: true });
+  else bootOffer();
+})();
+
