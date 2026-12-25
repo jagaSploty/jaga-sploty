@@ -1,4 +1,4 @@
-﻿window.currentAlbum = 'Ogólny';
+window.currentAlbum = 'Ogólny';
 
 window.renderAlbum = function() {
   const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
@@ -3908,4 +3908,37 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
   setInterval(ensureLogoutButtons, 400);
   window.addEventListener('load', ensureLogoutButtons);
+})();
+
+// === PRZYCISK WYLOGUJ TYLKO W GŁÓWNYM PANELU ADMINA (V37) ===
+(function(){
+  if (window._jagaOnlyHubLogoutV37) return;
+  window._jagaOnlyHubLogoutV37 = true;
+
+  window.adminLogout = async function() {
+    try { if (typeof sb !== 'undefined' && sb.auth) await sb.auth.signOut(); } catch (e) {}
+    window._jagaAdminUnlockedInTab = false;
+    window._currentAdmSubTab = 'hub';
+    localStorage.removeItem('jaga_adm_dev');
+    localStorage.setItem('jaga_owner_device', '0');
+    document.documentElement.classList.remove('jaga-adm-ok');
+    document.getElementById('jagaLiveVisitorsBox')?.remove();
+    if (typeof window.updateAdminUI === 'function') window.updateAdminUI(false);
+    if (typeof window.syncAdminNavVisibility === 'function') await window.syncAdminNavVisibility();
+    if (typeof window.cleanHeaderAndLayout === 'function') window.cleanHeaderAndLayout();
+    if (typeof window.showPage === 'function') window.showPage('home');
+  };
+
+  const cleanSubLogout = () => {
+    document.querySelectorAll('#adminPanelBox .admin-tabs .jaga-sub-logout-btn').forEach(b => b.remove());
+  };
+
+  const _origNav37 = window.renderDynamicAdminNav;
+  window.renderDynamicAdminNav = function(activeTab) {
+    if (typeof _origNav37 === 'function') _origNav37(activeTab);
+    cleanSubLogout();
+  };
+
+  setInterval(cleanSubLogout, 250);
+  window.addEventListener('load', cleanSubLogout);
 })();
