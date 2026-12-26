@@ -124,17 +124,55 @@ window.renderAdminPhotos = function() {
 };
 window.editPhotoDesc = async function(id) { const p = allPhotos.find(x => x.id === id); const d = prompt('Legenda dla Nr '+(p?.photo_number||'')+':', p?.description||''); if (d!==null) { await sb.from('photos').update({description:d.trim()}).eq('id',id); await loadPhotos(); } };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
-window.movePhoto = async function(id, oldA) {
+window.movePhoto = function(id, oldA) {
+  document.getElementById('jagaMoveModal')?.remove();
+  const selVal = document.getElementById('albumSelect')?.value;
   const typedNew = (document.getElementById('newAlbumName')?.value || window._pendingNewAlbum || '').trim();
-  const list = [...new Set([...allPhotos.map(p => p.album_name), typedNew].filter(Boolean))];
-  const defTarget = (typedNew && typedNew !== oldA) ? typedNew : oldA;
-  const t = prompt('Przenieś do (' + list.join(', ') + ') lub wpisz nowy:', defTarget);
-  if (t && t.trim() !== oldA) {
-    const clean = t.trim();
+  const preselect = (selVal && selVal !== '__NEW__') ? selVal : typedNew;
+  const albums = [...new Set(['Ogólny', ...allPhotos.map(p => p.album_name), typedNew].filter(Boolean))].sort();
+
+  const doMove = async (targetAlb) => {
+    const clean = (targetAlb || '').trim();
+    document.getElementById('jagaMoveModal')?.remove();
+    if (!clean || clean === oldA) return;
     window._pendingNewAlbum = '';
     await sb.from('photos').update({ album_name: clean }).eq('id', id);
     await loadPhotos(clean);
-  }
+  };
+
+  const ov = document.createElement('div');
+  ov.id = 'jagaMoveModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  const btnsHtml = albums.map(a => {
+    const isCur = (a === oldA);
+    const isPre = (!isCur && a === preselect);
+    const bg = isCur ? '#2a2522' : (isPre ? 'rgba(197,155,72,0.28)' : '#141110');
+    const brd = isPre ? '2px solid #facc15' : '1px solid rgba(197,155,72,0.45)';
+    const col = isCur ? '#777' : '#F9F6F0';
+    const tag = isCur ? ' <span style="font-size:11px;color:#888;">(obecny)</span>' : (isPre ? ' <span style="font-size:11px;color:#facc15;">★ wybrany</span>' : '');
+    return `<button type="button" data-alb="${escHtml(a)}" ${isCur ? 'disabled' : ''} style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:8px;background:${bg};border:${brd};color:${col};font-size:14px;font-weight:700;cursor:${isCur ? 'default' : 'pointer'};">📁 ${escHtml(a)}${tag}</button>`;
+  }).join('');
+
+  ov.innerHTML =
+    '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:18px;width:100%;max-width:380px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.8);">' +
+      '<h4 style="color:#facc15;margin:0 0 6px 0;font-size:16px;">📁 Przenieś zdjęcie do albumu</h4>' +
+      '<div style="font-size:12px;color:#C8BFB6;margin-bottom:12px;">Dotknij album z listy, aby od razu przenieść:</div>' +
+      '<div style="max-height:42vh;overflow-y:auto;margin-bottom:12px;">' + btnsHtml + '</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:12px;">' +
+        '<input type="text" id="jagaMoveNewInp" placeholder="Lub wpisz nowy album..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' +
+        '<button type="button" id="jagaMoveNewBtn" style="padding:10px 14px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:700;cursor:pointer;">OK</button>' +
+      '</div>' +
+      '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+    '</div>';
+
+  document.body.appendChild(ov);
+  ov.querySelectorAll('button[data-alb]').forEach(b => {
+    if (!b.disabled) b.onclick = () => doMove(b.getAttribute('data-alb'));
+  });
+  document.getElementById('jagaMoveNewBtn').onclick = () => doMove(document.getElementById('jagaMoveNewInp').value);
+  document.getElementById('jagaMoveCancelBtn').onclick = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
 };
 window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); const { error: delErr } = await sb.from('photos').delete().eq('id',id); if (delErr) return alert('Błąd usuwania: ' + delErr.message); await loadPhotos(); } };
 window.loadBlacklist = async function() { const box=document.getElementById('blacklistContainer'); if(!box)return; const {data}=await sb.from('blacklist').select('*'); box.innerHTML=(data&&data.length)?data.map(b=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #333;"><span>${b.ip_or_id}</span><button onclick="removeBan(${b.id})" style="background:#b91c1c;color:#fff;border:none;padding:4px 8px;">Usuń</button></div>`).join(''):'Brak wpisów.'; };

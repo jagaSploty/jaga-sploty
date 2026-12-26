@@ -31,12 +31,20 @@
   window.addEventListener('DOMContentLoaded', window.cleanHeaderAndLayout);
   window.addEventListener('resize', window.cleanHeaderAndLayout);
 
-  // Zamykanie klawiatury ekranowej (Android / iOS) po kliknięciu Gotowe/Enter lub po zapisie
+  // Wymuszenie przycisku "Gotowe / ✓" na klawiaturze Android/iOS i zamykanie po zatwierdzeniu
   const closeMobileKeyboard = (el) => {
     const target = el || document.activeElement;
-    if (target && typeof target.blur === 'function') target.blur();
-    if (window.visualViewport) window.scrollTo(window.scrollX, window.scrollY);
+    if (target && typeof target.blur === 'function') {
+      target.blur();
+      setTimeout(() => { if (document.activeElement === target) target.blur(); }, 40);
+    }
   };
+
+  document.addEventListener('focusin', function(e) {
+    if (e.target && e.target.matches('input[type="text"], input[type="email"], textarea')) {
+      e.target.setAttribute('enterkeyhint', 'done');
+    }
+  }, true);
 
   document.addEventListener('keydown', function(e) {
     if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey && e.target && e.target.matches('input, textarea')) {
@@ -46,15 +54,23 @@
   }, true);
 
   document.addEventListener('beforeinput', function(e) {
-    if (e.inputType === 'insertLineBreak' && e.target && e.target.matches('input, textarea')) {
+    if ((e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') && e.target && e.target.matches('input, textarea')) {
       e.preventDefault();
       closeMobileKeyboard(e.target);
     }
   }, true);
 
-  document.addEventListener('click', function(e) {
-    if (e.target.closest('#btnSendReview, #btnUpload, button[onclick*="save"], button[onclick*="editPhotoDesc"]')) {
-      setTimeout(() => closeMobileKeyboard(), 50);
+  document.addEventListener('input', function(e) {
+    if (e.target && e.target.tagName === 'TEXTAREA' && /\r|\n/.test(e.target.value)) {
+      e.target.value = e.target.value.replace(/[\r\n]+/g, ' ').trim();
+      closeMobileKeyboard(e.target);
     }
   }, true);
+
+  document.addEventListener('touchstart', function(e) {
+    const act = document.activeElement;
+    if (act && act.matches('input, textarea') && !e.target.closest('input, textarea, select, label')) {
+      closeMobileKeyboard(act);
+    }
+  }, { passive: true });
 })();
