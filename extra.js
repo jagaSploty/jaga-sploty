@@ -1,34 +1,5 @@
 window.currentAlbum = 'Ogólny';
 
-window.renderAlbum = function() {
-  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
-  if (!tabs || !grid || typeof allPhotos === 'undefined') return;
-  grid.style.setProperty('align-items', 'stretch', 'important');
-  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
-  const favTab = '\uD83D\uDC4D Ulubione';
-  const rest = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))];
-  const albums = ['Ogólny', favTab, ...rest];
-  if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
-  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + a + '</button>').join('');
-  const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
-  let flt = [];
-  if (q.length > 0) flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
-  else if (currentAlbum === favTab) flt = allPhotos.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
-  else flt = allPhotos.filter(p => p.album_name === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
-  window.lbList = flt.map(p => p.image_url);
-  const total = flt.length;
-  const flatBtn = 'background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
-  grid.innerHTML = flt.length ? flt.map((p, i) => {
-    const isL = liked.includes(p.id);
-    const tc = isL ? '#facc15' : '#8a827a';
-    const nc = isL ? '#facc15' : '#C8BFB6';
-    const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
-    const descHtml = (p.description && p.description.trim()) ? escHtml(p.description) : '';
-    const label = (q.length > 0 || currentAlbum === favTab) ? ('Nr ' + p.photo_number + ' • ' + p.album_name) : ('Nr ' + (i + 1) + ' z ' + total + ' • ' + p.album_name);
-    return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + i + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;line-height:1.2;">' + label + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + descHtml + '</div></div>';
-  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjec w wybranym albumie.') + '</p>';
-};
-
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   const ph = allPhotos.find(x => x.id === id);
@@ -150,30 +121,7 @@ window.likeReview = async function(id) {
   }
 };
 
-window.replyToReview = async function(id, isClient) {
-  const rev = (window._allReviews || []).find(x => x.id === id);
-  if (!rev) return;
-  const label = isClient ? 'Twoja odpowiedź do Jaga-Studio Splotów:' : ('Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):');
-  const txt = prompt(label, '');
-  if (txt === null || !txt.trim()) return;
-  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
-    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
-    rev.admin_reply = null;
-    return loadReviews();
-  }
-  const thread = parseReviewThread(rev.admin_reply);
-  thread.push({
-    role: isClient ? 'client' : 'admin',
-    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
-    text: txt.trim(),
-    date: new Date().toLocaleDateString('pl-PL')
-  });
-  const serialized = JSON.stringify(thread);
-  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
-  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
-  rev.admin_reply = serialized;
-  loadReviews();
-};
+
 
 window.submitReview = async function() {
   const name = document.getElementById('revAuthor')?.value.trim();
@@ -455,56 +403,7 @@ if (typeof window.showPage === 'function' && !window._jagaTopScrollHook) {
 }
 
 
-window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
 
-window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
-  const el = document.querySelector('#page-home .badge, .business-card .badge');
-  if (!el) return;
-  const val = (txt && txt.trim()) ? txt.trim() : window.DEFAULT_PROMO_BADGE;
-  el.innerText = val;
-};
-
-window.savePromoBadge = async function() {
-  const inp = document.getElementById('admPromoBadgeInput');
-  if (!inp || typeof sb === 'undefined') return;
-  const val = inp.value.trim();
-  const { error } = await sb.from('site_settings').update({ promo_badge: val || null }).eq('id', 1);
-  if (error) return alert('Błąd zapisu napisu: ' + error.message);
-  window.applyPromoBadge(val);
-  alert(val ? 'Zapisano nowy napis w złotej ramce!' : 'Przywrócono domyślny napis w złotej ramce!');
-};
-
-window.clearPromoBadge = async function() {
-  const inp = document.getElementById('admPromoBadgeInput');
-  if (inp) inp.value = '';
-  await window.savePromoBadge();
-};
-
-window.initPromoBadgeManager = async function() {
-  window.ensureAdminOfferTab?.();
-  const lockTab = document.getElementById('admTab-lock');
-  if (lockTab && !document.getElementById('admPromoBadgeInput')) {
-    lockTab.insertAdjacentHTML('beforeend',
-      '<hr style="border-color:rgba(212,175,55,0.3);margin:25px 0;">' +
-      '<h3>✨ Złota ramka na wizytówce (Promocje / Święta / Bonusy)</h3>' +
-      '<p style="font-size:13px;color:#bbb;margin-bottom:10px;">Wpisz własny tekst (np. ofertę świąteczną). Gdy zostawisz pole puste, wyświetli się domyślny napis z lokalizacją.</p>' +
-      '<div class="form-group"><label>Tekst w złotej ramce:</label><input type="text" id="admPromoBadgeInput" placeholder="58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA"></div>' +
-      '<div style="display:flex;gap:10px;">' +
-        '<button type="button" onclick="savePromoBadge()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Zapisz napis</button>' +
-        '<button type="button" onclick="clearPromoBadge()" class="btn-card btn-card-outline" style="cursor:pointer;">Przywróć domyślny</button>' +
-      '</div>'
-    );
-  }
-  if (typeof sb !== 'undefined') {
-    const { data: st } = await sb.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle();
-    const saved = st ? (st.promo_badge || '') : '';
-    const inp = document.getElementById('admPromoBadgeInput');
-    if (inp) inp.value = saved;
-    window.applyPromoBadge(saved);
-  }
-};
-
-window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
 
 
 window.syncAdminTabHighlight = function(activeTab) {
@@ -529,83 +428,7 @@ window.switchAdmTab = function(n) {
 
 
 
-window.DEFAULT_PROMO_BADGE = '58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA';
 
-window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
-  const el = document.querySelector('#page-home .badge, .business-card .badge');
-  if (!el) return;
-  const custom = (txt && txt.trim()) ? txt.trim() : '';
-  if (custom.length > 0) {
-    el.classList.add('promo-pulse');
-    el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
-  } else {
-    el.classList.remove('promo-pulse');
-    el.textContent = window.DEFAULT_PROMO_BADGE;
-  }
-};
-
-window.savePromoBadge = async function() {
-  const inp = document.getElementById('admPromoBadgeInput');
-  if (!inp || typeof sb === 'undefined') return;
-  const val = inp.value.trim();
-  const { error } = await sb.from('site_settings').update({ promo_badge: val || null }).eq('id', 1);
-  if (error) return alert('Błąd zapisu napisu: ' + error.message);
-  window.applyPromoBadge(val);
-  alert(val ? 'Zapisano nowy napis w złotej ramce!' : 'Przywrócono domyślny napis!');
-};
-
-window.clearPromoBadge = async function() {
-  const inp = document.getElementById('admPromoBadgeInput');
-  if (inp) inp.value = '';
-  await window.savePromoBadge();
-};
-
-window.initPromoBadgeManager = async function() {
-  window.ensureAdminOfferTab?.();
-  const lockTab = document.getElementById('admTab-lock');
-  if (lockTab && !document.getElementById('admPromoBadgeInput')) {
-    lockTab.insertAdjacentHTML('beforeend',
-      '<hr style="border-color:rgba(212,175,55,0.3);margin:25px 0;">' +
-      '<h3>✨ Złota ramka na wizytówce (Promocje / Święta / Bonusy)</h3>' +
-      '<p style="font-size:13px;color:#bbb;margin-bottom:10px;">Wpisz własny tekst (będzie wyraźnie pulsował i płynnie się przewijał). Puste pole przywraca domyślny adres.</p>' +
-      '<div class="form-group"><label>Tekst w złotej ramce:</label><input type="text" id="admPromoBadgeInput" placeholder="58-260 BIELAWA, DOLNOŚLĄSKIE • WYSYŁKA CAŁA POLSKA"></div>' +
-      '<div style="display:flex;gap:10px;">' +
-        '<button type="button" onclick="savePromoBadge()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Zapisz napis</button>' +
-        '<button type="button" onclick="clearPromoBadge()" class="btn-card btn-card-outline" style="cursor:pointer;">Przywróć domyślny</button>' +
-      '</div>'
-    );
-  }
-  if (typeof sb !== 'undefined') {
-    const { data: st } = await sb.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle();
-    const saved = st ? (st.promo_badge || '') : '';
-    const inp = document.getElementById('admPromoBadgeInput');
-    if (inp && !inp.value) inp.value = saved;
-    window.applyPromoBadge(saved);
-  }
-};
-
-window.syncAdminTabHighlight = function(activeTab) {
-  document.querySelectorAll('.admin-tabs button').forEach(btn => {
-    const oc = btn.getAttribute('onclick') || '';
-    if (/Zablokuj stron/i.test(btn.textContent)) btn.textContent = 'Ustawienia';
-    const isAct = oc.includes("'" + activeTab + "'") || oc.includes('"' + activeTab + '"');
-    btn.classList.toggle('btn-card-gold', isAct);
-    btn.classList.toggle('btn-card-outline', !isAct);
-    btn.style.setProperty('background-color', isAct ? '#C59B48' : 'rgba(255, 255, 255, 0.03)', 'important');
-    btn.style.setProperty('color', isAct ? '#1A1614' : '#F9F6F0', 'important');
-    btn.style.setProperty('border-color', '#C59B48', 'important');
-  });
-};
-
-window.switchAdmTab = function(n) {
-  ['photos', 'blacklist', 'lock'].forEach(t => {
-    const e = document.getElementById('admTab-' + t);
-    if (e) e.style.display = (t === n ? 'block' : 'none');
-  });
-  window.syncAdminTabHighlight(n);
-};
-
-window.addEventListener('load', () => { setTimeout(window.initPromoBadgeManager, 200); });
 
 
 window.DEFAULT_LOCK_MSG = 'Przerwa techniczna. Zapraszamy wkrótce lub do kontaktu telefonicznego: +48 664 771 539.';
@@ -1266,87 +1089,7 @@ window.testContactRpcNow = async function() {
   }
 };
 
-// === 2. ZŁOTA RAMKA: MIGANIE + PRZESUWANIE TEKSTU PRZY BONUSIE ===
-window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
-  const el = document.querySelector('#page-home .badge, .business-card .badge');
-  if (!el) return;
-  const custom = (txt && txt.trim()) ? txt.trim() : '';
-  if (custom.length > 0) {
-    el.classList.add('promo-pulse');
-    el.style.setProperty('white-space', 'nowrap', 'important');
-    el.style.setProperty('overflow', 'hidden', 'important');
-    el.style.setProperty('max-width', '100%', 'important');
-    el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
-  } else {
-    el.classList.remove('promo-pulse');
-    el.style.setProperty('white-space', 'normal', 'important');
-    el.style.setProperty('line-height', '1.35', 'important');
-    el.style.setProperty('text-align', 'center', 'important');
-    el.innerHTML = '58-260 BIELAWA, DOLNOŚLĄSKIE<br>WYSYŁKA CAŁA POLSKA';
-  }
-};
 
-// === 3. USUWANIE WŁASNYCH ALBUMÓW (OPRÓCZ SYSTEMOWEGO "OGÓLNY") ===
-window.deleteCustomAlbum = async function(albumName) {
-  if (!albumName || albumName === 'Ogólny') return alert('Album systemowy "Ogólny" nie może zostać usunięty.');
-  const photosInAlb = (typeof allPhotos !== 'undefined') ? allPhotos.filter(p => p.album_name === albumName) : [];
-  const choice = confirm(
-    'Usunąć album "' + albumName + '" (zdjęć: ' + photosInAlb.length + ')?\n\n' +
-    '• Kliknij OK, aby przenieść zdjęcia do albumu "Ogólny" i usunąć pusty album.\n' +
-    '• Kliknij Anuluj, aby przerwać.'
-  );
-  if (!choice) return;
-
-  if (photosInAlb.length > 0) {
-    const { error } = await sb.from('photos').update({ album_name: 'Ogólny' }).eq('album_name', albumName);
-    if (error) return alert('Błąd przenoszenia zdjęć: ' + error.message);
-  }
-  if (typeof currentAlbum !== 'undefined' && currentAlbum === albumName) {
-    currentAlbum = 'Ogólny';
-  }
-  if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
-  window.renderCustomAlbumsManager();
-  alert('Album "' + albumName + '" został usunięty, a zdjęcia przeniesiono do "Ogólny".');
-};
-
-window.renderCustomAlbumsManager = function() {
-  const photosTab = document.getElementById('admTab-photos');
-  if (!photosTab || typeof allPhotos === 'undefined') return;
-
-  let mgr = document.getElementById('admCustomAlbumsBox');
-  if (!mgr) {
-    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
-    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
-    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox);
-    else photosTab.insertAdjacentHTML('beforeend', htmlBox);
-    mgr = document.getElementById('admCustomAlbumsBox');
-  }
-
-  const customAlbums = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))].sort();
-  if (!customAlbums.length) {
-    mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:6px;">📁 Własne albumy</h4><p style="font-size:13px;color:#8a827a;">Brak dodatkowych albumów (dostępny jest tylko album systemowy „Ogólny”).</p>';
-    return;
-  }
-
-  mgr.innerHTML =
-    '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-      customAlbums.map(alb => {
-        const cnt = allPhotos.filter(p => p.album_name === alb).length;
-        const safeArg = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        return '<div style="display:inline-flex;align-items:center;gap:8px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:6px 10px;font-size:13px;">' +
-          '<span><strong>' + alb.replace(/</g, '&lt;') + '</strong> (' + cnt + ')</span>' +
-          '<button type="button" onclick="deleteCustomAlbum(\'' + safeArg + '\')" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń album</button>' +
-        '</div>';
-      }).join('') +
-    '</div>';
-};
-
-const _origRenderAdminPhotosMgr = window.renderAdminPhotos;
-window.renderAdminPhotos = function() {
-  if (typeof _origRenderAdminPhotosMgr === 'function') _origRenderAdminPhotosMgr();
-  window.renderCustomAlbumsManager();
-};
 
 // === GWARANCJA MIGANIA I PRZESUWANIA ZŁOTEJ RAMKI PO ZAŁADOWANIU ===
 window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_cache', (txt||'').trim()); } catch(x) {}
@@ -1459,51 +1202,7 @@ window.addEventListener('load', window.ensureOpinieButtonOnHome);
 
 
 // === KLIENT MOŻE ODPOWIADAĆ WYŁĄCZNIE NA ODPOWIEDŹ ADMINA (NIE SAM SOBIE) ===
-window.replyToReview = async function(id, isClient) {
-  const rev = (window._allReviews || []).find(x => x.id === id);
-  if (!rev) return;
-  const thread = parseReviewThread(rev.admin_reply);
 
-  if (isClient) {
-    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
-    const hasAdminReply = thread.some(m => m.role === 'admin');
-    if (!myIds.includes(id) || !hasAdminReply) return;
-  }
-
-  const label = isClient
-    ? 'Twoja odpowiedź do Jaga-Studio Splotów:'
-    : ('Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):');
-  const txt = prompt(label, '');
-  if (txt === null || !txt.trim()) return;
-
-  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
-    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
-    rev.admin_reply = null;
-    return loadReviews();
-  }
-
-  thread.push({
-    role: isClient ? 'client' : 'admin',
-    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
-    text: txt.trim(),
-    date: new Date().toLocaleDateString('pl-PL')
-  });
-
-  const serialized = JSON.stringify(thread);
-  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
-  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
-  rev.admin_reply = serialized;
-
-  if (isClient && typeof window.sendReviewEmailNotification === 'function') {
-    window.sendReviewEmailNotification('Klientka odpowiedziala na wpis Admina', {
-      author_name: rev.author_name,
-      rating: rev.rating,
-      comment: txt.trim(),
-      photo_status: 'Odpowiedź w wątku pod opinią'
-    });
-  }
-  await loadReviews();
-};
 
 const _origLoadReviewsThreadRule = window.loadReviews;
 window.loadReviews = async function() {
@@ -1592,53 +1291,7 @@ window.deleteOwnReply = async function(revId, msgIdx) {
   await loadReviews();
 };
 
-window.replyToReview = async function(id, isClient) {
-  const rev = (window._allReviews || []).find(x => x.id === id);
-  if (!rev) return;
-  const thread = parseReviewThread(rev.admin_reply);
 
-  if (isClient) {
-    const myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]');
-    const lastMsg = thread.length ? thread[thread.length - 1] : null;
-    if (!myIds.includes(id) || !lastMsg || lastMsg.role !== 'admin') {
-      return alert('Możesz odpowiedzieć tylko raz po wpisie Administratora (lub edytować/usunąć swoją odpowiedź).');
-    }
-  }
-
-  const label = isClient
-    ? 'Twoja odpowiedź do Jaga-Studio Splotów:'
-    : ('Odpowiedź Admina pod opinią od ' + rev.author_name + ' (wpisz CZYŚĆ aby usunąć wątek):');
-  const txt = prompt(label, '');
-  if (txt === null || !txt.trim()) return;
-
-  if (!isClient && txt.trim().toUpperCase() === 'CZYŚĆ') {
-    await sb.from('reviews').update({ admin_reply: null }).eq('id', id);
-    rev.admin_reply = null;
-    return loadReviews();
-  }
-
-  thread.push({
-    role: isClient ? 'client' : 'admin',
-    author: isClient ? rev.author_name : 'Jaga-Studio Splotów',
-    text: txt.trim(),
-    date: new Date().toLocaleDateString('pl-PL')
-  });
-
-  const serialized = JSON.stringify(thread);
-  const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', id);
-  if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
-  rev.admin_reply = serialized;
-
-  if (isClient && typeof window.sendReviewEmailNotification === 'function') {
-    window.sendReviewEmailNotification('Klientka odpowiedziala na wpis Admina', {
-      author_name: rev.author_name,
-      rating: rev.rating,
-      comment: txt.trim(),
-      photo_status: 'Odpowiedź w wątku pod opinią'
-    });
-  }
-  await loadReviews();
-};
 
 const _origLoadReviewsSingleClientTurn = window.loadReviews;
 window.loadReviews = async function() {

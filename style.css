@@ -544,21 +544,7 @@ html.is-phone #page-home.active .hero-image-box {
   }
 }
 
-/* === MIGANIE ZŁOTEJ RAMKI + START OD PEŁNEJ POZYCJI + DUŻE LITERY + TYLKO DOLNY POWRÓT USUNIĘTY === */
-@keyframes jagaBonusFlash {
-  0%, 100% {
-    background-color: rgba(197, 155, 72, 0.28) !important;
-    border-color: #facc15 !important;
-    box-shadow: 0 0 10px rgba(250, 204, 21, 0.55) !important;
-    color: #fef08a !important;
-  }
-  50% {
-    background-color: rgba(250, 204, 21, 0.58) !important;
-    border-color: #ffffff !important;
-    box-shadow: 0 0 28px rgba(250, 204, 21, 1), 0 0 14px rgba(255, 255, 255, 0.85) !important;
-    color: #ffffff !important;
-  }
-}
+/* === MIGANIE ZŁOTEJ RAMKI + START OD PEŁNEJ POZYCJI === */
 
 @keyframes jagaMarqueeFromFull {
   0%, 25% { transform: translateX(0%); }

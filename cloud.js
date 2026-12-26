@@ -73,21 +73,7 @@ window.loadPhotos = async function(keep) {
   const { data } = await sb.from('photos').select('*').order('photo_number', { ascending: true });
   allPhotos = data || []; updateAlbumDropdown(keep); renderAlbum(); renderAdminPhotos();
 };
-window.renderAlbum = function() { return;
-  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid'); if (!tabs || !grid) return;
-  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
-  const albums = ['Wszystkie', '♥ Ulubione', ...new Set(allPhotos.map(p => p.album_name))];
-  tabs.innerHTML = albums.map(a => `<button class="album-tab ${a===currentAlbum?'active':''}" onclick="currentAlbum='${a.replace(/'/g,"\\'")}';visibleCount=24;renderAlbum()">${a}</button>`).join('');
-  const q = activeSearchQuery;
-  let flt = allPhotos;
-  if (q.length > 0) flt = allPhotos.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
-  else if (currentAlbum === '♥ Ulubione') flt = allPhotos.filter(p => liked.includes(p.id));
-  else if (currentAlbum !== 'Wszystkie') flt = allPhotos.filter(p => p.album_name === currentAlbum);
-  const shw = flt.slice(0, visibleCount); lbList = flt.map(p => p.image_url);
-  let out = shw.length ? shw.map((p, i) => `<div class="album-item"><div class="photo-badge-corner">Nr ${p.photo_number} • ${escHtml(p.album_name)}</div><img src="${p.image_url}" loading="lazy" onclick="openLightbox(${i})"><div class="album-meta" style="justify-content:flex-end;"><button class="btn-like ${liked.includes(p.id)?'liked':''}" onclick="likePhoto(${p.id})">♥ ${p.likes}</button></div>${p.description ? `<div style="padding:0 12px 12px;font-size:0.83rem;color:#ddd;">${p.description}</div>` : ''}</div>`).join('') : `<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">${q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.'}</p>`;
-  if (flt.length > visibleCount) out += `<div style="grid-column:1/-1;text-align:center;margin-top:20px;"><button class="btn-card btn-card-outline" onclick="visibleCount+=24;renderAlbum()">Pokaż więcej (${shw.length} z ${flt.length})</button></div>`;
-  grid.innerHTML = out;
-};
+window.renderAlbum = function() {};
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   if (liked.includes(id)) return alert('Już polubiono!');
