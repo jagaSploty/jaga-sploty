@@ -383,7 +383,7 @@ window.editAdminReply = async function(revId, msgIdx) {
   const thread = parseReviewThread(rev.admin_reply);
   const item = thread[msgIdx];
   if (!item) return;
-  const nextTxt = prompt('Edytuj odpowiedź administratora:', item.text || '');
+  return window.openJagaInstantInput('Edytuj odpowiedź administratora:', item.text || '', false, async (nextTxt) => { item.text = nextTxt; const serialized = JSON.stringify(thread); const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId); if (error) return alert('Błąd zapisu: ' + error.message); rev.admin_reply = serialized; loadReviews(); });
   if (nextTxt === null || !nextTxt.trim()) return;
   item.text = nextTxt.trim();
   const serialized = JSON.stringify(thread);
@@ -1544,7 +1544,7 @@ window.editOwnReply = async function(revId, msgIdx) {
   const item = thread[msgIdx];
   if (!item || item.role !== 'client') return;
 
-  const nextTxt = prompt('Edytuj swoją odpowiedź:', item.text || '');
+  return window.openJagaInstantInput('Edytuj swoją odpowiedź:', item.text || '', false, async (nextTxt) => { item.text = nextTxt; const serialized = JSON.stringify(thread); const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', revId); if (error) return alert('Błąd zapisu: ' + error.message); rev.admin_reply = serialized; await loadReviews(); });
   if (nextTxt === null || !nextTxt.trim()) return;
   item.text = nextTxt.trim();
 
