@@ -3908,3 +3908,8 @@ window.renderCustomAlbumsManager = function() {
 
   mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">' + foldersHtml + '</div>' + colsHtml;
 };
+// === GWARANCJA IDENTYCZNEGO OKNA USUWANIA FOLDERÓW I KOLAŻY NA LAPTOPIE I TELEFONIE ===
+window.deleteCustomAlbum = function(albumName) {
+  window.openDeleteGroupDialog(albumName, false);
+};
+setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 500);
