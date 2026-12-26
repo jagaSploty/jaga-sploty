@@ -969,38 +969,17 @@ html.is-phone header #btnBackTop {
   }
 }
 
-/* === ANIMACJA NAJAZDOWA STRONY OD LEWEJ DO PRAWEJ NA LAPTOPIE === */
-@keyframes jagaSlideFromLeft {
+/* === JEDNOLITA ANIMACJA PRZENIKANIA (APPEAR / DISSOLVE) DLA KAZDEJ STRONY === */
+@keyframes jagaPageAppear {
   0% {
     opacity: 0;
-    transform: translateX(-110px) rotate(-1.2deg) scale(0.985);
-  }
-  70% {
-    opacity: 1;
-    transform: translateX(6px) rotate(0.2deg) scale(1);
+    transform: scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translateX(0) rotate(0deg) scale(1);
+    transform: scale(1);
   }
 }
-html.is-desktop .page-view.active {
-  transform-origin: center left;
-  animation: jagaSlideFromLeft 0.85s cubic-bezier(0.16, 1, 0.3, 1) both !important;
-}
-
-/* === PIERWSZE WEJSCIE NA STRONE GLOWNA: WOLNE WYLANIANIE OD DOLU DO GORY === */
-@keyframes jagaRiseFromBottom {
-  0% {
-    opacity: 0;
-    transform: translateY(95px) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-html.is-desktop #page-home.active.jaga-first-rise {
-  transform-origin: center bottom !important;
-  animation: jagaRiseFromBottom 1.6s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+.page-view.active {
+  animation: jagaPageAppear 0.55s ease-out both !important;
 }
