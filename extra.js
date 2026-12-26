@@ -3678,8 +3678,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === PLYNNA ANIMACJA OTWIERANIA I ZAMYKANIA ZDJEC (MALY KAFELEK <-> PELNY EKRAN + RESET ZOOMU 5X) ===
 (function(){
-  if (window._jagaFlipZoomV1) return;
-  window._jagaFlipZoomV1 = true;
+  if (window._jagaFlipZoomV2) return;
+  window._jagaFlipZoomV2 = true;
 
   let lastThumbRect = null;
   document.addEventListener('pointerdown', (e) => {
@@ -3704,7 +3704,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
         const sx = Math.max(0.12, r.width / ir.width);
         const sy = Math.max(0.12, r.height / ir.height);
         img.style.transition = 'none';
-        img.style.transform = 	ranslate3d(px, px, 0) scale(, );
+        img.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) scale(' + sx + ', ' + sy + ')';
         img.style.opacity = '0.35';
         void img.offsetWidth;
         requestAnimationFrame(() => {
@@ -3770,7 +3770,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
         const sx = Math.max(0.1, r.width / ir.width);
         const sy = Math.max(0.1, r.height / ir.height);
         img.style.transition = 'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease';
-        img.style.transform = 	ranslate3d(px, px, 0) scale(, );
+        img.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) scale(' + sx + ', ' + sy + ')';
         img.style.opacity = '0.15';
       } else {
         img.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease';
