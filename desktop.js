@@ -28,10 +28,18 @@
       btn.style.setProperty('display', 'none', 'important');
       return;
     }
-    btn.title = 'Wróć na stronę główną';
-    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+    btn.title = 'Wróć na stronę główną (Wizytówka)';
+    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
     if (btn.parentElement !== document.body) document.body.appendChild(btn);
-    btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:82px!important;left:4px!important;padding:5px 6px!important;min-width:auto!important;background:rgba(20,17,16,0.92)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
+    btn.onclick = function(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      window._currentAdmSubTab = 'hub';
+      if (typeof window.showPage === 'function') window.showPage('home');
+      else location.hash = '#home';
+      window.syncActiveNavLink?.('home');
+      window.syncTopBackButton?.('home');
+    };
+    btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:82px!important;left:8px!important;padding:5px 7px!important;min-width:auto!important;background:rgba(20,17,16,0.95)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:1250!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 12px rgba(0,0,0,0.6)!important;';
   };
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -317,7 +325,7 @@
     if (liveBox && headerEl && liveBox.parentNode !== headerEl) {
       headerEl.style.position = 'sticky';
       headerEl.appendChild(liveBox);
-      liveBox.style.cssText = 'position:absolute;bottom:-14px;left:24px;display:inline-flex;align-items:center;gap:7px;background:rgba(16,24,18,0.95);border:1.5px solid #22c55e;color:#4ade80;padding:3px 11px;border-radius:8px;font-size:12px;font-weight:700;z-index:1050;';
+      liveBox.style.cssText = 'position:absolute;bottom:-14px;left:52px;display:inline-flex;align-items:center;gap:7px;background:rgba(16,24,18,0.95);border:1.5px solid #22c55e;color:#4ade80;padding:3px 11px;border-radius:8px;font-size:12px;font-weight:700;z-index:1050;';
     }
     if (!bar || !heroBox) return;
     let col = heroBox.closest('.hero-right-col');
