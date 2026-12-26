@@ -223,10 +223,17 @@ footer {
 }
 
 /* 1. LAPTOP / KOMPUTER (FIREFOX, EDGE, CHROME) */
-html.is-desktop, html.is-desktop body {
+html.is-desktop {
   height: auto !important;
   min-height: 100vh !important;
-  overflow-y: auto !important;
+  overflow-y: scroll !important;
+  overflow-x: hidden !important;
+  scrollbar-gutter: stable !important;
+}
+html.is-desktop body {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: visible !important;
   overflow-x: hidden !important;
 }
 
