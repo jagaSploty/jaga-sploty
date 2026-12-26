@@ -235,7 +235,7 @@ window.movePhoto = function(id, oldA) {
         (existingCollagesHtml ? ('<div style="max-height:16vh;overflow-y:auto;margin-bottom:6px;">' + existingCollagesHtml + '</div>') : '') +
         '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
           '<select id="jagaColBaseSel" style="padding:8px;border-radius:7px;border:1px solid #C59B48;background:#1e1916;color:#fff;font-size:12px;">' +
-            baseAlbums.map(a => `<option value="${escHtml(a)}" ${a === curBase ? 'selected' : ''}>${escHtml(a)}</option>`).join('') +
+            baseAlbums.map(a => `<option value="${escHtml(a)}" ${a === (curBase === 'Ogólny' ? 'TEST' : curBase) ? 'selected' : ''}>${escHtml(a)}</option>`).join('') +
           '</select>' +
           '<input type="text" id="jagaColNameInp" placeholder="Nazwa kolażu (np. Zestaw 1)" style="flex:1;min-width:90px;padding:8px;border-radius:7px;border:1px solid #38bdf8;background:#1e1916;color:#fff;font-size:12px;">' +
         '</div>' +
