@@ -375,10 +375,17 @@
     if (!btn) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    window._currentAdmSubTab = 'hub';
-    if (typeof window.showPage === 'function') window.showPage('home');
-    location.hash = '#home';
-    window.syncActiveNavLink?.('home');
+    const admPage = document.getElementById('page-admin');
+    const isInAdminSub = admPage && admPage.classList.contains('active') && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub';
+    if (isInAdminSub) {
+      window.switchAdmTab?.('hub', true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window._currentAdmSubTab = 'hub';
+      if (typeof window.showPage === 'function') window.showPage('home');
+      location.hash = '#home';
+      window.syncActiveNavLink?.('home');
+    }
     updateDesktopArrow();
   }, true);
 })();
