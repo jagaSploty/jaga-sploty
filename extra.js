@@ -3767,7 +3767,7 @@ window.openCollageLightbox = function(itemsData, startIdx, titleBase) {
   syncSlide();
 };
 
-// === MODUŁ KOLAŻY (CZĘŚĆ 2: GRUPOWANIE ZDJĘĆ + UKRYCIE TEST) ===
+// === MODUŁ KOLAŻY (CZĘŚĆ 2: OGÓLNY = WSZYSTKIE ZDJĘCIA + GRUPOWANIE W KATALOGACH) ===
 window._jagaBuildAlbumData = function() {
   const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
   const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
@@ -3780,12 +3780,13 @@ window._jagaBuildAlbumData = function() {
   let flt = [];
   if (q.length > 0) flt = vis.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
   else if (currentAlbum === favTab) flt = vis.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
+  else if (currentAlbum === 'Ogólny') flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST').sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
   else flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
 
   const cards = [], colMap = new Map();
   flt.forEach(p => {
     const raw = String(p.album_name || 'Ogólny').trim();
-    if (raw.includes(' / ') && q.length === 0 && currentAlbum !== favTab) {
+    if (raw.includes(' / ') && q.length === 0 && currentAlbum !== favTab && currentAlbum !== 'Ogólny') {
       if (!colMap.has(raw)) { const e = { isCollage: true, items: [] }; colMap.set(raw, e); cards.push(e); }
       colMap.get(raw).items.push(p);
     } else cards.push({ isCollage: false, items: [p] });
@@ -3836,3 +3837,74 @@ window.unmergeCollageGroup = async function(fullColName) {
   });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 })();
+// === ZARZĄDZANIE FOLDERAMI I KOLAŻAMI (USUWANIE FOLDERU LUB ZE ZDJĘCIAMI + ZMIANA NAZWY KOLAŻU) ===
+window.openDeleteGroupDialog = function(groupName, isCollage) {
+  if (!groupName || groupName === 'Ogólny') return alert('Album systemowy "Ogólny" nie może zostać usunięty.');
+  document.getElementById('jagaDelGroupModal')?.remove();
+  const base = String(groupName).split(' / ')[0].trim();
+  const list = (allPhotos || []).filter(p => isCollage ? (p.album_name === groupName) : (String(p.album_name || '').split(' / ')[0].trim() === base));
+  const ov = document.createElement('div');
+  ov.id = 'jagaDelGroupModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:18px;width:100%;max-width:380px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">🗑️ Usuń: ' + escHtml(groupName) + '</h4><p style="font-size:13px;color:#C8BFB6;margin-bottom:14px;">Liczba zdjęć w tym miejscu: <strong>' + list.length + '</strong>. Wybierz sposób usunięcia:</p><button type="button" id="btnDelFolderOnly" style="width:100%;padding:11px;margin-bottom:8px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:13px;cursor:pointer;">📁 Usuń tylko ' + (isCollage ? 'kolaż' : 'folder') + ' (przenieś zdjęcia do Ogólny)</button><button type="button" id="btnDelFolderAndPhotos" style="width:100%;padding:11px;margin-bottom:10px;border-radius:8px;background:#991b1b;color:#fff;border:1px solid #ef4444;font-weight:800;font-size:13px;cursor:pointer;">🔥 Usuń ' + (isCollage ? 'kolaż' : 'folder') + ' WRAZ ZE ZDJĘCIAMI (' + list.length + ')</button><button type="button" id="btnDelGroupCancel" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button></div>';
+  document.body.appendChild(ov);
+  document.getElementById('btnDelFolderOnly').onclick = async () => {
+    ov.remove();
+    if (isCollage) await sb.from('photos').update({ album_name: 'Ogólny' }).eq('album_name', groupName);
+    else for (const p of list) await sb.from('photos').update({ album_name: 'Ogólny' }).eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+    window.renderCustomAlbumsManager?.();
+  };
+  document.getElementById('btnDelFolderAndPhotos').onclick = async () => {
+    if (!confirm('Czy na pewno TRWALE usunąć ' + list.length + ' zdjęć wraz z folderem "' + groupName + '"?')) return;
+    ov.remove();
+    const paths = list.map(p => p.storage_path).filter(Boolean);
+    if (paths.length) await sb.storage.from('album-photos').remove(paths);
+    for (const p of list) await sb.from('photos').delete().eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+    window.renderCustomAlbumsManager?.();
+  };
+  document.getElementById('btnDelGroupCancel').onclick = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+};
+
+window.renameCollageGroup = function(fullColName) {
+  const parts = String(fullColName || '').split(' / ');
+  const base = parts[0].trim(), oldSub = (parts[1] || '').trim();
+  window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
+    const cleanSub = newSub.replace(/\//g, '-').trim();
+    if (!cleanSub || cleanSub === oldSub) return;
+    await sb.from('photos').update({ album_name: base + ' / ' + cleanSub }).eq('album_name', fullColName);
+    if (typeof loadPhotos === 'function') await loadPhotos(base);
+    window.renderCustomAlbumsManager?.();
+  });
+};
+// === WIDOK ZARZĄDZANIA FOLDERAMI I KOLAŻAMI U ADMINA ===
+window.renderCustomAlbumsManager = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab || typeof allPhotos === 'undefined') return;
+  let mgr = document.getElementById('admCustomAlbumsBox');
+  if (!mgr) {
+    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox); else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+    mgr = document.getElementById('admCustomAlbumsBox');
+  }
+  const baseFolders = [...new Set(allPhotos.map(p => String(p.album_name || '').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))].sort();
+  const collages = [...new Set(allPhotos.map(p => String(p.album_name || '').trim()).filter(a => a.includes(' / ')))].sort();
+
+  const foldersHtml = baseFolders.length ? baseFolders.map(alb => {
+    const cnt = allPhotos.filter(p => String(p.album_name || '').split(' / ')[0].trim() === alb).length;
+    const safe = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const edBtn = alb === 'TEST' ? '' : '<button type="button" onclick="renameCustomAlbum(\'' + safe + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>';
+    return '<div style="display:inline-flex;align-items:center;gap:7px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:7px 11px;font-size:13px;"><span>📁 <strong>' + escHtml(alb) + '</strong> (' + cnt + ')</span>' + edBtn + '<button type="button" onclick="openDeleteGroupDialog(\'' + safe + '\',false)" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button></div>';
+  }).join('') : '<p style="font-size:13px;color:#8a827a;margin:0;">Brak dodatkowych folderów.</p>';
+
+  const colsHtml = collages.length ? '<h4 style="color:#38bdf8;margin:14px 0 8px;">🧩 Zarządzanie kolażami (zmiana nazwy lub usuwanie)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">' + collages.map(c => {
+    const cnt = allPhotos.filter(p => p.album_name === c).length;
+    const safe = c.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<div style="display:inline-flex;align-items:center;gap:7px;background:#1e293b;border:1px solid #38bdf8;border-radius:8px;padding:7px 11px;font-size:13px;"><span>🧩 <strong>' + escHtml(c) + '</strong> (' + cnt + '/3)</span><button type="button" onclick="renameCollageGroup(\'' + safe + '\')" style="background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button><button type="button" onclick="openDeleteGroupDialog(\'' + safe + '\',true)" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button></div>';
+  }).join('') + '</div>' : '';
+
+  mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">' + foldersHtml + '</div>' + colsHtml;
+};
