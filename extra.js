@@ -3924,12 +3924,20 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
   if (window._jagaCleanModalV3) return;
   window._jagaCleanModalV3 = true;
 
+  const lockBgScroll = (lock) => {
+    document.documentElement.style.overflow = lock ? 'hidden' : '';
+    document.body.style.overflow = lock ? 'hidden' : '';
+    document.documentElement.style.overscrollBehavior = lock ? 'none' : '';
+    document.body.style.overscrollBehavior = lock ? 'none' : '';
+  };
+
   window.closeJagaAdminModal = function(fromPop) {
     const m1 = document.getElementById('jagaMoveModal');
     const m2 = document.getElementById('jagaDelGroupModal');
     const wasOpen = !!(m1 || m2);
     if (m1) m1.remove();
     if (m2) m2.remove();
+    lockBgScroll(false);
     if (wasOpen && !fromPop && history.state && history.state.jagaModal) {
       try { history.back(); } catch (e) {}
     }
@@ -3942,6 +3950,8 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       origMove(id, oldA);
       const ov = document.getElementById('jagaMoveModal');
       if (!wasOpen && ov) {
+        lockBgScroll(true);
+        ov.style.overscrollBehavior = 'contain';
         try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
         const cancelBtn = document.getElementById('jagaMoveCancelBtn');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
@@ -3957,6 +3967,8 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       origDel(groupName, isCollage);
       const ov = document.getElementById('jagaDelGroupModal');
       if (!wasOpen && ov) {
+        lockBgScroll(true);
+        ov.style.overscrollBehavior = 'contain';
         try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
         const cancelBtn = document.getElementById('btnDelGroupCancel');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
