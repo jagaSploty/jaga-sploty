@@ -1739,7 +1739,7 @@ window.loadReviews = async function() {
   window.addEventListener('load', chkAdm);
 
   const norm = (id) => {
-    const c = String(id || '').replace(/^#?(page-)?/, '').replace(/-modal$/, '').trim();
+    const c = String(id || '').replace(/^#?(page-)?/, '').trim();
     return document.getElementById('page-' + c) ? c : 'home';
   };
   const act = () => norm(document.querySelector('.page-view.active')?.id || 'home');
@@ -3585,6 +3585,11 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   };
 
   window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal')) {
+      e.stopImmediatePropagation();
+      window.closeJagaAdminModal?.(true);
+      return;
+    }
     const admPage = document.getElementById('page-admin');
     const isAdmOpen = admPage && admPage.classList.contains('active');
     if (isAdmOpen && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') {
@@ -3914,64 +3919,49 @@ window.deleteCustomAlbum = function(albumName) {
 };
 setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 500);
 
-// === OBSLUGA PRZYCISKU WSTECZ NA TELEFONIE DLA RAMEK MODALNYCH (#admin-modal) ===
+// === OBSLUGA PRZYCISKU WSTECZ DLA RAMEK MODALNYCH (WZORZEC LIGHTBOX) ===
 (function(){
-  if (window._jagaHashModalFix) return;
-  window._jagaHashModalFix = true;
+  if (window._jagaCleanModalV3) return;
+  window._jagaCleanModalV3 = true;
 
-  const openModalState = () => {
-    try {
-      if (location.hash !== '#admin-modal') {
-        history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: 1 }, '', '#admin-modal');
-      }
-    } catch (e) {}
-  };
-
-  const cleanupModalHash = () => {
-    if (location.hash === '#admin-modal') {
+  window.closeJagaAdminModal = function(fromPop) {
+    const m1 = document.getElementById('jagaMoveModal');
+    const m2 = document.getElementById('jagaDelGroupModal');
+    const wasOpen = !!(m1 || m2);
+    if (m1) m1.remove();
+    if (m2) m2.remove();
+    if (wasOpen && !fromPop && history.state && history.state.jagaModal) {
       try { history.back(); } catch (e) {}
     }
-  };
-
-  const bindModalLifecycle = (modalId) => {
-    const el = document.getElementById(modalId);
-    if (!el || el.dataset.jagaBackBound) return;
-    el.dataset.jagaBackBound = '1';
-    openModalState();
-    const obs = new MutationObserver(() => {
-      if (!document.getElementById(modalId)) {
-        obs.disconnect();
-        if (!window._closingModalByBack) cleanupModalHash();
-      }
-    });
-    obs.observe(document.body, { childList: true });
   };
 
   const origMove = window.movePhoto;
   if (typeof origMove === 'function') {
     window.movePhoto = function(id, oldA) {
+      const wasOpen = !!document.getElementById('jagaMoveModal');
       origMove(id, oldA);
-      bindModalLifecycle('jagaMoveModal');
+      const ov = document.getElementById('jagaMoveModal');
+      if (!wasOpen && ov) {
+        try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
+        const cancelBtn = document.getElementById('jagaMoveCancelBtn');
+        if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
+        ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
+      }
     };
   }
 
   const origDel = window.openDeleteGroupDialog;
   if (typeof origDel === 'function') {
     window.openDeleteGroupDialog = function(groupName, isCollage) {
+      const wasOpen = !!document.getElementById('jagaDelGroupModal');
       origDel(groupName, isCollage);
-      bindModalLifecycle('jagaDelGroupModal');
+      const ov = document.getElementById('jagaDelGroupModal');
+      if (!wasOpen && ov) {
+        try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
+        const cancelBtn = document.getElementById('btnDelGroupCancel');
+        if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
+        ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
+      }
     };
   }
-
-  window.addEventListener('popstate', function(e) {
-    const moveM = document.getElementById('jagaMoveModal');
-    const delM = document.getElementById('jagaDelGroupModal');
-    if (moveM || delM) {
-      e.stopImmediatePropagation();
-      window._closingModalByBack = true;
-      if (moveM) moveM.remove();
-      if (delM) delM.remove();
-      setTimeout(() => { window._closingModalByBack = false; }, 120);
-    }
-  }, true);
 })();
