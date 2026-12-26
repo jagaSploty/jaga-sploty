@@ -3667,10 +3667,9 @@ window.syncActiveNavLink = function(pageId) {
       a.style.setProperty('text-underline-offset', '6px', 'important');
       a.style.setProperty('text-decoration-thickness', '2px', 'important');
     } else {
-      a.style.removeProperty('color');
-      a.style.removeProperty('text-decoration');
-      a.style.removeProperty('text-underline-offset');
-      a.style.removeProperty('text-decoration-thickness');
+      a.blur();
+      a.style.setProperty('color', '#F9F6F0', 'important');
+      a.style.setProperty('text-decoration', 'none', 'important');
     }
   });
 };

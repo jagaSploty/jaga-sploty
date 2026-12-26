@@ -11,7 +11,7 @@
     const admLi = admBtn ? admBtn.closest('li') : null;
     const isAdminVisible = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab;
 
-    navList.style.cssText = 'display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:15px!important;width:auto!important;';
+    navList.style.cssText = 'display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:8px 14px!important;width:100%!important;';
     navList.querySelectorAll('li').forEach(li => {
       if (li.querySelector('#nav-admin')) return;
       li.style.cssText = 'display:inline-flex!important;width:auto!important;';
