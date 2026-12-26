@@ -3913,3 +3913,30 @@ window.deleteCustomAlbum = function(albumName) {
   window.openDeleteGroupDialog(albumName, false);
 };
 setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 500);
+
+// === OBSLUGA PRZYCISKU COFNIJ NA TELEFONIE DLA RAMEK MODALNYCH (PRZENIES / USUN) ===
+(function(){
+  if (window._jagaModalBackHook) return;
+  window._jagaModalBackHook = true;
+  const origDel = window.openDeleteGroupDialog;
+  if (typeof origDel === 'function') {
+    window.openDeleteGroupDialog = function(groupName, isCollage) {
+      origDel(groupName, isCollage);
+      if (document.getElementById('jagaDelGroupModal')) {
+        try { history.pushState({ jagaDelGroupModal: true }, '', location.href); } catch (e) {}
+      }
+    };
+  }
+  window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaMoveModal')) {
+      e.stopImmediatePropagation();
+      window.closeJagaMoveModal?.(true);
+      return;
+    }
+    const delM = document.getElementById('jagaDelGroupModal');
+    if (delM) {
+      e.stopImmediatePropagation();
+      delM.remove();
+    }
+  }, true);
+})();
