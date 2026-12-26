@@ -110,7 +110,7 @@ window.loadReviews = async function() {
   const topTabs = '<div style="display:flex;justify-content:center;gap:12px;margin-bottom:20px;"><button type="button" onclick="toggleReviewForm()" class="btn-card btn-card-gold" style="cursor:pointer;">➕ Dodaj opinię</button></div>';
   const starsPick = '<input type="hidden" id="revRating" value="5"><div id="revStarPicker" style="display:flex;align-items:center;justify-content:space-between;background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:8px;padding:8px 14px;margin-bottom:10px;"><span style="font-size:13px;color:#C8BFB6;">Ocena:</span><div style="display:flex;gap:6px;">' + [1,2,3,4,5].map(v => '<span data-v="' + v + '" onclick="setReviewStars(' + v + ')" style="font-size:26px;line-height:1;cursor:pointer;color:#facc15;user-select:none;">★</span>').join('') + '</div></div>';
   const photoPick = '<div style="margin-bottom:12px;background:#141110;border:1px dashed rgba(197,155,72,0.45);border-radius:8px;padding:10px 12px;"><label style="display:block;font-size:13px;color:#C59B48;margin-bottom:6px;cursor:pointer;">📷 Dodaj zdjęcie swojej fryzury (opcjonalnie):</label><input type="file" id="revPhotoFile" accept="image/*" style="color:#ccc;font-size:13px;width:100%;"></div>';
-  const formHtml = '<div id="revFormBox" style="display:none;background:#241F1C;border:1px solid #C59B48;border-radius:12px;padding:22px;margin-bottom:24px;color:#F9F6F0;"><h3 id="revFormTitle" style="font-family:var(--font-serif);color:#C59B48;margin-bottom:14px;">Dodaj swoją opinię</h3><input type="text" id="revAuthor" placeholder="Twoje imię" maxlength="50" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:10px;">' + starsPick + '<textarea id="revText" rows="3" placeholder="Napisz kilka słów o swojej fryzurze i wizycie..." maxlength="800" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:6px;font-family:inherit;"></textarea><div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" onclick="document.getElementById('revText')?.blur()" style="background:rgba(197,155,72,0.16);border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">⌨️ Schowaj klawiaturę</button></div>' + photoPick + '<div style="display:flex;gap:10px;"><button type="button" id="btnSendReview" onclick="submitReview()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Opublikuj opinię</button><button type="button" onclick="document.getElementById(\'revFormBox\').style.display=\'none\'" class="btn-card btn-card-outline" style="cursor:pointer;">Anuluj</button></div></div>';
+  const formHtml = '<div id="revFormBox" style="display:none;background:#241F1C;border:1px solid #C59B48;border-radius:12px;padding:22px;margin-bottom:24px;color:#F9F6F0;"><h3 id="revFormTitle" style="font-family:var(--font-serif);color:#C59B48;margin-bottom:14px;">Dodaj swoją opinię</h3><input type="text" id="revAuthor" placeholder="Twoje imię" maxlength="50" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:10px;">' + starsPick + '<textarea id="revText" rows="3" placeholder="Napisz kilka słów o swojej fryzurze i wizycie..." maxlength="800" style="width:100%;padding:11px;border-radius:8px;border:1px solid rgba(197,155,72,0.4);background:#141110;color:#fff;margin-bottom:6px;font-family:inherit;"></textarea><div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" onclick="document.getElementById(\'revText\')?.blur()" style="background:rgba(197,155,72,0.16);border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">⌨️ Schowaj klawiaturę</button></div>' + photoPick + '<div style="display:flex;gap:10px;"><button type="button" id="btnSendReview" onclick="submitReview()" class="btn-card btn-card-gold" style="flex:1;justify-content:center;cursor:pointer;">Opublikuj opinię</button><button type="button" onclick="document.getElementById(\'revFormBox\').style.display=\'none\'" class="btn-card btn-card-outline" style="cursor:pointer;">Anuluj</button></div></div>';
 
   const cardsHtml = list.length ? list.map(r => {
     const isMine = myIds.includes(r.id);
@@ -2189,7 +2189,7 @@ window.syncTopBackButton = function(activePageId) {
   // Chowanie klawiatury natychmiast po kliknięciu "Opublikuj opinię" lub "Anuluj"
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('#btnSendReview, #revFormBox button');
-    if (btn) { hideKeyboard(); setTimeout(hideKeyboard, 100); }
+    if (btn) hideKeyboard();
   }, true);
 })();
 
@@ -4046,27 +4046,4 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   };
 
   document.addEventListener('pointerup', registerHeroTap, true);
-})();
-
-
-// === JAGA OPINIE KEYBOARD DONE V1 ===
-(function() {
-    if (window._jagaOpinieDoneV1) return;
-    window._jagaOpinieDoneV1 = true;
-
-    document.addEventListener('focusin', function(e) {
-        if (e.target && e.target.id === 'revText') {
-            e.target.setAttribute('enterkeyhint', 'done');
-        }
-    }, true);
-
-    document.addEventListener('keydown', function(e) {
-        if (e.target && e.target.id === 'revText' &&
-            e.key === 'Enter' && !e.shiftKey) {
-
-            e.preventDefault();
-            e.target.blur();
-        }
-    }, true);
-
 })();
