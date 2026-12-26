@@ -1985,7 +1985,7 @@ window.syncTopBackButton = function(activePageId) {
   localStorage.removeItem('jaga_adm_dev');
   window._jagaAdminUnlockedInTab = false;
 
-  window.syncAdminNavVisibility = () => setAdm(!!window._jagaAdminUnlockedInTab); const setAdm = (s) => {
+  const setAdm = (s) => {
     document.documentElement.classList.toggle('jaga-adm-ok', !!s);
     const b = document.getElementById('nav-admin'), li = b?.closest('li');
     if(!b) return;
@@ -1994,6 +1994,7 @@ window.syncTopBackButton = function(activePageId) {
     if(li) li.style.setProperty('display', s ? (ph ? 'flex' : 'inline-flex') : 'none', 'important');
     window.cleanHeaderAndLayout?.();
   };
+  window.syncAdminNavVisibility = () => setAdm(!!window._jagaAdminUnlockedInTab || document.documentElement.classList.contains('jaga-adm-ok'));
   setAdm(false);
 
   const chkAdm = async () => {
@@ -2001,15 +2002,16 @@ window.syncTopBackButton = function(activePageId) {
     try { const { data } = await sb.auth.getSession(); ok = !!data?.session; } catch(x) {}
     setAdm(ok || window._jagaAdminUnlockedInTab);
   };
-  let _taps = 0, _tTimer = null, _lastTapTs = 0;
+  let _taps = 0, _tTimer = null, _lastPtrTs = 0;
   const handleHeroTap = (ev) => {
-    if (!ev.target.closest('#page-home .hero-image-box, .hero-image-box, #page-home img[src*="hero-sploty"]')) return;
+    const box = ev.target.closest('#page-home .hero-image-box, .hero-image-box, #page-home img[src*="hero-sploty"]');
+    if (!box) return;
     const now = Date.now();
-    if (now - _lastTapTs < 90) return;
-    _lastTapTs = now;
+    if (now - _lastPtrTs < 120) return;
+    _lastPtrTs = now;
     _taps++;
     clearTimeout(_tTimer);
-    _tTimer = setTimeout(() => { _taps = 0; }, 4000);
+    _tTimer = setTimeout(() => { _taps = 0; }, 4500);
     if (_taps >= 5) {
       _taps = 0;
       window._jagaAdminUnlockedInTab = true;
@@ -2018,8 +2020,10 @@ window.syncTopBackButton = function(activePageId) {
       window.cleanHeaderAndLayout?.();
     }
   };
-  document.addEventListener('pointerup', handleHeroTap, true);
-  document.addEventListener('click', handleHeroTap, true);
+  document.addEventListener('pointerdown', handleHeroTap, true);
+  document.addEventListener('contextmenu', (ev) => {
+    if (ev.target.closest('#page-home .hero-image-box, .hero-image-box')) ev.preventDefault();
+  }, true);
   chkAdm();
   window.addEventListener('load', chkAdm);
 
