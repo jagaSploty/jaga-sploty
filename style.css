@@ -925,3 +925,46 @@ html.is-phone header #btnBackTop {
 #adminPanelBox #admTab-photos:not([style*="display: block"]) {
   display: none;
 }
+
+/* === RESPONSYWNE DOPASOWANIE OKNA LAPTOPA PRZY PODZIALE EKRANU NA POL === */
+@media (max-width: 980px) {
+  html.is-desktop header .container,
+  html.is-desktop header .nav-wrapper {
+    height: auto !important;
+    min-height: 64px !important;
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+  }
+  html.is-desktop header .nav-links {
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  html.is-desktop #page-home.active .home-card-wrapper {
+    padding: 16px 12px !important;
+  }
+  html.is-desktop #page-home.active .business-card {
+    padding: 20px 16px !important;
+  }
+  html.is-desktop #page-home.active .card-top-grid {
+    grid-template-columns: 1fr !important;
+    gap: 18px !important;
+  }
+  html.is-desktop #page-home.active .badge,
+  html.is-desktop #page-home.active .badge.promo-pulse {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html.is-desktop #page-home.active .hero-image-box {
+    height: auto !important;
+    max-height: 360px !important;
+    aspect-ratio: 4 / 3;
+  }
+  html.is-desktop #jagaHeroSocialBar > button {
+    white-space: nowrap !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+  }
+}
