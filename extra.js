@@ -3803,3 +3803,40 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   };
 })();
+
+// === KURTYNA INICJALIZACJA... + ROZBLYSK TAKZE DLA PODSTRON ADMINA (STATYSTYKI, ZDJECIA, USTAWIENIA ITD.) ===
+(function(){
+  if (window._jagaAdmSubCurtainV1) return;
+  window._jagaAdmSubCurtainV1 = true;
+
+  const triggerFlashOnEl = (el) => {
+    if (!el) return;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = 'jagaPageAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1) both';
+  };
+
+  const origSwitchAdm = window.switchAdmTab;
+  if (typeof origSwitchAdm === 'function') {
+    window.switchAdmTab = function(n, fromPop) {
+      const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+      const prev = window._currentAdmSubTab || 'hub';
+      if (prev !== target) {
+        window.showSubpageInitCurtain?.(320);
+        setTimeout(() => {
+          triggerFlashOnEl(document.getElementById('admTab-' + target));
+        }, 325);
+      }
+      origSwitchAdm(n, fromPop);
+    };
+  }
+
+  document.addEventListener('click', (e) => {
+    const subBtn = e.target.closest('#jagaSummarySubTabBtn, #jagaVisitorsSubTabBtn, #jagaDesktopAnalyticsBtn');
+    if (!subBtn) return;
+    window.showSubpageInitCurtain?.(260);
+    setTimeout(() => {
+      triggerFlashOnEl(document.getElementById('admTab-stats'));
+    }, 265);
+  }, true);
+})();
