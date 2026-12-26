@@ -2001,18 +2001,25 @@ window.syncTopBackButton = function(activePageId) {
     try { const { data } = await sb.auth.getSession(); ok = !!data?.session; } catch(x) {}
     setAdm(ok || window._jagaAdminUnlockedInTab);
   };
-    let _taps = 0, _tTimer = null;
-  document.addEventListener('click', (ev) => {
-    if (!ev.target.closest('#page-home .hero-image-box, .hero-image-box')) return;
+  let _taps = 0, _tTimer = null, _lastTapTs = 0;
+  const handleHeroTap = (ev) => {
+    if (!ev.target.closest('#page-home .hero-image-box, .hero-image-box, #page-home img[src*="hero-sploty"]')) return;
+    const now = Date.now();
+    if (now - _lastTapTs < 90) return;
+    _lastTapTs = now;
     _taps++;
     clearTimeout(_tTimer);
-    _tTimer = setTimeout(() => { _taps = 0; }, 3500);
+    _tTimer = setTimeout(() => { _taps = 0; }, 4000);
     if (_taps >= 5) {
       _taps = 0;
       window._jagaAdminUnlockedInTab = true;
+      document.documentElement.classList.add('jaga-adm-ok');
       setAdm(true);
+      window.cleanHeaderAndLayout?.();
     }
-  }, true);
+  };
+  document.addEventListener('pointerup', handleHeroTap, true);
+  document.addEventListener('click', handleHeroTap, true);
   chkAdm();
   window.addEventListener('load', chkAdm);
 
