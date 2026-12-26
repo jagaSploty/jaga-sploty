@@ -3804,10 +3804,10 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 })();
 
-// === KURTYNA INICJALIZACJA... + ROZBLYSK TAKZE DLA PODSTRON ADMINA (STATYSTYKI, ZDJECIA, USTAWIENIA ITD.) ===
+// === INTELIGENTNA KURTYNA INICJALIZACJA... (CZEKA NA PELNE ZALADOWANIE PRZYCISKOW I DANYCH) ===
 (function(){
-  if (window._jagaAdmSubCurtainV1) return;
-  window._jagaAdmSubCurtainV1 = true;
+  if (window._jagaSmartInitCurtainV2) return;
+  window._jagaSmartInitCurtainV2 = true;
 
   const triggerFlashOnEl = (el) => {
     if (!el) return;
@@ -3816,27 +3816,55 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     el.style.animation = 'jagaPageAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1) both';
   };
 
+  window.runWithInitCurtain = async function(taskFn, targetElSelector, minMs) {
+    if (document.getElementById('jagaBootCurtain')) {
+      if (typeof taskFn === 'function') await taskFn();
+      return;
+    }
+    document.getElementById('jagaSubCurtain')?.remove();
+    const cur = document.createElement('div');
+    cur.id = 'jagaSubCurtain';
+    cur.style.cssText = 'position:fixed;inset:0;background:#141110;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:1;transition:opacity 0.22s ease;';
+    cur.innerHTML =
+      '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.35rem;font-weight:700;color:#C59B48;letter-spacing:0.6px;">Jaga-Studio Splotów</div>' +
+      '<div style="display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:999px;border:1px solid rgba(197,155,72,0.45);background:rgba(197,155,72,0.1);color:#F9F6F0;font-size:13px;font-weight:600;">' +
+        '<span style="width:10px;height:10px;border-radius:50%;background:#facc15;box-shadow:0 0 10px #facc15;"></span>' +
+        '<span>Inicjalizacja...</span>' +
+      '</div>';
+    document.body.appendChild(cur);
+
+    const t0 = Date.now();
+    try {
+      if (typeof taskFn === 'function') await taskFn();
+    } catch (e) {}
+    const waitLeft = Math.max(0, (minMs || 420) - (Date.now() - t0));
+    if (waitLeft > 0) await new Promise(r => setTimeout(r, waitLeft));
+
+    const el = targetElSelector ? document.querySelector(targetElSelector) : document.querySelector('.page-view.active');
+    triggerFlashOnEl(el);
+    cur.style.opacity = '0';
+    setTimeout(() => cur.remove(), 230);
+  };
+
   const origSwitchAdm = window.switchAdmTab;
   if (typeof origSwitchAdm === 'function') {
     window.switchAdmTab = function(n, fromPop) {
       const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
-      const prev = window._currentAdmSubTab || 'hub';
-      if (prev !== target) {
-        window.showSubpageInitCurtain?.(320);
-        setTimeout(() => {
-          triggerFlashOnEl(document.getElementById('admTab-' + target));
-        }, 325);
-      }
-      origSwitchAdm(n, fromPop);
+      window.runWithInitCurtain(async () => {
+        origSwitchAdm(target, fromPop);
+        if (target === 'stats' && typeof window.loadAdminStats === 'function') await window.loadAdminStats();
+        if (target === 'offer' && typeof window.renderAdminOfferManager === 'function') await window.renderAdminOfferManager();
+        if (target === 'lock' && typeof window.buildFullSettingsTab === 'function') await window.buildFullSettingsTab();
+        if (target === 'blacklist' && typeof window.loadBlacklist === 'function') await window.loadBlacklist();
+      }, '#admTab-' + target, 420);
     };
   }
 
   document.addEventListener('click', (e) => {
     const subBtn = e.target.closest('#jagaSummarySubTabBtn, #jagaVisitorsSubTabBtn, #jagaDesktopAnalyticsBtn');
     if (!subBtn) return;
-    window.showSubpageInitCurtain?.(260);
-    setTimeout(() => {
-      triggerFlashOnEl(document.getElementById('admTab-stats'));
-    }, 265);
+    window.runWithInitCurtain(async () => {
+      await new Promise(r => setTimeout(r, 260));
+    }, '#admTab-stats', 450);
   }, true);
 })();
