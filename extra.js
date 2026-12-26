@@ -3591,7 +3591,7 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
     if (m1) m1.remove();
     if (m2) m2.remove();
     lockBgScroll(false);
-    if (wasOpen && !fromPop && history.state && history.state.jagaModal) {
+    const isPhone = document.documentElement.classList.contains('is-phone'); if (isPhone && wasOpen && !fromPop && history.state && history.state.jagaModal) {
       try { history.back(); } catch (e) {}
     }
   };
@@ -3605,7 +3605,7 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       if (!wasOpen && ov) {
         lockBgScroll(true);
         ov.style.overscrollBehavior = 'contain';
-        try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
+        if (document.documentElement.classList.contains('is-phone')) { try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {} }
         const cancelBtn = document.getElementById('jagaMoveCancelBtn');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
         ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
@@ -3622,7 +3622,7 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       if (!wasOpen && ov) {
         lockBgScroll(true);
         ov.style.overscrollBehavior = 'contain';
-        try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {}
+        if (document.documentElement.classList.contains('is-phone')) { try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: true }, '', location.href); } catch (e) {} }
         const cancelBtn = document.getElementById('btnDelGroupCancel');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
         ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
