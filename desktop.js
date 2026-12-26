@@ -341,3 +341,44 @@
   window.addEventListener('load', placeBar);
   setTimeout(placeBar, 400);
 })();
+// === STRZAŁKA POWROTU NA LAPTOPIE: TYLKO GDY ZNIKNIE GÓRNY PASEK + 1 KLIKNIĘCIE ===
+(function(){
+  if (!document.documentElement.classList.contains('is-desktop')) return;
+
+  const updateDesktopArrow = () => {
+    const btn = document.getElementById('btnBackTop');
+    if (!btn) return;
+    const activeSec = document.querySelector('.page-view.active');
+    const isHome = !activeSec || activeSec.id === 'page-home';
+    const headerEl = document.querySelector('header');
+    const headerVisible = headerEl ? (headerEl.getBoundingClientRect().bottom > 8) : true;
+
+    if (isHome || headerVisible) {
+      btn.style.setProperty('display', 'none', 'important');
+      return;
+    }
+
+    btn.title = 'Wróć na stronę główną (Wizytówka)';
+    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+    if (btn.parentElement !== document.body) document.body.appendChild(btn);
+    btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:14px!important;left:14px!important;padding:7px 9px!important;min-width:auto!important;background:rgba(20,17,16,0.95)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:2147483000!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 14px rgba(0,0,0,0.75)!important;';
+  };
+
+  window.syncTopBackButton = updateDesktopArrow;
+  window.addEventListener('scroll', updateDesktopArrow, { passive: true });
+  window.addEventListener('resize', updateDesktopArrow);
+  window.addEventListener('hashchange', () => setTimeout(updateDesktopArrow, 40));
+  setInterval(updateDesktopArrow, 350);
+
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('#btnBackTop');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window._currentAdmSubTab = 'hub';
+    if (typeof window.showPage === 'function') window.showPage('home');
+    location.hash = '#home';
+    window.syncActiveNavLink?.('home');
+    updateDesktopArrow();
+  }, true);
+})();
