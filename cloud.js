@@ -130,8 +130,9 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
   const ov = document.createElement('div');
   ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.82);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;';
-  ov.innerHTML = '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"></div>';
+  ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="go" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><button type="submit" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" tabindex="-1">OK</button></form>';
   document.body.appendChild(ov);
+  const frm = document.getElementById('jagaInstantForm');
   const inp = document.getElementById('jagaInstantInp');
   inp.value = orig;
 
@@ -160,6 +161,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
     else if (kbdOpened && h >= startH - 40) finishWithDelay(true);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
+  frm.addEventListener('submit', (e) => { e.preventDefault(); finishWithDelay(true); });
   inp.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); finishWithDelay(true); } else if (e.key === 'Escape') { e.preventDefault(); finishWithDelay(false); } });
   inp.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); finishWithDelay(true); } });
   inp.addEventListener('blur', () => finishWithDelay(true));
