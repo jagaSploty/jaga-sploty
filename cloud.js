@@ -1,4 +1,4 @@
-﻿window.escHtml = function(s) {
+window.escHtml = function(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
 window.validateImageFile = function(f) {
@@ -18,7 +18,13 @@ window.unlockAdminBtn = function() {
 };
 window.toggleNewAlbumInput = function() {
   const s = document.getElementById('albumSelect'), i = document.getElementById('newAlbumName');
-  if (s && i) { i.style.display = (s.value === '__NEW__') ? 'block' : 'none'; if (s.value === '__NEW__') i.focus(); }
+  if (s && i) {
+    i.style.display = (s.value === '__NEW__') ? 'block' : 'none';
+    if (s.value === '__NEW__') {
+      i.focus();
+      i.oninput = () => { window._pendingNewAlbum = i.value.trim(); };
+    }
+  }
 };
 function updateAlbumDropdown(sel) {
   const s = document.getElementById('albumSelect'); if (!s) return;
@@ -118,7 +124,18 @@ window.renderAdminPhotos = function() {
 };
 window.editPhotoDesc = async function(id) { const p = allPhotos.find(x => x.id === id); const d = prompt('Legenda dla Nr '+(p?.photo_number||'')+':', p?.description||''); if (d!==null) { await sb.from('photos').update({description:d.trim()}).eq('id',id); await loadPhotos(); } };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
-window.movePhoto = async function(id, oldA) { const ex=[...new Set(allPhotos.map(p=>p.album_name))].join(', '); const t=prompt('Przenieś do ('+ex+') lub wpisz nowy:',oldA); if(t&&t.trim()!==oldA){ await sb.from('photos').update({album_name:t.trim()}).eq('id',id); await loadPhotos(t.trim()); } };
+window.movePhoto = async function(id, oldA) {
+  const typedNew = (document.getElementById('newAlbumName')?.value || window._pendingNewAlbum || '').trim();
+  const list = [...new Set([...allPhotos.map(p => p.album_name), typedNew].filter(Boolean))];
+  const defTarget = (typedNew && typedNew !== oldA) ? typedNew : oldA;
+  const t = prompt('Przenieś do (' + list.join(', ') + ') lub wpisz nowy:', defTarget);
+  if (t && t.trim() !== oldA) {
+    const clean = t.trim();
+    window._pendingNewAlbum = '';
+    await sb.from('photos').update({ album_name: clean }).eq('id', id);
+    await loadPhotos(clean);
+  }
+};
 window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); const { error: delErr } = await sb.from('photos').delete().eq('id',id); if (delErr) return alert('Błąd usuwania: ' + delErr.message); await loadPhotos(); } };
 window.loadBlacklist = async function() { const box=document.getElementById('blacklistContainer'); if(!box)return; const {data}=await sb.from('blacklist').select('*'); box.innerHTML=(data&&data.length)?data.map(b=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #333;"><span>${b.ip_or_id}</span><button onclick="removeBan(${b.id})" style="background:#b91c1c;color:#fff;border:none;padding:4px 8px;">Usuń</button></div>`).join(''):'Brak wpisów.'; };
 window.addManualBan = async function() { const ip=document.getElementById('banInput')?.value.trim(); if(ip){ await sb.from('blacklist').insert({ip_or_id:ip,reason:'Admin'}); document.getElementById('banInput').value=''; loadBlacklist(); } };

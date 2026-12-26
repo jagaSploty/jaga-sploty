@@ -30,11 +30,31 @@
 
   window.addEventListener('DOMContentLoaded', window.cleanHeaderAndLayout);
   window.addEventListener('resize', window.cleanHeaderAndLayout);
+
+  // Zamykanie klawiatury ekranowej (Android / iOS) po kliknięciu Gotowe/Enter lub po zapisie
+  const closeMobileKeyboard = (el) => {
+    const target = el || document.activeElement;
+    if (target && typeof target.blur === 'function') target.blur();
+    if (window.visualViewport) window.scrollTo(window.scrollX, window.scrollY);
+  };
+
+  document.addEventListener('keydown', function(e) {
+    if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey && e.target && e.target.matches('input, textarea')) {
+      e.preventDefault();
+      closeMobileKeyboard(e.target);
+    }
+  }, true);
+
+  document.addEventListener('beforeinput', function(e) {
+    if (e.inputType === 'insertLineBreak' && e.target && e.target.matches('input, textarea')) {
+      e.preventDefault();
+      closeMobileKeyboard(e.target);
+    }
+  }, true);
+
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('#btnSendReview, #btnUpload, button[onclick*="save"], button[onclick*="editPhotoDesc"]')) {
+      setTimeout(() => closeMobileKeyboard(), 50);
+    }
+  }, true);
 })();
-// === ZAMYKANIE KLAWIATURY PO ZATWIERDZENIU (OPINIE, LEGENDA, POLA TEKSTOWE) ===
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.matches('input[type="text"], textarea')) {
-    if (e.target.tagName === 'TEXTAREA') e.preventDefault();
-    e.target.blur();
-  }
-});
