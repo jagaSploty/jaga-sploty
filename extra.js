@@ -3653,3 +3653,26 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
     };
   }
 })();
+
+// === PODSWIETLANIE AKTYWNEJ ZAKLADKI W MENU GLOWNYM (WIZYTOWKA / OFERTA / ALBUM / ADMIN ITD.) ===
+window.syncActiveNavLink = function(pageId) {
+  const clean = String(pageId || location.hash || 'home').replace(/^#?(page-)?/, '').trim() || 'home';
+  const targetId = 'nav-' + clean;
+  document.querySelectorAll('header .nav-links a').forEach(a => {
+    const isAct = (a.id === targetId);
+    a.classList.toggle('active-link', isAct);
+    if (isAct) {
+      a.style.setProperty('color', '#facc15', 'important');
+      a.style.setProperty('text-decoration', 'underline', 'important');
+      a.style.setProperty('text-underline-offset', '6px', 'important');
+      a.style.setProperty('text-decoration-thickness', '2px', 'important');
+    } else {
+      a.style.removeProperty('color');
+      a.style.removeProperty('text-decoration');
+      a.style.removeProperty('text-underline-offset');
+      a.style.removeProperty('text-decoration-thickness');
+    }
+  });
+};
+document.addEventListener('DOMContentLoaded', () => window.syncActiveNavLink());
+window.addEventListener('hashchange', () => window.syncActiveNavLink());
