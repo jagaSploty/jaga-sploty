@@ -3725,35 +3725,42 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
   document.addEventListener('pointerup', registerHeroTap, true);
 })();
-// === MODUŁ KOLAŻY (CZĘŚĆ 1: PODGLĄD Z PRZESUWANIEM) ===
+// === MODUŁ KOLAŻY (CZĘŚĆ 1: PEŁNY ZOOM 5X + PRZEWIJANIE PO ZDJĘCIACH) ===
 window.openCollageLightbox = function(urls, startIdx, titleBase, descRaw) {
   if (!Array.isArray(urls) || !urls.length) return;
   let idx = Math.max(0, Math.min(urls.length - 1, Number(startIdx) || 0));
   document.getElementById('jagaZoomOverlay')?.remove();
   const ov = document.createElement('div');
   ov.id = 'jagaZoomOverlay';
-  ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;user-select:none;';
-  const nav = urls.length > 1 ? '<button type="button" id="jagaColPrev" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.9);border:1.5px solid #d4af37;color:#facc15;width:42px;height:42px;border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;z-index:20;">‹</button><button type="button" id="jagaColNext" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.9);border:1.5px solid #d4af37;color:#facc15;width:42px;height:42px;border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;z-index:20;">›</button>' : '';
+  ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;user-select:none;';
+  const nav = urls.length > 1 ? '<button type="button" id="jagaColPrev" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.92);border:1.5px solid #d4af37;color:#facc15;width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:800;cursor:pointer;z-index:25;">‹</button><button type="button" id="jagaColNext" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.92);border:1.5px solid #d4af37;color:#facc15;width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:800;cursor:pointer;z-index:25;">›</button>' : '';
   const desc = (descRaw && descRaw.trim()) ? escHtml(descRaw) : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
-  ov.innerHTML = '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;display:flex;align-items:center;justify-content:center;padding:12px;">' + nav + '<img id="jagaColImg" src="' + urls[idx] + '" draggable="false" style="max-width:94%;max-height:94%;object-fit:contain;border-radius:8px;"></div><div style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;"><div style="max-width:860px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;"><strong id="jagaColCounter" style="color:#d4af37;font-size:14px;">' + escHtml(titleBase) + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length + '</strong><button type="button" id="jagaCloseZoomBtn" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:800;font-size:13px;cursor:pointer;">✕ Zamknij</button></div><div style="font-size:14px;line-height:1.4;max-height:14vh;overflow-y:auto;color:#f5f0ea;">' + desc + '</div></div></div>';
+  ov.innerHTML = '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:zoom-in;">' + nav + '<img id="jagaZoomTarget" src="' + urls[idx] + '" draggable="false" style="max-width:94%;max-height:94%;object-fit:contain;transform-origin:center center;touch-action:none;pointer-events:none;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,0.8);"></div><div style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;z-index:20;"><div style="max-width:860px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;"><strong id="jagaColCounter" style="color:#d4af37;font-size:14px;">' + escHtml(titleBase) + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length + '</strong><button type="button" id="jagaCloseZoomBtn" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:800;font-size:13px;cursor:pointer;">✕ Zamknij</button></div><div style="font-size:14px;line-height:1.4;max-height:14vh;overflow-y:auto;color:#f5f0ea;">' + desc + '</div></div></div>';
   document.body.appendChild(ov);
   document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
-  const imgEl = document.getElementById('jagaColImg'), cntEl = document.getElementById('jagaColCounter');
-  const go = (d) => { idx = (idx + d + urls.length) % urls.length; imgEl.src = urls[idx]; cntEl.textContent = titleBase + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length; };
-  document.getElementById('jagaColPrev')?.addEventListener('click', (e) => { e.stopPropagation(); go(-1); });
-  document.getElementById('jagaColNext')?.addEventListener('click', (e) => { e.stopPropagation(); go(1); });
+  const vp = document.getElementById('jagaZoomViewport'), img = document.getElementById('jagaZoomTarget'), cntEl = document.getElementById('jagaColCounter');
+  let scale = 1, posX = 0, posY = 0, startDist = 0, startScale = 1, startX = 0, startY = 0, swipeX = 0, isDrag = false, moved = false, tapTs = 0;
+  const upd = (sm) => { img.style.transition = sm ? 'transform 0.15s ease-out' : 'none'; img.style.transform = `translate3d(${posX}px,${posY}px,0) scale(${scale})`; vp.style.cursor = scale > 1 ? 'grab' : 'zoom-in'; };
+  const go = (d) => { scale = 1; posX = 0; posY = 0; upd(false); idx = (idx + d + urls.length) % urls.length; img.src = urls[idx]; cntEl.textContent = titleBase + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length; };
+  document.getElementById('jagaColPrev')?.addEventListener('pointerdown', (e) => { e.stopPropagation(); go(-1); });
+  document.getElementById('jagaColNext')?.addEventListener('pointerdown', (e) => { e.stopPropagation(); go(1); });
   document.getElementById('jagaCloseZoomBtn').onclick = () => window.closeJagaFeed?.(false);
-  let sx = 0; const vp = document.getElementById('jagaZoomViewport');
-  vp.addEventListener('touchstart', (e) => { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { passive: true });
-  vp.addEventListener('touchend', (e) => { if (e.changedTouches.length === 1 && urls.length > 1) { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); } }, { passive: true });
+  vp.addEventListener('touchstart', (e) => { if (e.target.closest('button')) return; e.preventDefault(); if (e.touches.length === 2) { moved = true; startDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); startScale = scale; } else if (e.touches.length === 1) { tapTs = Date.now(); moved = false; swipeX = e.touches[0].clientX; startX = swipeX - posX; startY = e.touches[0].clientY - posY; } }, { passive: false });
+  vp.addEventListener('touchmove', (e) => { e.preventDefault(); if (e.touches.length === 2) { moved = true; const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); scale = Math.min(5, Math.max(1, startScale * (dist / (startDist || 1)))); if (scale <= 1.03) { scale = 1; posX = 0; posY = 0; } upd(false); } else if (e.touches.length === 1) { if (scale > 1) { const nx = e.touches[0].clientX - startX, ny = e.touches[0].clientY - startY; if (Math.hypot(nx - posX, ny - posY) > 6) moved = true; posX = nx; posY = ny; upd(false); } else if (Math.abs(e.touches[0].clientX - swipeX) > 12) moved = true; } }, { passive: false });
+  vp.addEventListener('touchend', (e) => { if (e.target.closest('button')) return; e.preventDefault(); if (e.touches.length === 0) { const dx = (e.changedTouches[0]?.clientX || swipeX) - swipeX; if (scale <= 1.03 && urls.length > 1 && Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); else if (!moved && (Date.now() - tapTs) < 300) window.closeJagaFeed?.(false); } else if (e.touches.length === 1) { startX = e.touches[0].clientX - posX; startY = e.touches[0].clientY - posY; } }, { passive: false });
+  vp.addEventListener('wheel', (e) => { e.preventDefault(); scale = Math.min(5, Math.max(1, scale + (e.deltaY < 0 ? 0.35 : -0.35))); if (scale <= 1.03) { scale = 1; posX = 0; posY = 0; } upd(true); }, { passive: false });
+  vp.addEventListener('mousedown', (e) => { if (e.target.closest('button')) return; isDrag = true; moved = false; startX = e.clientX - posX; startY = e.clientY - posY; });
+  window.addEventListener('mousemove', (e) => { if (!isDrag || scale <= 1) return; const nx = e.clientX - startX, ny = e.clientY - startY; if (Math.hypot(nx - posX, ny - posY) > 5) moved = true; posX = nx; posY = ny; upd(false); });
+  window.addEventListener('mouseup', (e) => { if (!isDrag) return; isDrag = false; if (!moved && e.target.closest('#jagaZoomViewport')) window.closeJagaFeed?.(false); });
 };
+
 // === MODUŁ KOLAŻY (CZĘŚĆ 2: GRUPOWANIE ZDJĘĆ + UKRYCIE TEST) ===
 window._jagaBuildAlbumData = function() {
   const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
   const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   const favTab = '\uD83D\uDC4D Ulubione';
-  const baseSet = [...new Set(vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))];
+  const baseSet = [...new Set([...(isAdm ? ['TEST'] : []), ...vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))];
   const albums = ['Ogólny', favTab, ...baseSet];
   if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
   const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
@@ -3790,7 +3797,7 @@ window.renderAlbum = function() {
       const uJson = escHtml(JSON.stringify(list.map(x => x.image_url))), sub = String(p.album_name || '').split(' / ')[1] || 'Kolaż', lbl = 'Nr ' + (i + 1) + ' z ' + total + ' • ' + sub + ' (' + list.length + ')';
       const med = list.length === 2
         ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;height:220px;background:#141110;cursor:zoom-in;">' + list.map(x => '<img src="' + x.image_url + '" style="width:100%;height:220px;object-fit:cover;">').join('') + '</div>'
-        : '<div style="display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:109px 109px;gap:2px;height:220px;background:#141110;cursor:zoom-in;"><img src="' + list[0].image_url + '" style="grid-row:1/3;width:100%;height:220px;object-fit:cover;"><img src="' + list[1].image_url + '" style="width:100%;height:109px;object-fit:cover;"><img src="' + list[2].image_url + '" style="width:100%;height:109px;object-fit:cover;"></div>';
+        : '<div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:109px 109px;gap:2px;height:220px;background:#141110;cursor:zoom-in;"><img src="' + list[0].image_url + '" style="grid-row:1/3;width:100%;height:220px;object-fit:cover;"><img src="' + list[1].image_url + '" style="width:100%;height:109px;object-fit:cover;"><img src="' + list[2].image_url + '" style="width:100%;height:109px;object-fit:cover;"></div>';
       return '<div class="album-item" style="display:flex;flex-direction:column;position:relative;"><div class="photo-badge-corner">🧩 Kolaż (' + list.length + ')</div><div onclick="openCollageLightbox(' + uJson + ',0,\'' + lbl.replace(/'/g, "\\'") + '\',\'' + dRaw.replace(/'/g, "\\'").replace(/\n/g, ' ') + '\')">' + med + '</div><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;">' + lbl + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;color:#ddd;">' + dHtml + '</div></div>';
     }
     const sIdx = window.lbList.indexOf(p.image_url), lbl = (q.length > 0 || currentAlbum === favTab) ? ('Nr ' + p.photo_number + ' • ' + baseName) : ('Nr ' + (i + 1) + ' z ' + total + ' • ' + baseName);
