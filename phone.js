@@ -1,4 +1,4 @@
-﻿// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ TELEFONU (html.is-phone) ===
+// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ TELEFONU (html.is-phone) ===
 (function(){
   if (!document.documentElement.classList.contains('is-phone')) return;
   if (window._jagaPhoneModuleLoaded) return;
@@ -31,3 +31,10 @@
   window.addEventListener('DOMContentLoaded', window.cleanHeaderAndLayout);
   window.addEventListener('resize', window.cleanHeaderAndLayout);
 })();
+// === ZAMYKANIE KLAWIATURY PO ZATWIERDZENIU (OPINIE, LEGENDA, POLA TEKSTOWE) ===
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.matches('input[type="text"], textarea')) {
+    if (e.target.tagName === 'TEXTAREA') e.preventDefault();
+    e.target.blur();
+  }
+});
