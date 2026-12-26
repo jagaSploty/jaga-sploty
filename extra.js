@@ -3785,7 +3785,7 @@ window._jagaBuildAlbumData = function() {
   let flt = [];
   if (q.length > 0) flt = vis.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
   else if (currentAlbum === favTab) flt = vis.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
-  else if (currentAlbum === 'Ogólny') flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST').sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+  else if (currentAlbum === 'Ogólny') flt = (allPhotos || []).filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST').sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
   else flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
 
   const cards = [], colMap = new Map();

@@ -242,7 +242,7 @@ window.movePhoto = function(id, oldA) {
         '<button type="button" id="jagaColCreateBtn" style="width:100%;padding:8px;border-radius:7px;background:#0284c7;color:#fff;border:none;font-size:12px;font-weight:800;cursor:pointer;">🧩 Dodaj do kolażu</button>' +
       '</div>' +
       '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
-        '<input type="text" id="jagaMoveNewInp" placeholder="Lub wpisz nowy główny album..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:12px;">' +
+        '<input type="text" id="jagaMoveNewInp" placeholder="Dodaj nowy folder..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:12px;">' +
         '<button type="button" id="jagaMoveNewBtn" style="padding:9px 12px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:700;cursor:pointer;">OK</button>' +
       '</div>' +
       '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
