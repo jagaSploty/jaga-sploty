@@ -991,3 +991,22 @@ html.is-phone header #btnBackTop {
 .page-view.active {
   animation: jagaPageAppear 0.85s cubic-bezier(0.25, 0.8, 0.25, 1) both !important;
 }
+
+/* === ANIMACJA ZDJEC I KOLAZY W ALBUMIE PO NAJECHANIU KURSOREM === */
+.album-item {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease, border-color 0.32s ease !important;
+}
+.album-item img {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), filter 0.32s ease !important;
+}
+@media (hover: hover) {
+  .album-item:hover {
+    transform: translateY(-5px) !important;
+    border-color: #facc15 !important;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65), 0 0 14px rgba(250, 204, 21, 0.35) !important;
+  }
+  .album-item:hover img {
+    transform: scale(1.06) !important;
+    filter: brightness(1.07) !important;
+  }
+}
