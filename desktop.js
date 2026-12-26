@@ -341,13 +341,30 @@
   window.addEventListener('load', placeBar);
   setTimeout(placeBar, 400);
 })();
-// === STRZAŁKA POWROTU NA LAPTOPIE: TYLKO GDY ZNIKNIE GÓRNY PASEK + 1 KLIKNIĘCIE ===
+// === STRZAŁKA POWROTU NA LAPTOPIE: COFANIE O 1 POZIOM + POWRÓT FOKUSU NA KAFELEK ===
 (function(){
   if (!document.documentElement.classList.contains('is-desktop')) return;
+
+  let lastAdminTileSelector = '';
+  document.addEventListener('click', (e) => {
+    const tile = e.target.closest('#admTab-hub button');
+    if (!tile) return;
+    const oc = tile.getAttribute('onclick') || '';
+    if (oc) lastAdminTileSelector = '#admTab-hub button[onclick="' + oc.replace(/"/g, '\\"') + '"]';
+  }, true);
+
+  const getActiveAdminSub = () => {
+    const subs = ['photos', 'offer', 'blacklist', 'lock', 'stats'];
+    return subs.find(id => {
+      const el = document.getElementById('admTab-' + id);
+      return el && el.style.display !== 'none' && el.offsetParent !== null;
+    }) || '';
+  };
 
   const updateDesktopArrow = () => {
     const btn = document.getElementById('btnBackTop');
     if (!btn) return;
+    btn.removeAttribute('onclick');
     const activeSec = document.querySelector('.page-view.active');
     const isHome = !activeSec || activeSec.id === 'page-home';
     const headerEl = document.querySelector('header');
@@ -358,7 +375,7 @@
       return;
     }
 
-    btn.title = 'Wróć na stronę główną (Wizytówka)';
+    btn.title = getActiveAdminSub() ? 'Wróć do Panelu Admina' : 'Wróć na stronę główną (Wizytówka)';
     btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
     if (btn.parentElement !== document.body) document.body.appendChild(btn);
     btn.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:14px!important;left:14px!important;padding:7px 9px!important;min-width:auto!important;background:rgba(20,17,16,0.95)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:2147483000!important;visibility:visible!important;opacity:1!important;cursor:pointer!important;box-shadow:0 4px 14px rgba(0,0,0,0.75)!important;';
@@ -370,22 +387,42 @@
   window.addEventListener('hashchange', () => setTimeout(updateDesktopArrow, 40));
   setInterval(updateDesktopArrow, 350);
 
-  document.addEventListener('pointerdown', (e) => {
+  const handleBackAction = (e) => {
     const btn = e.target.closest('#btnBackTop');
     if (!btn) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (e.type !== 'click') return;
+
     const admPage = document.getElementById('page-admin');
-    const isInAdminSub = admPage && admPage.classList.contains('active') && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub';
-    if (isInAdminSub) {
+    const activeSub = (admPage && admPage.classList.contains('active')) ? getActiveAdminSub() : '';
+    if (activeSub) {
       window.switchAdmTab?.('hub', true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        const prevBtn = lastAdminTileSelector ? document.querySelector(lastAdminTileSelector) : null;
+        if (prevBtn) {
+          prevBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          prevBtn.focus({ preventScroll: true });
+          prevBtn.style.boxShadow = '0 0 0 2px #facc15, 0 0 18px rgba(250,204,21,0.7)';
+          setTimeout(() => { prevBtn.style.boxShadow = ''; }, 1600);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        updateDesktopArrow();
+      }, 40);
     } else {
       window._currentAdmSubTab = 'hub';
       if (typeof window.showPage === 'function') window.showPage('home');
       location.hash = '#home';
       window.syncActiveNavLink?.('home');
+      setTimeout(() => {
+        const homeNav = document.getElementById('nav-home');
+        if (homeNav) homeNav.focus({ preventScroll: true });
+        updateDesktopArrow();
+      }, 40);
     }
-    updateDesktopArrow();
-  }, true);
+  };
+
+  document.addEventListener('pointerdown', handleBackAction, true);
+  document.addEventListener('click', handleBackAction, true);
 })();
