@@ -3725,3 +3725,75 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
   document.addEventListener('pointerup', registerHeroTap, true);
 })();
+// === MODUŁ KOLAŻY (CZĘŚĆ 1: PODGLĄD Z PRZESUWANIEM) ===
+window.openCollageLightbox = function(urls, startIdx, titleBase, descRaw) {
+  if (!Array.isArray(urls) || !urls.length) return;
+  let idx = Math.max(0, Math.min(urls.length - 1, Number(startIdx) || 0));
+  document.getElementById('jagaZoomOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'jagaZoomOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;user-select:none;';
+  const nav = urls.length > 1 ? '<button type="button" id="jagaColPrev" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.9);border:1.5px solid #d4af37;color:#facc15;width:42px;height:42px;border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;z-index:20;">‹</button><button type="button" id="jagaColNext" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(36,31,28,0.9);border:1.5px solid #d4af37;color:#facc15;width:42px;height:42px;border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;z-index:20;">›</button>' : '';
+  const desc = (descRaw && descRaw.trim()) ? escHtml(descRaw) : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
+  ov.innerHTML = '<div id="jagaZoomViewport" style="flex:1;width:100%;position:relative;display:flex;align-items:center;justify-content:center;padding:12px;">' + nav + '<img id="jagaColImg" src="' + urls[idx] + '" draggable="false" style="max-width:94%;max-height:94%;object-fit:contain;border-radius:8px;"></div><div style="flex-shrink:0;background:#1e1916;border-top:2px solid #d4af37;padding:12px 16px;color:#eee;"><div style="max-width:860px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;"><strong id="jagaColCounter" style="color:#d4af37;font-size:14px;">' + escHtml(titleBase) + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length + '</strong><button type="button" id="jagaCloseZoomBtn" style="background:#d4af37;color:#141110;border:none;border-radius:8px;padding:7px 14px;font-weight:800;font-size:13px;cursor:pointer;">✕ Zamknij</button></div><div style="font-size:14px;line-height:1.4;max-height:14vh;overflow-y:auto;color:#f5f0ea;">' + desc + '</div></div></div>';
+  document.body.appendChild(ov);
+  document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+  const imgEl = document.getElementById('jagaColImg'), cntEl = document.getElementById('jagaColCounter');
+  const go = (d) => { idx = (idx + d + urls.length) % urls.length; imgEl.src = urls[idx]; cntEl.textContent = titleBase + ' • Ujęcie ' + (idx + 1) + ' z ' + urls.length; };
+  document.getElementById('jagaColPrev')?.addEventListener('click', (e) => { e.stopPropagation(); go(-1); });
+  document.getElementById('jagaColNext')?.addEventListener('click', (e) => { e.stopPropagation(); go(1); });
+  document.getElementById('jagaCloseZoomBtn').onclick = () => window.closeJagaFeed?.(false);
+  let sx = 0; const vp = document.getElementById('jagaZoomViewport');
+  vp.addEventListener('touchstart', (e) => { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { passive: true });
+  vp.addEventListener('touchend', (e) => { if (e.changedTouches.length === 1 && urls.length > 1) { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); } }, { passive: true });
+};
+// === MODUŁ KOLAŻY (CZĘŚĆ 2: GRUPOWANIE ZDJĘĆ + UKRYCIE TEST) ===
+window._jagaBuildAlbumData = function() {
+  const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
+  const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+  const favTab = '\uD83D\uDC4D Ulubione';
+  const baseSet = [...new Set(vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))];
+  const albums = ['Ogólny', favTab, ...baseSet];
+  if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
+  const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
+  let flt = [];
+  if (q.length > 0) flt = vis.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  else if (currentAlbum === favTab) flt = vis.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
+  else flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+
+  const cards = [], colMap = new Map();
+  flt.forEach(p => {
+    const raw = String(p.album_name || 'Ogólny').trim();
+    if (raw.includes(' / ') && q.length === 0 && currentAlbum !== favTab) {
+      if (!colMap.has(raw)) { const e = { isCollage: true, items: [] }; colMap.set(raw, e); cards.push(e); }
+      colMap.get(raw).items.push(p);
+    } else cards.push({ isCollage: false, items: [p] });
+  });
+  return { albums, flt, cards, liked, favTab, q };
+};
+// === MODUŁ KOLAŻY (CZĘŚĆ 3: RYSOWANIE KART KOLAŻY 1-3 ZDJĘĆ) ===
+window.renderAlbum = function() {
+  const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+  if (!tabs || !grid || typeof allPhotos === 'undefined' || !window._jagaBuildAlbumData) return;
+  grid.style.setProperty('align-items', 'stretch', 'important');
+  const { albums, flt, cards, liked, favTab, q } = window._jagaBuildAlbumData();
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + (a === 'TEST' ? '🔒 TEST (Admin)' : a) + '</button>').join('');
+  window.lbList = flt.map(p => p.image_url);
+  const total = cards.length, flatBtn = 'background:transparent!important;border:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
+  grid.innerHTML = cards.length ? cards.map((card, i) => {
+    const list = card.items, p = list[0], baseName = String(p.album_name || 'Ogólny').split(' / ')[0].trim();
+    const isL = liked.includes(p.id), tc = isL ? '#facc15' : '#8a827a', nc = isL ? '#facc15' : '#C8BFB6';
+    const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+    const dObj = list.find(x => x.description && x.description.trim()), dRaw = dObj ? dObj.description.trim() : '', dHtml = dRaw ? escHtml(dRaw) : '';
+    if (card.isCollage && list.length >= 2) {
+      const uJson = escHtml(JSON.stringify(list.map(x => x.image_url))), sub = String(p.album_name || '').split(' / ')[1] || 'Kolaż', lbl = 'Nr ' + (i + 1) + ' z ' + total + ' • ' + sub + ' (' + list.length + ')';
+      const med = list.length === 2
+        ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;height:220px;background:#141110;cursor:zoom-in;">' + list.map(x => '<img src="' + x.image_url + '" style="width:100%;height:220px;object-fit:cover;">').join('') + '</div>'
+        : '<div style="display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:109px 109px;gap:2px;height:220px;background:#141110;cursor:zoom-in;"><img src="' + list[0].image_url + '" style="grid-row:1/3;width:100%;height:220px;object-fit:cover;"><img src="' + list[1].image_url + '" style="width:100%;height:109px;object-fit:cover;"><img src="' + list[2].image_url + '" style="width:100%;height:109px;object-fit:cover;"></div>';
+      return '<div class="album-item" style="display:flex;flex-direction:column;position:relative;"><div class="photo-badge-corner">🧩 Kolaż (' + list.length + ')</div><div onclick="openCollageLightbox(' + uJson + ',0,\'' + lbl.replace(/'/g, "\\'") + '\',\'' + dRaw.replace(/'/g, "\\'").replace(/\n/g, ' ') + '\')">' + med + '</div><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;">' + lbl + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;color:#ddd;">' + dHtml + '</div></div>';
+    }
+    const sIdx = window.lbList.indexOf(p.image_url), lbl = (q.length > 0 || currentAlbum === favTab) ? ('Nr ' + p.photo_number + ' • ' + baseName) : ('Nr ' + (i + 1) + ' z ' + total + ' • ' + baseName);
+    return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + sIdx + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.84rem;">' + lbl + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;color:#ddd;">' + dHtml + '</div></div>';
+  }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (q.length > 0 ? 'Nie ma takiego numeru' : 'Brak zdjęć w wybranym albumie.') + '</p>';
+};

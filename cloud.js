@@ -28,7 +28,7 @@ window.toggleNewAlbumInput = function() {
 };
 function updateAlbumDropdown(sel) {
   const s = document.getElementById('albumSelect'); if (!s) return;
-  const albums = [...new Set(['Ogólny', ...allPhotos.map(p => p.album_name)])].filter(Boolean).sort();
+  const albums = [...new Set(['Ogólny', 'TEST', ...allPhotos.map(p => String(p.album_name || '').split(' / ')[0].trim())])].filter(Boolean).sort();
   s.innerHTML = albums.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('') + '<option value="__NEW__">+ Utwórz nowy album...</option>';
   if (sel && albums.includes(sel)) s.value = sel;
   toggleNewAlbumInput();
@@ -184,47 +184,79 @@ window.movePhoto = function(id, oldA) {
   const selVal = document.getElementById('albumSelect')?.value;
   const typedNew = (document.getElementById('newAlbumName')?.value || window._pendingNewAlbum || '').trim();
   const preselect = (selVal && selVal !== '__NEW__') ? selVal : typedNew;
-  const albums = [...new Set(['Ogólny', ...allPhotos.map(p => p.album_name), typedNew].filter(Boolean))].sort();
+  const baseAlbums = [...new Set(['Ogólny', 'TEST', ...allPhotos.map(p => String(p.album_name || '').split(' / ')[0].trim()), typedNew].filter(Boolean))].sort();
+  const curBase = String(oldA || 'Ogólny').split(' / ')[0].trim();
+
+  // Istniejace kolaze (Album / Nazwa) wraz z liczba zdjec
+  const collageCounts = new Map();
+  allPhotos.forEach(p => {
+    const raw = String(p.album_name || '');
+    if (raw.includes(' / ')) collageCounts.set(raw, (collageCounts.get(raw) || 0) + 1);
+  });
 
   const doMove = async (targetAlb) => {
     const clean = (targetAlb || '').trim();
     document.getElementById('jagaMoveModal')?.remove();
     if (!clean || clean === oldA) return;
+    if (clean.includes(' / ') && (collageCounts.get(clean) || 0) >= 3) {
+      return alert('Ten kolaż ma już maksymalną liczbę 3 zdjęć! Wpisz nową nazwę kolażu.');
+    }
     window._pendingNewAlbum = '';
     await sb.from('photos').update({ album_name: clean }).eq('id', id);
-    await loadPhotos(clean);
+    await loadPhotos(clean.split(' / ')[0].trim());
   };
 
   const ov = document.createElement('div');
   ov.id = 'jagaMoveModal';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;';
 
-  const btnsHtml = albums.map(a => {
+  const btnsHtml = baseAlbums.map(a => {
     const isCur = (a === oldA);
+    const isTest = (a === 'TEST');
     const isPre = (!isCur && a === preselect);
     const bg = isCur ? '#2a2522' : (isPre ? 'rgba(197,155,72,0.28)' : '#141110');
     const brd = isPre ? '2px solid #facc15' : '1px solid rgba(197,155,72,0.45)';
     const col = isCur ? '#777' : '#F9F6F0';
-    const tag = isCur ? ' <span style="font-size:11px;color:#888;">(obecny)</span>' : (isPre ? ' <span style="font-size:11px;color:#facc15;">★ wybrany</span>' : '');
-    return `<button type="button" data-alb="${escHtml(a)}" ${isCur ? 'disabled' : ''} style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:8px;background:${bg};border:${brd};color:${col};font-size:14px;font-weight:700;cursor:${isCur ? 'default' : 'pointer'};">📁 ${escHtml(a)}${tag}</button>`;
+    const tag = isCur ? ' <span style="font-size:11px;color:#888;">(obecny)</span>' : (isTest ? ' <span style="font-size:11px;color:#38bdf8;">🔒 tylko Admin</span>' : (isPre ? ' <span style="font-size:11px;color:#facc15;">★ wybrany</span>' : ''));
+    return `<button type="button" data-alb="${escHtml(a)}" ${isCur ? 'disabled' : ''} style="width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:8px;background:${bg};border:${brd};color:${col};font-size:13px;font-weight:700;cursor:${isCur ? 'default' : 'pointer'};">📁 ${escHtml(a)}${tag}</button>`;
+  }).join('');
+
+  const existingCollagesHtml = Array.from(collageCounts.entries()).map(([full, cnt]) => {
+    const fullCap = cnt >= 3;
+    return `<button type="button" data-col="${escHtml(full)}" ${fullCap ? 'disabled' : ''} style="width:100%;text-align:left;padding:8px 10px;margin-bottom:5px;border-radius:7px;background:#141110;border:1px solid ${fullCap ? '#444' : '#38bdf8'};color:${fullCap ? '#777' : '#e0f2fe'};font-size:12px;font-weight:700;cursor:${fullCap ? 'not-allowed' : 'pointer'};">🧩 ${escHtml(full)} (${cnt}/3 zdj.)</button>`;
   }).join('');
 
   ov.innerHTML =
-    '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:18px;width:100%;max-width:380px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.8);">' +
-      '<h4 style="color:#facc15;margin:0 0 6px 0;font-size:16px;">📁 Przenieś zdjęcie do albumu</h4>' +
-      '<div style="font-size:12px;color:#C8BFB6;margin-bottom:12px;">Dotknij album z listy, aby od razu przenieść:</div>' +
-      '<div style="max-height:42vh;overflow-y:auto;margin-bottom:12px;">' + btnsHtml + '</div>' +
-      '<div style="display:flex;gap:6px;margin-bottom:12px;">' +
-        '<input type="text" id="jagaMoveNewInp" placeholder="Lub wpisz nowy album..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' +
-        '<button type="button" id="jagaMoveNewBtn" style="padding:10px 14px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:700;cursor:pointer;">OK</button>' +
+    '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:400px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+      '<h4 style="color:#facc15;margin:0 0 6px 0;font-size:15px;">📁 Przenieś zdjęcie do albumu</h4>' +
+      '<div style="max-height:26vh;overflow-y:auto;margin-bottom:10px;">' + btnsHtml + '</div>' +
+      '<div style="background:#141110;border:1px solid #38bdf8;border-radius:10px;padding:10px;margin-bottom:10px;">' +
+        '<div style="color:#38bdf8;font-size:13px;font-weight:800;margin-bottom:6px;">🧩 Kolaż (podfolder 1–3 zdjęcia)</div>' +
+        (existingCollagesHtml ? ('<div style="max-height:16vh;overflow-y:auto;margin-bottom:6px;">' + existingCollagesHtml + '</div>') : '') +
+        '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
+          '<select id="jagaColBaseSel" style="padding:8px;border-radius:7px;border:1px solid #C59B48;background:#1e1916;color:#fff;font-size:12px;">' +
+            baseAlbums.map(a => `<option value="${escHtml(a)}" ${a === curBase ? 'selected' : ''}>${escHtml(a)}</option>`).join('') +
+          '</select>' +
+          '<input type="text" id="jagaColNameInp" placeholder="Nazwa kolażu (np. Zestaw 1)" style="flex:1;min-width:90px;padding:8px;border-radius:7px;border:1px solid #38bdf8;background:#1e1916;color:#fff;font-size:12px;">' +
+        '</div>' +
+        '<button type="button" id="jagaColCreateBtn" style="width:100%;padding:8px;border-radius:7px;background:#0284c7;color:#fff;border:none;font-size:12px;font-weight:800;cursor:pointer;">🧩 Dodaj do kolażu</button>' +
       '</div>' +
-      '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
+        '<input type="text" id="jagaMoveNewInp" placeholder="Lub wpisz nowy główny album..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:12px;">' +
+        '<button type="button" id="jagaMoveNewBtn" style="padding:9px 12px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:700;cursor:pointer;">OK</button>' +
+      '</div>' +
+      '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
     '</div>';
 
   document.body.appendChild(ov);
-  ov.querySelectorAll('button[data-alb]').forEach(b => {
-    if (!b.disabled) b.onclick = () => doMove(b.getAttribute('data-alb'));
-  });
+  ov.querySelectorAll('button[data-alb]').forEach(b => { if (!b.disabled) b.onclick = () => doMove(b.getAttribute('data-alb')); });
+  ov.querySelectorAll('button[data-col]').forEach(b => { if (!b.disabled) b.onclick = () => doMove(b.getAttribute('data-col')); });
+  document.getElementById('jagaColCreateBtn').onclick = () => {
+    const bName = document.getElementById('jagaColBaseSel').value;
+    const cName = document.getElementById('jagaColNameInp').value.trim().replace(/\//g, '-');
+    if (!cName) return alert('Wpisz nazwę podfolderu kolażu!');
+    doMove(bName + ' / ' + cName);
+  };
   document.getElementById('jagaMoveNewBtn').onclick = () => doMove(document.getElementById('jagaMoveNewInp').value);
   document.getElementById('jagaMoveCancelBtn').onclick = () => ov.remove();
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
