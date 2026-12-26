@@ -973,13 +973,18 @@ html.is-phone header #btnBackTop {
 @keyframes jagaSlideFromLeft {
   0% {
     opacity: 0;
-    transform: translateX(-34px);
+    transform: translateX(-110px) rotate(-1.2deg) scale(0.985);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(6px) rotate(0.2deg) scale(1);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateX(0) rotate(0deg) scale(1);
   }
 }
 html.is-desktop .page-view.active {
-  animation: jagaSlideFromLeft 0.38s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  transform-origin: center left;
+  animation: jagaSlideFromLeft 0.85s cubic-bezier(0.16, 1, 0.3, 1) both !important;
 }

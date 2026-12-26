@@ -13,7 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=202612262025">
+    <link rel="stylesheet" href="style.css?v=202612262037">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -139,7 +139,7 @@
       var c = document.getElementById('jagaBootCurtain');
       if (!c || c.dataset.hiding) return;
       c.dataset.hiding = '1';
-      c.style.opacity = '0';
+      c.style.opacity = '0'; var ap = document.querySelector('.page-view.active'); if (ap) { ap.style.animation = 'none'; void ap.offsetWidth; ap.style.animation = ''; }
       setTimeout(function(){ if (c && c.parentNode) c.parentNode.removeChild(c); }, 210);
     };
     window.addEventListener('load', function(){ setTimeout(hideCurtain, 650); });
