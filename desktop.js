@@ -403,8 +403,14 @@
         if (prevBtn) {
           prevBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
           prevBtn.focus({ preventScroll: true });
-          prevBtn.style.boxShadow = '0 0 0 2px #facc15, 0 0 18px rgba(250,204,21,0.7)';
-          setTimeout(() => { prevBtn.style.boxShadow = ''; }, 1600);
+          document.querySelectorAll('#admTab-hub button').forEach(b => {
+            b.style.boxShadow = '';
+            b.style.borderColor = b.classList.contains('jaga-hub-logout-btn') ? '#ef4444' : '#C59B48';
+            b.style.background = b.classList.contains('jaga-hub-logout-btn') ? '#261414' : '#1e1916';
+          });
+          prevBtn.style.borderColor = '#facc15';
+          prevBtn.style.background = 'rgba(250, 204, 21, 0.14)';
+          prevBtn.style.boxShadow = '0 0 0 2px rgba(250,204,21,0.75), 0 0 18px rgba(250,204,21,0.45)';
         } else {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
