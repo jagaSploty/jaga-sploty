@@ -3916,27 +3916,29 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
 
 // === OBSLUGA PRZYCISKU COFNIJ NA TELEFONIE DLA RAMEK MODALNYCH (PRZENIES / USUN) ===
 (function(){
-  if (window._jagaModalBackHook) return;
-  window._jagaModalBackHook = true;
+  if (window._jagaModalBackHookV2) return;
+  window._jagaModalBackHookV2 = true;
+  const origMove = window.movePhoto;
+  if (typeof origMove === 'function') {
+    window.movePhoto = function(id, oldA) {
+      origMove(id, oldA);
+      try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: 1 }, '', location.href); } catch (e) {}
+    };
+  }
   const origDel = window.openDeleteGroupDialog;
   if (typeof origDel === 'function') {
     window.openDeleteGroupDialog = function(groupName, isCollage) {
       origDel(groupName, isCollage);
-      if (document.getElementById('jagaDelGroupModal')) {
-        try { history.pushState({ jagaDelGroupModal: true }, '', location.href); } catch (e) {}
-      }
+      try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaModal: 1 }, '', location.href); } catch (e) {}
     };
   }
   window.addEventListener('popstate', function(e) {
-    if (document.getElementById('jagaMoveModal')) {
-      e.stopImmediatePropagation();
-      window.closeJagaMoveModal?.(true);
-      return;
-    }
+    const moveM = document.getElementById('jagaMoveModal');
     const delM = document.getElementById('jagaDelGroupModal');
-    if (delM) {
+    if (moveM || delM) {
       e.stopImmediatePropagation();
-      delM.remove();
+      if (moveM) moveM.remove();
+      if (delM) delM.remove();
     }
   }, true);
 })();
