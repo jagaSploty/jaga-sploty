@@ -226,15 +226,22 @@ footer {
 html.is-desktop {
   height: auto !important;
   min-height: 100vh !important;
-  overflow-y: scroll !important;
+  overflow-y: auto !important;
   overflow-x: hidden !important;
-  scrollbar-gutter: stable !important;
+  scrollbar-width: none !important;
+}
+html.is-desktop::-webkit-scrollbar,
+html.is-desktop body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 html.is-desktop body {
   height: auto !important;
   min-height: 100vh !important;
   overflow-y: visible !important;
   overflow-x: hidden !important;
+  scrollbar-width: none !important;
 }
 
 html.is-desktop header {
