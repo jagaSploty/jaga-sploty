@@ -3983,3 +3983,67 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   window.addEventListener('load', () => setTimeout(syncNewStatsTileSignal, 800));
   window.addEventListener('hashchange', () => setTimeout(syncNewStatsTileSignal, 300));
 })();
+// === FINALNA GWARANCJA: 5 UDERZEŃ W ZDJĘCIE (ADMIN) + UKRYCIE "ZOBACZ ALBUM" NA TELEFONIE ===
+(function(){
+  if (window._jagaFinalHeroAndAlbumFix) return;
+  window._jagaFinalHeroAndAlbumFix = true;
+
+  const removeHomeAlbumBtn = () => {
+    document.querySelectorAll('#page-home a, #page-home button').forEach(el => {
+      if (/Zobacz Album/i.test(el.textContent || '')) el.remove();
+    });
+  };
+  removeHomeAlbumBtn();
+  window.addEventListener('DOMContentLoaded', removeHomeAlbumBtn);
+  window.addEventListener('load', removeHomeAlbumBtn);
+
+  const revealAdminNow = () => {
+    window._jagaAdminUnlockedInTab = true;
+    document.documentElement.classList.add('jaga-adm-ok');
+    const b = document.getElementById('nav-admin');
+    const li = b ? b.closest('li') : null;
+    const isPh = document.documentElement.classList.contains('is-phone');
+    if (b) b.style.setProperty('display', isPh ? 'flex' : 'inline-block', 'important');
+    if (li) li.style.setProperty('display', isPh ? 'flex' : 'inline-flex', 'important');
+    window.cleanHeaderAndLayout?.();
+  };
+
+  window.syncAdminNavVisibility = async function() {
+    let isLogged = false;
+    try {
+      if (typeof sb !== 'undefined' && sb?.auth) {
+        const { data } = await sb.auth.getSession();
+        isLogged = !!data?.session;
+      }
+    } catch (e) {}
+    const show = isLogged || !!window._jagaAdminUnlockedInTab || document.documentElement.classList.contains('jaga-adm-ok');
+    if (show) {
+      revealAdminNow();
+    } else {
+      document.documentElement.classList.remove('jaga-adm-ok');
+      const b = document.getElementById('nav-admin');
+      const li = b ? b.closest('li') : null;
+      if (b) b.style.setProperty('display', 'none', 'important');
+      if (li) li.style.setProperty('display', 'none', 'important');
+      window.cleanHeaderAndLayout?.();
+    }
+  };
+
+  let tapCount = 0, tapResetTimer = null, lastHit = 0;
+  const registerHeroTap = (e) => {
+    const target = e.target && e.target.closest ? e.target.closest('#page-home .hero-image-box, .hero-image-box, img[src*="hero-sploty"]') : null;
+    if (!target) return;
+    const now = Date.now();
+    if (now - lastHit < 150) return;
+    lastHit = now;
+    tapCount++;
+    clearTimeout(tapResetTimer);
+    tapResetTimer = setTimeout(() => { tapCount = 0; }, 4500);
+    if (tapCount >= 5) {
+      tapCount = 0;
+      revealAdminNow();
+    }
+  };
+
+  document.addEventListener('pointerup', registerHeroTap, true);
+})();

@@ -899,3 +899,8 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
 
 /* jaga-hide-sub-logout */
 #adminPanelBox .admin-tabs button[onclick*="adminLogout"], #adminPanelBox .admin-tabs .jaga-sub-logout-btn { display: none !important; }
+/* === JAGA PHONE HIDE ALBUM BUTTON IN CARD === */
+html.is-phone #page-home .card-nav-buttons a[onclick*="album"],
+html.is-phone #page-home .card-nav-buttons a[href*="album"] {
+  display: none !important;
+}
