@@ -3759,7 +3759,19 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (ov.dataset.closing === '1') return;
     ov.dataset.closing = '1';
 
+    const hideChromeBeforeShrink = () => {
+      const footer = document.getElementById('jagaZoomFooter') || ov.lastElementChild;
+      if (footer && footer.id !== 'jagaZoomViewport') {
+        footer.style.transition = 'opacity 0.12s ease';
+        footer.style.opacity = '0';
+        footer.style.pointerEvents = 'none';
+      }
+      document.getElementById('jagaColPrev')?.remove();
+      document.getElementById('jagaColNext')?.remove();
+    };
+
     const shrinkToThumb = () => {
+      hideChromeBeforeShrink();
       const r = lastThumbRect;
       const ir = img.getBoundingClientRect();
       ov.style.transition = 'background 0.42s ease, opacity 0.42s ease';
@@ -3782,6 +3794,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
     const curScale = getCurrentScale(img);
     if (curScale > 1.04) {
+      hideChromeBeforeShrink();
       img.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
       img.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
       setTimeout(shrinkToThumb, 290);
