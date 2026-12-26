@@ -344,7 +344,7 @@ html.is-desktop #page-home.active .card-top-grid {
 html.is-desktop #page-home.active .card-left-col {
   display: flex !important;
   flex-direction: column !important;
-  justify-content: flex-start !important;
+  justify-content: flex-end !important; margin-left: auto !important;
   padding-top: 0 !important;
   margin-top: 0 !important;
   width: 100% !important;
@@ -844,7 +844,7 @@ html.is-phone #page-home button[onclick*="showPage('album')"] {
     align-items: flex-start !important;
   }
   html.is-desktop #page-home.active .card-left-col {
-    justify-content: flex-start !important;
+    justify-content: flex-end !important; margin-left: auto !important;
     padding-top: 0 !important;
     margin-top: 0 !important;
   }
@@ -940,7 +940,7 @@ html.is-phone header #btnBackTop {
     flex-wrap: wrap !important;
     gap: 8px 14px !important;
     width: 100% !important;
-    justify-content: flex-start !important;
+    justify-content: flex-end !important; margin-left: auto !important;
   }
   html.is-desktop #page-home.active .home-card-wrapper {
     padding: 16px 12px !important;
