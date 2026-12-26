@@ -1,6 +1,6 @@
-﻿// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ LAPTOPA (html.is-desktop) ===
+// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ LAPTOPA (html.is-desktop) ===
 (function(){
-  if (window.innerWidth < 769 && !document.documentElement.classList.contains('is-desktop')) return;
+  if (!document.documentElement.classList.contains('is-desktop')) return;
   if (window._jagaDesktopModuleLoaded) return;
   window._jagaDesktopModuleLoaded = true;
 
@@ -43,7 +43,7 @@
 
 // === PEŁNA ANALITYKA ADMINA (TYLKO LAPTOP) ===
 (function(){
-  if (window.innerWidth < 769 && !document.documentElement.classList.contains('is-desktop')) return;
+  if (!document.documentElement.classList.contains('is-desktop')) return;
   if (window._jagaDesktopAnalyticsV24) return;
   window._jagaDesktopAnalyticsV24 = true;
 

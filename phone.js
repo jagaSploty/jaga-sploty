@@ -31,46 +31,28 @@
   window.addEventListener('DOMContentLoaded', window.cleanHeaderAndLayout);
   window.addEventListener('resize', window.cleanHeaderAndLayout);
 
-  // Wymuszenie przycisku "Gotowe / ✓" na klawiaturze Android/iOS i zamykanie po zatwierdzeniu
-  const closeMobileKeyboard = (el) => {
-    const target = el || document.activeElement;
-    if (target && typeof target.blur === 'function') {
-      target.blur();
-      setTimeout(() => { if (document.activeElement === target) target.blur(); }, 40);
-    }
-  };
+  function jagaBlur(el) {
+    if (el && typeof el.blur === 'function') el.blur();
+  }
 
   document.addEventListener('focusin', function(e) {
-    if (e.target && e.target.matches('input[type="text"], input[type="email"], textarea')) {
-      e.target.setAttribute('enterkeyhint', 'done');
+    const el = e.target;
+    if (el?.matches?.('input[type="text"],input[type="email"],input:not([type])')) {
+      el.setAttribute('enterkeyhint', 'done');
     }
   }, true);
 
   document.addEventListener('keydown', function(e) {
-    if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey && e.target && e.target.matches('input, textarea')) {
-      e.preventDefault();
-      closeMobileKeyboard(e.target);
+    const el = e.target;
+    if (e.key === 'Enter' && !e.isComposing && el?.matches?.('input[type="text"],input[type="email"],input:not([type])')) {
+      jagaBlur(el);
     }
   }, true);
 
-  document.addEventListener('beforeinput', function(e) {
-    if ((e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') && e.target && e.target.matches('input, textarea')) {
-      e.preventDefault();
-      closeMobileKeyboard(e.target);
-    }
+  document.addEventListener('pointerdown', function(e) {
+    const el = document.activeElement;
+    if (!el?.matches?.('input,textarea')) return;
+    if (e.target.closest?.('input,textarea,select,label')) return;
+    jagaBlur(el);
   }, true);
-
-  document.addEventListener('input', function(e) {
-    if (e.target && e.target.tagName === 'TEXTAREA' && /\r|\n/.test(e.target.value)) {
-      e.target.value = e.target.value.replace(/[\r\n]+/g, ' ').trim();
-      closeMobileKeyboard(e.target);
-    }
-  }, true);
-
-  document.addEventListener('touchstart', function(e) {
-    const act = document.activeElement;
-    if (act && act.matches('input, textarea') && !e.target.closest('input, textarea, select, label')) {
-      closeMobileKeyboard(act);
-    }
-  }, { passive: true });
 })();

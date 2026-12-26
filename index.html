@@ -13,7 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=202612260958">
+    <link rel="stylesheet" href="style.css?v=202612261022">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -358,7 +358,7 @@
                         </div>
                         <div class="form-group">
                             <label for="message">Opisz krótko swój pomysł (rodzaj splotu, kolor, miejscowość)</label>
-                            <textarea id="message" rows="4" placeholder="Napisz, co Cię interesuje..." required></textarea>
+                            <textarea id="message" rows="4" placeholder="Napisz, co Cię interesuje..." required></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px;"><button type="button" id="btnHideMsgKeyboard" onclick="document.getElementById('message')?.blur()" style="background:rgba(197,155,72,0.16);border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">⌨️ Schowaj klawiaturę</button></div>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><button type="submit" class="btn-submit">Wyślij przez WhatsApp</button><button type="button" onclick="sendEmail()" class="btn-submit" style="background:transparent;border:1px solid var(--gold);color:var(--gold);">Wyślij e-mail</button><button type="button" onclick="sendSMS()" class="btn-submit" style="background:transparent;border:1px solid var(--gold);color:var(--gold);">Wyślij SMS</button><a href="https://facebook.com/profile.php?id=61587696755257" target="_blank" class="btn-submit" style="background:#1877F2;color:#FFF;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;">Facebook Jaga-Studio</a></div>
                     </form>
@@ -384,27 +384,27 @@
     }
     document.getElementById('bookingForm').addEventListener('submit', function(e) {
         e.preventDefault();
-        const d = getFormData(); if (!d) return;
+        const d = getFormData(); if (!d) return; document.activeElement?.blur?.();
         const text = `Cześć Jaga-Studio! Mam na imię ${d.name}.\nTemat: ${d.service}\nWiadomość: ${d.message}`;
         window.open(`https://wa.me/48664771539?text=${encodeURIComponent(text)}`, '_blank');
     });
     function sendEmail() {
-        const d = getFormData(); if (!d) return;
+        const d = getFormData(); if (!d) return; document.activeElement?.blur?.();
         const subject = `${d.service} - ${d.name}`;
         const body = `Dzień dobry,\n\nImię: ${d.name}\nTemat: ${d.service}\n\nWiadomość:\n${d.message}`;
         window.location.href = `mailto:agnieszka.afro.loki@onet.pl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     }
     function sendSMS() {
-        const d = getFormData(); if (!d) return;
+        const d = getFormData(); if (!d) return; document.activeElement?.blur?.();
         const text = `Cześć Jaga-Studio! Mam na imię ${d.name}. Temat: ${d.service}. Wiadomość: ${d.message}`;
         window.location.href = `sms:+48664771539?body=${encodeURIComponent(text)}`;
     }    
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js?v=202612260958"></script>
-<script src="extra.js?v=202612260958"></script>
-<script src="phone.js?v=202612260958"></script>
-<script src="desktop.js?v=202612260958"></script>
+<script src="cloud.js?v=202612261022"></script>
+<script src="extra.js?v=202612261022"></script>
+<script src="phone.js?v=202612261022"></script>
+<script src="desktop.js?v=202612261022"></script>
 
   
 
