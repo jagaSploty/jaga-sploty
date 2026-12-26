@@ -2497,12 +2497,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
   window.ensureAdminOfferTab = function() {
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
   const lockTab = document.getElementById('admTab-lock');
-    if (tabsBar && !document.getElementById('admBtn-offer')) {
-      const statsBtn = document.getElementById('admBtn-stats');
-      const btnHtml = '<button type="button" id="admBtn-offer" class="btn-card btn-card-outline" onclick="switchAdmTab(\'offer\')" style="cursor:pointer;">✂️ Edytuj ofertę splotów</button>';
-      if (statsBtn) statsBtn.insertAdjacentHTML('beforebegin', btnHtml);
-      else tabsBar.insertAdjacentHTML('beforeend', btnHtml);
-    }
+    document.getElementById('admBtn-offer')?.remove();
     if (lockTab && !document.getElementById('admTab-offer')) {
       lockTab.insertAdjacentHTML('afterend',
         '<div id="admTab-offer" style="display:none;margin-top:18px;">' +
