@@ -148,7 +148,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
       try { localStorage.setItem('jaga_last_edited_text', latest); } catch (e) {}
       if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
       inp.blur();
-      window.closeJagaMoveModal(false);
+      ov.remove();
       if (!saveWanted || (!allowEmpty && !latest) || latest === origTrim) return;
       await onSave(latest);
     }, 90);
@@ -179,17 +179,8 @@ window.editPhotoDesc = function(id) {
   });
 };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
-window.closeJagaMoveModal = function(fromPop) {
-  const m = document.getElementById('jagaMoveModal');
-  if (!m) return;
-  m.remove();
-  if (!fromPop && history.state?.jagaMoveModal) {
-    try { history.back(); } catch (e) {}
-  }
-};
 window.movePhoto = function(id, oldA) {
-  window.closeJagaMoveModal(false);
-  try { history.pushState({ jagaMoveModal: true }, '', location.href); } catch (e) {}
+  document.getElementById('jagaMoveModal')?.remove();
   const selVal = document.getElementById('albumSelect')?.value;
   const typedNew = (document.getElementById('newAlbumName')?.value || window._pendingNewAlbum || '').trim();
   const preselect = (selVal && selVal !== '__NEW__') ? selVal : typedNew;
@@ -205,7 +196,7 @@ window.movePhoto = function(id, oldA) {
 
   const doMove = async (targetAlb) => {
     const clean = (targetAlb || '').trim();
-    window.closeJagaMoveModal(false);
+    document.getElementById('jagaMoveModal')?.remove();
     if (!clean || clean === oldA) return;
     if (clean.includes(' / ') && (collageCounts.get(clean) || 0) >= 3) {
       return alert('Ten kolaż ma już maksymalną liczbę 3 zdjęć! Wpisz nową nazwę kolażu.');
@@ -267,8 +258,8 @@ window.movePhoto = function(id, oldA) {
     doMove(bName + ' / ' + cName);
   };
   document.getElementById('jagaMoveNewBtn').onclick = () => doMove(document.getElementById('jagaMoveNewInp').value);
-  document.getElementById('jagaMoveCancelBtn').onclick = () => window.closeJagaMoveModal(false);
-  ov.onclick = (e) => { if (e.target === ov) window.closeJagaMoveModal(false); };
+  document.getElementById('jagaMoveCancelBtn').onclick = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
 };
 window.deletePhoto = async function(id, path) { if(confirm('Usunąć zdjęcie?')){ await sb.storage.from('album-photos').remove([path]); const { error: delErr } = await sb.from('photos').delete().eq('id',id); if (delErr) return alert('Błąd usuwania: ' + delErr.message); await loadPhotos(); } };
 window.loadBlacklist = async function() { const box=document.getElementById('blacklistContainer'); if(!box)return; const {data}=await sb.from('blacklist').select('*'); box.innerHTML=(data&&data.length)?data.map(b=>`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #333;"><span>${b.ip_or_id}</span><button onclick="removeBan(${b.id})" style="background:#b91c1c;color:#fff;border:none;padding:4px 8px;">Usuń</button></div>`).join(''):'Brak wpisów.'; };
