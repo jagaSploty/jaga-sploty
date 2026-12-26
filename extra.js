@@ -2189,7 +2189,7 @@ window.syncTopBackButton = function(activePageId) {
   // Chowanie klawiatury natychmiast po kliknięciu "Opublikuj opinię" lub "Anuluj"
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('#btnSendReview, #revFormBox button');
-    if (btn) hideKeyboard();
+    if (btn) { hideKeyboard(); setTimeout(hideKeyboard, 100); }
   }, true);
 })();
 
@@ -4046,4 +4046,27 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   };
 
   document.addEventListener('pointerup', registerHeroTap, true);
+})();
+
+
+// === JAGA OPINIE KEYBOARD DONE V1 ===
+(function() {
+    if (window._jagaOpinieDoneV1) return;
+    window._jagaOpinieDoneV1 = true;
+
+    document.addEventListener('focusin', function(e) {
+        if (e.target && e.target.id === 'revText') {
+            e.target.setAttribute('enterkeyhint', 'done');
+        }
+    }, true);
+
+    document.addEventListener('keydown', function(e) {
+        if (e.target && e.target.id === 'revText' &&
+            e.key === 'Enter' && !e.shiftKey) {
+
+            e.preventDefault();
+            e.target.blur();
+        }
+    }, true);
+
 })();
