@@ -969,27 +969,32 @@ html.is-phone header #btnBackTop {
   }
 }
 
-/* === WYRAZNY ROZBLYSK I PRZENIKANIE OD 10% DO 100% ZE SKOKIEM CZASOWYM === */
+/* === INTENSYWNY ROZBLYSK I SKOK OD 10% DO 110% Z POWROTEM DO 100% === */
 @keyframes jagaPageAppear {
   0% {
     opacity: 0.1;
-    filter: brightness(0.65);
+    transform: scale(0.92);
+    filter: brightness(0.55);
   }
-  45% {
-    opacity: 0.35;
-    filter: brightness(1.18);
+  40% {
+    opacity: 0.45;
+    transform: scale(0.96);
+    filter: brightness(1.15);
   }
-  75% {
-    opacity: 0.85;
-    filter: brightness(1.12);
+  72% {
+    opacity: 1;
+    transform: scale(1.035);
+    filter: brightness(1.48) contrast(1.08);
   }
   100% {
     opacity: 1;
-    filter: brightness(1);
+    transform: scale(1);
+    filter: brightness(1) contrast(1);
   }
 }
 .page-view.active {
-  animation: jagaPageAppear 0.85s cubic-bezier(0.25, 0.8, 0.25, 1) both !important;
+  transform-origin: center top;
+  animation: jagaPageAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 /* === ANIMACJA ZDJEC I KOLAZY W ALBUMIE PO NAJECHANIU KURSOREM === */
