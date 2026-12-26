@@ -28,7 +28,7 @@ header { background-color: var(--bg-dark); border-bottom: 1px solid var(--border
 .btn-back:hover { background-color: var(--gold); color: var(--bg-dark); }
 
 .page-view { display: none; flex: 1; animation: fadeIn 0.3s ease; }
-.page-view.active { display: flex; flex-direction: column; }
+.page-view.active, .page-view.active > .subpage-content, .page-view.active > .subpage-dark, .page-view.active .business-card { display: flex; flex-direction: column; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 /* WIZYTÓWKA: ZDJĘCIE OD GÓRNEJ RAMKI DO DOŁU PRZYCISKU NAPISZ E-MAIL */
@@ -992,7 +992,7 @@ html.is-phone header #btnBackTop {
     filter: brightness(1) contrast(1);
   }
 }
-.page-view.active {
+.page-view.active, .page-view.active > .subpage-content, .page-view.active > .subpage-dark, .page-view.active .business-card {
   transform-origin: center top;
   animation: jagaPageAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }

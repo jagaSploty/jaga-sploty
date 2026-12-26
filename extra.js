@@ -3459,7 +3459,7 @@ window._jagaBuildAlbumData = function() {
   if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
   const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
   let flt = [];
-  if (q.length > 0) flt = vis.filter(p => String(p.photo_number || '').replace(/\D/g, '') === q);
+  if (q.length > 0) { const baseList = vis.slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0)); flt = baseList.filter((p, idx) => String(p.photo_number || '').replace(/\D/g, '') === q || String(idx + 1) === q); }
   else if (currentAlbum === favTab) flt = vis.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
   else if (currentAlbum === 'Ogólny') flt = vis.slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
   else flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));

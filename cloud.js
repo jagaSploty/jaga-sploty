@@ -9,7 +9,7 @@ window.validateImageFile = function(f) {
 const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
-let allPhotos = [], currentAlbum = 'Ogólny', lbList = [], lbIdx = 0, visibleCount = 24, activeSearchQuery = '';
+window.allPhotos = []; window.currentAlbum = 'Ogólny'; window.lbList = []; window.lbIdx = 0; window.visibleCount = 24; window.activeSearchQuery = '';
 
 window.unlockAdminBtn = function() {
   
@@ -35,7 +35,7 @@ function updateAlbumDropdown(sel) {
 }
 window.executePhotoSearch = function() {
   const inp = document.getElementById('photoSearchInput');
-  activeSearchQuery = (inp?.value || '').replace(/\D/g, '');
+  window.activeSearchQuery = (inp?.value || '').replace(/\D/g, ''); inp?.blur();
   visibleCount = 24; renderAlbum();
 };
 window.updateSearchClearBtn = function() {
@@ -51,7 +51,7 @@ window.updateSearchClearBtn = function() {
 window.clearPhotoSearch = function() {
   const inp = document.getElementById('photoSearchInput');
   if (inp) { inp.value = ''; inp.focus(); }
-  activeSearchQuery = ''; updateSearchClearBtn(); visibleCount = 24; renderAlbum();
+  window.activeSearchQuery = ''; updateSearchClearBtn(); visibleCount = 24; renderAlbum();
 };
 window.updateAdminUI = function(isA) {
   const l = document.getElementById('adminLoginBox'), p = document.getElementById('adminPanelBox');
