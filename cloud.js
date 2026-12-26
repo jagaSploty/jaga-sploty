@@ -122,7 +122,79 @@ window.renderAdminPhotos = function() {
   const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
   box.innerHTML = srt.map(p => `<div class="admin-photo-card"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${escHtml(p.album_name)}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description ? escHtml(p.description) : '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
 };
-window.editPhotoDesc = async function(id) { const p = allPhotos.find(x => x.id === id); const d = prompt('Legenda dla Nr '+(p?.photo_number||'')+':', p?.description||''); if (d!==null) { await sb.from('photos').update({description:d.trim()}).eq('id',id); await loadPhotos(); } };
+window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
+  document.getElementById('jagaInstantBox')?.remove();
+  const orig = String(initialVal ?? '');
+  let done = false;
+
+  const ov = document.createElement('div');
+  ov.id = 'jagaInstantBox';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.82);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;';
+  ov.innerHTML =
+    '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+      '<div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div>' +
+      '<input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;">' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  const inp = document.getElementById('jagaInstantInp');
+  inp.value = orig;
+
+  const finish = async (saveWanted) => {
+    if (done) return;
+    done = true;
+    const nextVal = inp.value.trim();
+    const origTrim = orig.trim();
+    inp.blur();
+    ov.remove();
+    if (!saveWanted) return;
+    if (!allowEmpty && !nextVal) return;
+    if (nextVal !== origTrim) {
+      await onSave(nextVal);
+    }
+  };
+
+  inp.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) {
+      e.preventDefault();
+      finish(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finish(false);
+    }
+  });
+
+  inp.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
+      e.preventDefault();
+      finish(true);
+    }
+  });
+
+  // Gdy klawiatura na telefonie zamknie sie (zmniejszy sie viewport lub pole straci fokus) -> automatyczny zapis i zamkniecie ramki
+  inp.addEventListener('blur', () => {
+    setTimeout(() => finish(true), 60);
+  });
+
+  ov.addEventListener('pointerdown', (e) => {
+    if (e.target === ov) {
+      e.preventDefault();
+      finish(true);
+    }
+  });
+
+  inp.focus();
+  if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
+};
+
+window.editPhotoDesc = function(id) {
+  const p = allPhotos.find(x => x.id === id);
+  if (!p) return;
+  window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => {
+    await sb.from('photos').update({ description: clean }).eq('id', id);
+    await loadPhotos();
+  });
+};
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
 window.movePhoto = function(id, oldA) {
   document.getElementById('jagaMoveModal')?.remove();

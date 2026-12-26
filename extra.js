@@ -1369,23 +1369,16 @@ window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_
 };
 
 // === EDYCJA NAZWY WŁASNEGO ALBUMU (OPRÓCZ SYSTEMOWEGO "OGÓLNY") ===
-window.renameCustomAlbum = async function(oldName) {
+window.renameCustomAlbum = function(oldName) {
   if (!oldName || oldName === 'Ogólny') return alert('Album systemowy "Ogólny" nie może być edytowany.');
-  const nextRaw = prompt('Wpisz nową nazwę dla albumu "' + oldName + '":', oldName);
-  if (nextRaw === null) return;
-  const newName = nextRaw.trim();
-  if (!newName || newName === oldName) return;
-  if (newName === 'Ogólny') return alert('Nazwa "Ogólny" jest zarezerwowana dla albumu systemowego.');
-
-  const { error } = await sb.from('photos').update({ album_name: newName }).eq('album_name', oldName);
-  if (error) return alert('Błąd zmiany nazwy albumu: ' + error.message);
-
-  if (typeof currentAlbum !== 'undefined' && currentAlbum === oldName) {
-    currentAlbum = newName;
-  }
-  if (typeof loadPhotos === 'function') await loadPhotos(newName);
-  window.renderCustomAlbumsManager();
-  alert('Zmieniono nazwę albumu na "' + newName + '".');
+  window.openJagaInstantInput('Nowa nazwa dla albumu "' + oldName + '":', oldName, false, async (newName) => {
+    if (newName === 'Ogólny') return alert('Nazwa "Ogólny" jest zarezerwowana dla albumu systemowego.');
+    const { error } = await sb.from('photos').update({ album_name: newName }).eq('album_name', oldName);
+    if (error) return alert('Błąd zmiany nazwy albumu: ' + error.message);
+    if (typeof currentAlbum !== 'undefined' && currentAlbum === oldName) currentAlbum = newName;
+    if (typeof loadPhotos === 'function') await loadPhotos(newName);
+    window.renderCustomAlbumsManager();
+  });
 };
 
 window.renderCustomAlbumsManager = function() {
