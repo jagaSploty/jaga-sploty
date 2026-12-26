@@ -904,3 +904,24 @@ html.is-phone #page-home .card-nav-buttons a[onclick*="album"],
 html.is-phone #page-home .card-nav-buttons a[href*="album"] {
   display: none !important;
 }
+/* === JAGA ANTI-FLICKER: BRAK SKAKANIA PRZYCISKOW I STARYCH RAMEK ADMINA PRZY ODŚWIEŻANIU === */
+html.is-phone header .nav-links {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  width: 100% !important;
+}
+html.is-phone.jaga-adm-ok header .nav-links {
+  grid-template-columns: 1fr 1fr !important;
+}
+html.is-phone header .nav-links li:not(:has(#nav-album)):not(:has(#nav-admin)) {
+  display: none !important;
+}
+html.is-phone header #btnBackTop {
+  display: none !important;
+}
+#adminPanelBox > .admin-tabs {
+  display: none;
+}
+#adminPanelBox #admTab-photos:not([style*="display: block"]) {
+  display: none;
+}
