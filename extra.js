@@ -2694,8 +2694,18 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
     } catch (x) {}
   };
 
+  const hasLikedAppFlag = () => {
+    if (localStorage.getItem('jaga_site_liked') === '1') return true;
+    if (document.cookie.split(';').some(c => c.trim().startsWith('jaga_site_liked=1'))) return true;
+    return false;
+  };
+  const setLikedAppFlag = () => {
+    try { localStorage.setItem('jaga_site_liked', '1'); } catch (e) {}
+    try { document.cookie = 'jaga_site_liked=1; max-age=315360000; path=/; SameSite=Lax'; } catch (e) {}
+  };
+
   window._syncSiteLikeVisual = function() {
-    const liked = localStorage.getItem('jaga_site_liked') === '1';
+    const liked = hasLikedAppFlag();
     const btn = document.getElementById('btnLikeWholeSite');
     const heart = document.getElementById('siteLikeHeart');
     const lbl = document.getElementById('siteLikeLabel');
@@ -2705,34 +2715,47 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
       heart.style.filter = liked ? 'drop-shadow(0 0 8px rgba(239,68,68,0.95)) brightness(1.25)' : 'none';
     }
     if (lbl) lbl.textContent = liked ? 'Polubiono' : 'Polub';
-    btn.style.background = 'rgba(197,155,72,0.16)';
-    btn.style.borderColor = '#C59B48';
+    btn.style.background = liked ? 'rgba(197,155,72,0.28)' : 'rgba(197,155,72,0.16)';
+    btn.style.borderColor = liked ? '#facc15' : '#C59B48';
+    btn.style.cursor = liked ? 'default' : 'pointer';
   };
 
   let likeBusy = false;
   window.toggleWholeSiteLike = async function() {
     if (likeBusy || typeof sb === 'undefined') return;
+    if (hasLikedAppFlag()) {
+      window._syncSiteLikeVisual();
+      return alert('Dziękujemy! Już polubiłeś(aś) naszą aplikację (1 polubienie na osobę).');
+    }
     likeBusy = true;
-    const cntEl = document.getElementById('siteLikeCount');
-    const wasLiked = localStorage.getItem('jaga_site_liked') === '1';
-    const delta = wasLiked ? -1 : 1;
-    const curVal = Number(cntEl?.textContent || 0) || 0;
-
-    localStorage.setItem('jaga_site_liked', wasLiked ? '0' : '1');
-    if (cntEl) cntEl.textContent = String(Math.max(0, curVal + delta));
-    window._syncSiteLikeVisual();
-
     try {
-      const { data, error } = await sb.rpc('jaga_toggle_site_like', { p_delta: delta });
-      if (error) {
-        console.warn('Błąd site_likes RPC:', error.message);
-      } else if (cntEl && typeof data === 'number') {
-        const finalNum = (!wasLiked && data < 1) ? 1 : data;
-        cntEl.textContent = String(finalNum);
+      const geo = await (window.getVisitorGeoInfo?.() || Promise.resolve({ ip: '' }));
+      const cid = window.getJagaClientId?.() || '';
+      const { data: logs } = await sb.rpc('jaga_get_visitor_logs');
+      const alreadyInDb = Array.isArray(logs) && logs.some(v => {
+        const sameUser = (geo.ip && v.ip_address === geo.ip) || (cid && v.client_id === cid);
+        const acts = Array.isArray(v.actions) ? v.actions : [];
+        return sameUser && acts.some(a => /Polubił\(a\) aplikację/i.test(String(a.txt || '')));
+      });
+      if (alreadyInDb) {
+        setLikedAppFlag();
+        window._syncSiteLikeVisual();
+        return alert('Dziękujemy! Twoje polubienie jest już zapisane.');
       }
-      if (!wasLiked) window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
+
+      const cntEl = document.getElementById('siteLikeCount');
+      const curVal = Number(cntEl?.textContent || 0) || 0;
+      setLikedAppFlag();
+      if (cntEl) cntEl.textContent = String(curVal + 1);
+      window._syncSiteLikeVisual();
+
+      const { data, error } = await sb.rpc('jaga_toggle_site_like', { p_delta: 1 });
+      if (!error && cntEl && typeof data === 'number') {
+        cntEl.textContent = String(Math.max(1, data));
+      }
+      await window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
     } finally {
-      setTimeout(() => { likeBusy = false; }, 300);
+      setTimeout(() => { likeBusy = false; }, 400);
     }
   };
 
