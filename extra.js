@@ -3863,93 +3863,86 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, '#admTab-stats', 450);
   }, true);
 })();
-
 (function(){
   const unlock = () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; };
-  const wrapM = (id) => { const ov = document.getElementById(id); ov?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
+  const wrapM = (id) => { document.getElementById(id)?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
   const oDel = window.openDeleteGroupDialog; if (oDel) window.openDeleteGroupDialog = function(g, c) { oDel(g, c); wrapM('jagaDelGroupModal'); };
   const oMov = window.movePhoto; if (oMov) window.movePhoto = function(id, a) { oMov(id, a); wrapM('jagaMoveModal'); };
   const oLoad = window.loadPhotos; if (oLoad) window.loadPhotos = async function(k) { await oLoad(k); unlock(); window.renderCustomAlbumsManager?.(); };
   const bootTs = Date.now(), oRun = window.runWithInitCurtain;
   if (oRun) window.runWithInitCurtain = async function(fn, sel, ms) { if ((Date.now() - bootTs) < 2500 || document.getElementById('jagaBootCurtain')) { if (fn) await fn(); return; } return oRun(fn, sel, ms); };
 
-  const paintBadges = (cnt) => {
+  const syncPills = () => {
+    const cnt = Number(window._unreadVisitsCount || 0);
     document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
-    window._unreadVisitsCount = Number(cnt || 0);
-    if (window._unreadVisitsCount <= 0) return;
-    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + window._unreadVisitsCount + '</span>';
+    if (cnt <= 0) return;
+    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
     document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
     document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
-    const t = Array.from(document.querySelectorAll('#admTab-hub button')).find(b => /Statystyki/i.test(b.textContent || ''));
-    if (t) (t.querySelector('strong') || t).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill'));
+    const tile = Array.from(document.querySelectorAll('#admTab-hub button')).find(b => /Statystyki/i.test(b.textContent || ''));
+    if (tile) (tile.querySelector('strong') || tile).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill'));
   };
-  window._drawVisitBadges = paintBadges;
+  window._drawVisitBadges = (c) => { window._unreadVisitsCount = Number(c || 0); syncPills(); };
+  window.checkUnreadVisitsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (!isAdm) return;
+    try {
+      const [{ data: st }, { data: logs }] = await Promise.all([sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(), sb.rpc('jaga_get_visitor_logs')]);
+      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+      window._drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
+    } catch (x) {}
+  };
   const oMark = window.markVisitsAsSeen;
-  window.markVisitsAsSeen = async function() { paintBadges(0); if (oMark) await oMark.apply(this, arguments); paintBadges(0); };
+  window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
+  setInterval(syncPills, 400); setTimeout(() => window.checkUnreadVisitsBadge(), 600);
 
-  let tabTimer = null, lastHit = '', lastHitTs = 0;
-  const writeDbContact = (lbl) => {
+  let usedDirect = false, lastSentLbl = '', lastSentTs = 0;
+  const sendHit = (lbl) => {
     if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
     const now = Date.now();
-    if (lbl === lastHit && (now - lastHitTs) < 1500) return;
-    lastHit = lbl; lastHitTs = now;
-    const cid = window.getJagaClientId?.() || '', ip = window._cachedJagaIp || '';
-    const key = ip ? ('IP:' + ip) : ('CID:' + cid);
-    const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    if (lbl === lastSentLbl && (now - lastSentTs) < 2000) return;
+    lastSentLbl = lbl; lastSentTs = now;
+    const cid = window.getJagaClientId?.() || '', ip = window._cachedJagaIp || '', key = ip ? ('IP:' + ip) : ('CID:' + cid), name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
     sb.rpc('inc_contact_click').catch(() => {});
     sb.rpc('jaga_log_visitor_event', { p_key: key, p_ip: ip, p_cid: cid, p_name: name, p_city: '', p_country: '', p_action: '📞 Kontakt z Adminem (' + lbl + ')', p_is_new_visit: false, p_is_contact: true }).catch(() => {});
   };
-  const onEnterContactTab = (lbl) => {
-    if (tabTimer) clearTimeout(tabTimer);
-    tabTimer = setTimeout(() => { tabTimer = null; writeDbContact(lbl); }, 8000);
-  };
-  const onDirectChannel = (lbl) => {
-    if (tabTimer) { clearTimeout(tabTimer); tabTimer = null; }
-    writeDbContact(lbl);
+  const oRec = window.recordVisitorActivity;
+  if (oRec) window.recordVisitorActivity = async function(act, nm, nv, ic) {
+    if (/kontakt z adminem|formularz/i.test(String(act || ''))) return;
+    return oRec.apply(this, arguments);
   };
   const oShow = window.showPage;
   if (oShow) window.showPage = function(id) {
+    const prev = document.querySelector('.page-view.active')?.id || '';
     oShow(id);
     const k = String(id || '').toLowerCase();
-    if (k === 'kontakt') onEnterContactTab('Wejście w Kontakt');
-    if (k === 'zamowienia') onEnterContactTab('Wejście w Zamówienia');
+    if (prev === 'page-kontakt' && k !== 'kontakt' && !usedDirect) sendHit('Wejście w Kontakt');
+    if (prev === 'page-zamowienia' && k !== 'zamowienia' && !usedDirect) sendHit('Wejście w Zamówienia');
+    if (k === 'kontakt' || k === 'zamowienia') usedDirect = false;
   };
-  document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('a, button, input[type="submit"]');
-    if (!el || el.closest('#page-admin')) return;
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
     const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
-    if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) { e.stopImmediatePropagation(); onDirectChannel('SMS'); }
-    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) { e.stopImmediatePropagation(); onDirectChannel('Telefon'); }
-    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) { e.stopImmediatePropagation(); onDirectChannel('E-mail'); }
-    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) { e.stopImmediatePropagation(); onDirectChannel('WhatsApp'); }
-    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) { e.stopImmediatePropagation(); onDirectChannel('Facebook'); }
+    let ch = '';
+    if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) ch = 'SMS';
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) ch = 'Telefon';
+    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) ch = 'E-mail';
+    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) ch = 'WhatsApp';
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) ch = 'Facebook';
+    if (ch) { usedDirect = true; sendHit(ch); }
   }, true);
 
-  const st = document.createElement('style');
-  st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }';
-  document.head.appendChild(st);
-  const floatDock = () => {
-    const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null;
-    const topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
+  const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
+  setInterval(() => {
+    const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null, topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
     document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
-      let sp = wrap.querySelector('.jaga-dock-spacer');
-      if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; wrap.prepend(sp); }
-      let dock = wrap.querySelector('.jaga-sticky-dock') || document.querySelector('.jaga-sticky-dock[data-owner-wrap="' + (wrap.dataset.wid || '') + '"]');
-      if (!dock) return;
-      if (!wrap.dataset.wid) wrap.dataset.wid = 'w_' + Math.random().toString(36).slice(2, 8);
-      dock.dataset.ownerWrap = wrap.dataset.wid;
+      let sp = wrap.querySelector('.jaga-dock-spacer'); if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; wrap.prepend(sp); }
+      let dock = wrap.querySelector('.jaga-sticky-dock') || document.querySelector('.jaga-sticky-dock[data-owner-wrap="' + (wrap.dataset.wid || '') + '"]'); if (!dock) return;
+      if (!wrap.dataset.wid) wrap.dataset.wid = 'w_' + Math.random().toString(36).slice(2, 8); dock.dataset.ownerWrap = wrap.dataset.wid;
       const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || sp.offsetHeight || 44;
-      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 20) {
-        sp.style.height = dh + 'px';
-        if (dock.parentElement !== document.body) document.body.appendChild(dock);
-        dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:2147483000!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;border-bottom:1px solid #C59B48!important;';
-      } else {
-        sp.style.height = '0px';
-        if (dock.parentElement !== wrap) sp.after(dock);
-        dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;';
-      }
+      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 20) { sp.style.height = dh + 'px'; if (dock.parentElement !== document.body) document.body.appendChild(dock); dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:2147483000!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;border-bottom:1px solid #C59B48!important;'; }
+      else { sp.style.height = '0px'; if (dock.parentElement !== wrap) sp.after(dock); dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;'; }
     });
-  };
-  setInterval(floatDock, 50);
-  window.addEventListener('scroll', floatDock, { capture: true, passive: true });
+  }, 50);
 })();
