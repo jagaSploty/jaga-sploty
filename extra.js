@@ -4053,3 +4053,30 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     });
   }, 50);
 })();
+
+(function(){
+  let lastC = '', lastCTs = 0;
+  const hitC = (lbl) => {
+    const now = Date.now();
+    if (lbl === lastC && (now - lastCTs) < 1500) return;
+    lastC = lbl; lastCTs = now;
+    window.recordAdminContact?.(false);
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button');
+    if (!el || el.closest('#page-admin')) return;
+    const oc = (el.getAttribute('onclick') || '').toLowerCase();
+    const hr = (el.getAttribute('href') || '').toLowerCase();
+    if (el.id === 'nav-kontakt' || oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || hr === '#kontakt') {
+      hitC('Wejście w Kontakt');
+    } else if (el.id === 'nav-zamowienia' || oc.includes("showpage('zamowienia')") || oc.includes('showpage("zamowienia")') || hr === '#zamowienia') {
+      hitC('Wejście w Zamówienia');
+    }
+  }, true);
+  window.addEventListener('load', () => {
+    const h = (location.hash || '').toLowerCase();
+    if (h.includes('kontakt')) hitC('Wejście w Kontakt');
+    if (h.includes('zamowienia')) hitC('Wejście w Zamówienia');
+  });
+})();
