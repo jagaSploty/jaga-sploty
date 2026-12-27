@@ -3960,3 +3960,16 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
   }
 })();
+
+(function(){
+  const origMark = window.markVisitsAsSeen;
+  if (typeof origMark === 'function') {
+    window.markVisitsAsSeen = async function() {
+      window._unreadVisitsCount = 0;
+      document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill').forEach(el => el.remove());
+      await origMark.apply(this, arguments);
+      window._unreadVisitsCount = 0;
+      document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill').forEach(el => el.remove());
+    };
+  }
+})();
