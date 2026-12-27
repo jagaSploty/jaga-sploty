@@ -3877,7 +3877,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const cnt = Number(window._unreadVisitsCount || 0);
     document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
     if (cnt <= 0) return;
-    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.95);">' + cnt + '</span>';
     document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
     document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
     document.querySelectorAll('#admTab-hub button').forEach(b => { if (/Statystyki/i.test(b.textContent || '')) (b.querySelector('strong') || b).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill')); });
@@ -3885,7 +3885,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window._drawVisitBadges = (c) => { window._unreadVisitsCount = Number(c || 0); syncPills(); };
   window.checkUnreadVisitsBadge = async function() {
     if (typeof sb === 'undefined') return;
-    if (!document.documentElement.classList.contains('jaga-adm-ok') && !window._jagaAdminUnlockedInTab && !Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
     try {
       const [{ data: st }, { data: logs }] = await Promise.all([sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(), sb.rpc('jaga_get_visitor_logs')]);
       const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
@@ -3894,7 +3893,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   const oMark = window.markVisitsAsSeen;
   window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 350); setTimeout(() => window.checkUnreadVisitsBadge(), 500);
+  setInterval(syncPills, 350); setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400); setTimeout(() => window.checkUnreadVisitsBadge(), 1800);
 
   let activeContactTab = '', lastSentLbl = '', lastSentTs = 0;
   const sendHit = (lbl) => {
@@ -3907,8 +3906,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const k = String(nextRaw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
     if (activeContactTab && k !== activeContactTab) {
       const missed = activeContactTab === 'kontakt' ? 'Wejście w Kontakt' : 'Wejście w Zamówienia';
-      activeContactTab = '';
-      sendHit(missed);
+      activeContactTab = ''; sendHit(missed);
     }
     if (k === 'kontakt' || k === 'zamowienia') activeContactTab = k;
   };
@@ -3927,21 +3925,24 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (ch) { activeContactTab = ''; sendHit(ch); }
   }, true);
 
+  const parseUtcAt = (s) => { const m = String(s || '').trim().match(/^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2})?)/); return m ? Date.parse(m[1] + 'T' + (m[2].length === 5 ? m[2] + ':00' : m[2]) + 'Z') : 0; };
   const oVisTab = window.renderVisitorsHistoryTab;
   if (oVisTab) window.renderVisitorsHistoryTab = async function() {
-    try {
-      const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false });
-      window._revAuthorMap = new Map();
-      (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); });
-    } catch (x) {}
+    try { const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false }); window._revAuthorMap = new Map(); (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); }); } catch (x) {}
     return oVisTab.apply(this, arguments);
   };
   const oRow = window._renderVisitorRow;
   if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
-    if (!v.client_name && window._revAuthorMap) v.client_name = window._revAuthorMap.get(v.ip_address) || window._revAuthorMap.get(v.client_id) || '';
-    const savedSeen = window._visitsSeenTs; window._visitsSeenTs = 0;
-    const html = oRow(v, isNew, idx);
-    window._visitsSeenTs = savedSeen;
+    const copy = Object.assign({}, v);
+    if (!copy.client_name && window._revAuthorMap) copy.client_name = window._revAuthorMap.get(copy.ip_address) || window._revAuthorMap.get(copy.client_id) || '';
+    const cut = Number(window._visitsSeenTs || 0);
+    if (isNew && cut > 0 && Array.isArray(copy.actions)) {
+      copy.actions = copy.actions.filter(a => { const ts = parseUtcAt(a.at); return !ts || ts > cut; });
+      copy.contact_clicks = copy.actions.filter(a => /kontakt z adminem/i.test(String(a.txt || ''))).length;
+    }
+    const saved = window._visitsSeenTs; window._visitsSeenTs = 0;
+    const html = oRow(copy, isNew, idx);
+    window._visitsSeenTs = saved;
     return html;
   };
   const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
