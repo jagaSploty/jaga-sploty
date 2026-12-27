@@ -1675,7 +1675,7 @@ window.loadReviews = async function() {
       const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
       if ((Date.now() - lastTs) > 60 * 1000) {
         localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
-        window.recordVisitorActivity('Wejście na stronę', '', true);
+        // obsługa wejścia w nowym module
       }
     }, 900);
   });
@@ -3864,6 +3864,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   }, true);
 })();
 
+// === CZYSTY FORMULARZ SESJI KLIENTA (CZĘŚĆ 1) ===
 (function(){
   const unlock = () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; };
   const wrapM = (id) => { document.getElementById(id)?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
@@ -3877,7 +3878,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const cnt = Number(window._unreadVisitsCount || 0);
     document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
     if (cnt <= 0) return;
-    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.95);">' + cnt + '</span>';
+    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
     document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
     document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
     document.querySelectorAll('#admTab-hub button').forEach(b => { if (/Statystyki/i.test(b.textContent || '')) (b.querySelector('strong') || b).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill')); });
@@ -3893,39 +3894,51 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   const oMark = window.markVisitsAsSeen;
   window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 350); setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400); setTimeout(() => window.checkUnreadVisitsBadge(), 1800);
+  setInterval(syncPills, 350); setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400);
 
-  let activeContactTab = '', lastSentLbl = '', lastSentTs = 0;
-  const sendHit = (lbl) => {
-    const now = Date.now(); if (lbl === lastSentLbl && (now - lastSentTs) < 1200) return;
-    lastSentLbl = lbl; lastSentTs = now;
-    window.recordAdminContact?.(false);
-    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
+  const ses = { committed: false, lastLbl: '', lastTs: 0, tag: () => '[SES:' + Date.now() + ']' };
+  const commitVisit = async () => {
+    if (ses.committed || window.isOwnerDeviceExcluded?.()) return;
+    ses.committed = true; localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
+    await window.recordVisitorActivity?.('Wejście na stronę ' + ses.tag(), '', true, false);
   };
-  const checkTabChange = (nextRaw) => {
-    const k = String(nextRaw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
-    if (activeContactTab && k !== activeContactTab) {
-      const missed = activeContactTab === 'kontakt' ? 'Wejście w Kontakt' : 'Wejście w Zamówienia';
-      activeContactTab = ''; sendHit(missed);
-    }
-    if (k === 'kontakt' || k === 'zamowienia') activeContactTab = k;
+  window.addEventListener('load', () => setTimeout(() => {
+    const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
+    if (!lastTs || (Date.now() - lastTs) > 5 * 60 * 1000) commitVisit();
+    else setTimeout(() => { if (!ses.committed) commitVisit(); }, 2 * 60 * 1000);
+  }, 900));
+  window._jagaRecordSessionStep = async function(lbl, isC) {
+    const now = Date.now(); if (lbl === ses.lastLbl && (now - ses.lastTs) < 1500) return;
+    ses.lastLbl = lbl; ses.lastTs = now;
+    if (!ses.committed) await commitVisit();
+    if (isC) window.recordAdminContact?.(false);
+    await window.recordVisitorActivity?.(lbl + ' ' + ses.tag(), '', false, !!isC);
   };
-  const oShow = window.showPage;
-  if (oShow) window.showPage = function(id) { oShow(id); checkTabChange(id); };
-  window.addEventListener('hashchange', () => checkTabChange());
+})();
+
+// === CZYSTY FORMULARZ SESJI KLIENTA (CZĘŚĆ 2) ===
+(function(){
+  const step = (l, c) => window._jagaRecordSessionStep?.(l, c);
+  const handleNav = (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k === 'kontakt') step('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    if (k === 'zamowienia') step('📞 Kontakt z Adminem (Wejście w Zamówienia)', true);
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); handleNav(id); };
+  window.addEventListener('hashchange', () => handleNav());
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
     const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
-    let ch = '';
-    if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) ch = 'SMS';
-    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) ch = 'Telefon';
-    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) ch = 'E-mail';
-    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) ch = 'WhatsApp';
-    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) ch = 'Facebook';
-    if (ch) { activeContactTab = ''; sendHit(ch); }
+    if (el.id === 'nav-kontakt' || oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || h === '#kontakt') step('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    else if (el.id === 'nav-zamowienia' || oc.includes("showpage('zamowienia')") || oc.includes('showpage("zamowienia")') || h === '#zamowienia') step('📞 Kontakt z Adminem (Wejście w Zamówienia)', true);
+    else if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) step('📞 Kontakt z Adminem (SMS)', true);
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) step('📞 Kontakt z Adminem (Telefon)', true);
+    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) step('📞 Kontakt z Adminem (E-mail)', true);
+    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) step('📞 Kontakt z Adminem (WhatsApp)', true);
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) step('📞 Kontakt z Adminem (Facebook)', true);
   }, true);
 
-  const parseUtcAt = (s) => { const m = String(s || '').trim().match(/^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2})?)/); return m ? Date.parse(m[1] + 'T' + (m[2].length === 5 ? m[2] + ':00' : m[2]) + 'Z') : 0; };
+  const getSesTs = (txt) => { const m = String(txt || '').match(/\[SES:(\d+)\]/); return m ? Number(m[1]) : 0; };
   const oVisTab = window.renderVisitorsHistoryTab;
   if (oVisTab) window.renderVisitorsHistoryTab = async function() {
     try { const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false }); window._revAuthorMap = new Map(); (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); }); } catch (x) {}
@@ -3936,14 +3949,15 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const copy = Object.assign({}, v);
     if (!copy.client_name && window._revAuthorMap) copy.client_name = window._revAuthorMap.get(copy.ip_address) || window._revAuthorMap.get(copy.client_id) || '';
     const cut = Number(window._visitsSeenTs || 0);
-    if (isNew && cut > 0 && Array.isArray(copy.actions)) {
-      copy.actions = copy.actions.filter(a => { const ts = parseUtcAt(a.at); return !ts || ts > cut; });
-      copy.contact_clicks = copy.actions.filter(a => /kontakt z adminem/i.test(String(a.txt || ''))).length;
+    if (Array.isArray(copy.actions)) {
+      let list = copy.actions.map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
+      if (isNew && cut > 0) {
+        list = copy.actions.filter(a => getSesTs(a.txt) > cut).map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
+        if (list.some(a => /kontakt z adminem \((sms|whatsapp|e-mail|telefon|facebook)\)/i.test(a.txt))) list = list.filter(a => !/wejście w (kontakt|zamówienia)/i.test(a.txt));
+      }
+      copy.actions = list; copy.contact_clicks = list.filter(a => /kontakt z adminem/i.test(a.txt)).length;
     }
-    const saved = window._visitsSeenTs; window._visitsSeenTs = 0;
-    const html = oRow(copy, isNew, idx);
-    window._visitsSeenTs = saved;
-    return html;
+    const saved = window._visitsSeenTs; window._visitsSeenTs = 0; const html = oRow(copy, isNew, idx); window._visitsSeenTs = saved; return html;
   };
   const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
   setInterval(() => {
@@ -3957,126 +3971,4 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       else { sp.style.height = '0px'; if (dock.parentElement !== wrap) sp.after(dock); dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;'; }
     });
   }, 50);
-})();
-
-(function(){
-  const unlock = () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; };
-  const wrapM = (id) => { document.getElementById(id)?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
-  const oDel = window.openDeleteGroupDialog; if (oDel) window.openDeleteGroupDialog = function(g, c) { oDel(g, c); wrapM('jagaDelGroupModal'); };
-  const oMov = window.movePhoto; if (oMov) window.movePhoto = function(id, a) { oMov(id, a); wrapM('jagaMoveModal'); };
-  const oLoad = window.loadPhotos; if (oLoad) window.loadPhotos = async function(k) { await oLoad(k); unlock(); window.renderCustomAlbumsManager?.(); };
-  const bootTs = Date.now(), oRun = window.runWithInitCurtain;
-  if (oRun) window.runWithInitCurtain = async function(fn, sel, ms) { if ((Date.now() - bootTs) < 2500 || document.getElementById('jagaBootCurtain')) { if (fn) await fn(); return; } return oRun(fn, sel, ms); };
-
-  const syncPills = () => {
-    const cnt = Number(window._unreadVisitsCount || 0);
-    document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
-    if (cnt <= 0) return;
-    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.95);">' + cnt + '</span>';
-    document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
-    document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
-    document.querySelectorAll('#admTab-hub button').forEach(b => { if (/Statystyki/i.test(b.textContent || '')) (b.querySelector('strong') || b).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill')); });
-  };
-  window._drawVisitBadges = (c) => { window._unreadVisitsCount = Number(c || 0); syncPills(); };
-  window.checkUnreadVisitsBadge = async function() {
-    if (typeof sb === 'undefined') return;
-    try {
-      const [{ data: st }, { data: logs }] = await Promise.all([sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(), sb.rpc('jaga_get_visitor_logs')]);
-      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
-      window._drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
-    } catch (x) {}
-  };
-  const oMark = window.markVisitsAsSeen;
-  window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 350); setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400); setTimeout(() => window.checkUnreadVisitsBadge(), 1800);
-
-  let activeContactTab = '', lastSentLbl = '', lastSentTs = 0;
-  const sendHit = (lbl) => {
-    const now = Date.now(); if (lbl === lastSentLbl && (now - lastSentTs) < 1200) return;
-    lastSentLbl = lbl; lastSentTs = now;
-    window.recordAdminContact?.(false);
-    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
-  };
-  const checkTabChange = (nextRaw) => {
-    const k = String(nextRaw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
-    if (activeContactTab && k !== activeContactTab) {
-      const missed = activeContactTab === 'kontakt' ? 'Wejście w Kontakt' : 'Wejście w Zamówienia';
-      activeContactTab = ''; sendHit(missed);
-    }
-    if (k === 'kontakt' || k === 'zamowienia') activeContactTab = k;
-  };
-  const oShow = window.showPage;
-  if (oShow) window.showPage = function(id) { oShow(id); checkTabChange(id); };
-  window.addEventListener('hashchange', () => checkTabChange());
-  document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
-    const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
-    let ch = '';
-    if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) ch = 'SMS';
-    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) ch = 'Telefon';
-    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) ch = 'E-mail';
-    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) ch = 'WhatsApp';
-    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) ch = 'Facebook';
-    if (ch) { activeContactTab = ''; sendHit(ch); }
-  }, true);
-
-  const parseUtcAt = (s) => { const m = String(s || '').trim().match(/^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2})?)/); return m ? Date.parse(m[1] + 'T' + (m[2].length === 5 ? m[2] + ':00' : m[2]) + 'Z') : 0; };
-  const oVisTab = window.renderVisitorsHistoryTab;
-  if (oVisTab) window.renderVisitorsHistoryTab = async function() {
-    try { const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false }); window._revAuthorMap = new Map(); (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); }); } catch (x) {}
-    return oVisTab.apply(this, arguments);
-  };
-  const oRow = window._renderVisitorRow;
-  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
-    const copy = Object.assign({}, v);
-    if (!copy.client_name && window._revAuthorMap) copy.client_name = window._revAuthorMap.get(copy.ip_address) || window._revAuthorMap.get(copy.client_id) || '';
-    const cut = Number(window._visitsSeenTs || 0);
-    if (isNew && cut > 0 && Array.isArray(copy.actions)) {
-      copy.actions = copy.actions.filter(a => { const ts = parseUtcAt(a.at); return !ts || ts > cut; });
-      copy.contact_clicks = copy.actions.filter(a => /kontakt z adminem/i.test(String(a.txt || ''))).length;
-    }
-    const saved = window._visitsSeenTs; window._visitsSeenTs = 0;
-    const html = oRow(copy, isNew, idx);
-    window._visitsSeenTs = saved;
-    return html;
-  };
-  const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
-  setInterval(() => {
-    const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null, topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
-    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
-      let sp = wrap.querySelector('.jaga-dock-spacer'); if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; wrap.prepend(sp); }
-      let dock = wrap.querySelector('.jaga-sticky-dock') || document.querySelector('.jaga-sticky-dock[data-owner-wrap="' + (wrap.dataset.wid || '') + '"]'); if (!dock) return;
-      if (!wrap.dataset.wid) wrap.dataset.wid = 'w_' + Math.random().toString(36).slice(2, 8); dock.dataset.ownerWrap = wrap.dataset.wid;
-      const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || sp.offsetHeight || 44;
-      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 20) { sp.style.height = dh + 'px'; if (dock.parentElement !== document.body) document.body.appendChild(dock); dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:2147483000!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;border-bottom:1px solid #C59B48!important;'; }
-      else { sp.style.height = '0px'; if (dock.parentElement !== wrap) sp.after(dock); dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;'; }
-    });
-  }, 50);
-})();
-
-(function(){
-  let lastC = '', lastCTs = 0;
-  const hitC = (lbl) => {
-    const now = Date.now();
-    if (lbl === lastC && (now - lastCTs) < 1500) return;
-    lastC = lbl; lastCTs = now;
-    window.recordAdminContact?.(false);
-    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
-  };
-  document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('a, button');
-    if (!el || el.closest('#page-admin')) return;
-    const oc = (el.getAttribute('onclick') || '').toLowerCase();
-    const hr = (el.getAttribute('href') || '').toLowerCase();
-    if (el.id === 'nav-kontakt' || oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || hr === '#kontakt') {
-      hitC('Wejście w Kontakt');
-    } else if (el.id === 'nav-zamowienia' || oc.includes("showpage('zamowienia')") || oc.includes('showpage("zamowienia")') || hr === '#zamowienia') {
-      hitC('Wejście w Zamówienia');
-    }
-  }, true);
-  window.addEventListener('load', () => {
-    const h = (location.hash || '').toLowerCase();
-    if (h.includes('kontakt')) hitC('Wejście w Kontakt');
-    if (h.includes('zamowienia')) hitC('Wejście w Zamówienia');
-  });
 })();
