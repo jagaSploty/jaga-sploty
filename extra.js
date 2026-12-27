@@ -1673,7 +1673,7 @@ window.loadReviews = async function() {
   window.addEventListener('load', () => {
     setTimeout(() => {
       const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
-      if ((Date.now() - lastTs) > 2 * 60 * 1000) {
+      if ((Date.now() - lastTs) > 60 * 1000) {
         localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
         window.recordVisitorActivity('Wejście na stronę', '', true);
       }
@@ -3863,6 +3863,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, '#admTab-stats', 450);
   }, true);
 })();
+
 (function(){
   const unlock = () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; };
   const wrapM = (id) => { document.getElementById(id)?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
@@ -3884,8 +3885,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window._drawVisitBadges = (c) => { window._unreadVisitsCount = Number(c || 0); syncPills(); };
   window.checkUnreadVisitsBadge = async function() {
     if (typeof sb === 'undefined') return;
-    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
-    if (!isAdm) return;
+    if (!document.documentElement.classList.contains('jaga-adm-ok') && !window._jagaAdminUnlockedInTab && !Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
     try {
       const [{ data: st }, { data: logs }] = await Promise.all([sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(), sb.rpc('jaga_get_visitor_logs')]);
       const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
@@ -3894,24 +3894,27 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   const oMark = window.markVisitsAsSeen;
   window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 300); setTimeout(() => window.checkUnreadVisitsBadge(), 500);
+  setInterval(syncPills, 350); setTimeout(() => window.checkUnreadVisitsBadge(), 500);
 
-  let usedDirect = false, lastSentLbl = '', lastSentTs = 0;
+  let activeContactTab = '', lastSentLbl = '', lastSentTs = 0;
   const sendHit = (lbl) => {
     const now = Date.now(); if (lbl === lastSentLbl && (now - lastSentTs) < 1200) return;
     lastSentLbl = lbl; lastSentTs = now;
     window.recordAdminContact?.(false);
     window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
   };
-  const oShow = window.showPage;
-  if (oShow) window.showPage = function(id) {
-    const prev = document.querySelector('.page-view.active')?.id || '';
-    oShow(id);
-    const k = String(id || '').toLowerCase();
-    if (prev === 'page-kontakt' && k !== 'kontakt' && !usedDirect) sendHit('Wejście w Kontakt');
-    if (prev === 'page-zamowienia' && k !== 'zamowienia' && !usedDirect) sendHit('Wejście w Zamówienia');
-    if (k === 'kontakt' || k === 'zamowienia') usedDirect = false;
+  const checkTabChange = (nextRaw) => {
+    const k = String(nextRaw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (activeContactTab && k !== activeContactTab) {
+      const missed = activeContactTab === 'kontakt' ? 'Wejście w Kontakt' : 'Wejście w Zamówienia';
+      activeContactTab = '';
+      sendHit(missed);
+    }
+    if (k === 'kontakt' || k === 'zamowienia') activeContactTab = k;
   };
+  const oShow = window.showPage;
+  if (oShow) window.showPage = function(id) { oShow(id); checkTabChange(id); };
+  window.addEventListener('hashchange', () => checkTabChange());
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
     const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
@@ -3921,11 +3924,21 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) ch = 'E-mail';
     else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) ch = 'WhatsApp';
     else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) ch = 'Facebook';
-    if (ch) { usedDirect = true; sendHit(ch); }
+    if (ch) { activeContactTab = ''; sendHit(ch); }
   }, true);
 
+  const oVisTab = window.renderVisitorsHistoryTab;
+  if (oVisTab) window.renderVisitorsHistoryTab = async function() {
+    try {
+      const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false });
+      window._revAuthorMap = new Map();
+      (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); });
+    } catch (x) {}
+    return oVisTab.apply(this, arguments);
+  };
   const oRow = window._renderVisitorRow;
   if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    if (!v.client_name && window._revAuthorMap) v.client_name = window._revAuthorMap.get(v.ip_address) || window._revAuthorMap.get(v.client_id) || '';
     const savedSeen = window._visitsSeenTs; window._visitsSeenTs = 0;
     const html = oRow(v, isNew, idx);
     window._visitsSeenTs = savedSeen;
