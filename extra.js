@@ -4061,3 +4061,54 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     return html;
   };
 })();
+
+// === ULEPSZONE WYKRYWANIE VPN / PROXY (IPAPI.IS + STREFY CZASOWE + BAZA) ===
+(function(){
+  window._jagaDetectVpnFull = async function() {
+    if (window._jagaVpnCache !== undefined) return window._jagaVpnCache;
+    let isVpn = false;
+    try {
+      const r = await fetch('https://ipapi.is');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && (d.is_vpn || d.is_proxy || d.is_tor || d.is_datacenter || d.is_abuser)) isVpn = true;
+        if (d?.location?.country && /Poland/i.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') && !/Poland/i.test(d.location.country)) isVpn = true;
+      }
+    } catch (e) {}
+    const ext = await (window.getExtendedGeoInfo?.() || Promise.resolve({}));
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (ext.is_vpn || (tz === 'Europe/Warsaw' && ext.country && !/Poland|Polska/i.test(ext.country))) isVpn = true;
+    window._jagaVpnCache = isVpn;
+    if (isVpn && ext.ip && typeof sb !== 'undefined') {
+      sb.from('visitor_logs').update({ is_vpn: true }).eq('ip_address', ext.ip).then(() => {});
+    }
+    return isVpn;
+  };
+
+  window._jagaRecheckVpnNow = async function(pageId) {
+    window._jagaExtGeo = null; window._jagaVpnCache = undefined;
+    if (await window._jagaDetectVpnFull()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    const sec = document.getElementById('page-' + pageId);
+    document.getElementById('jagaVpnWallBox')?.remove();
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardAll = async (raw) => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (isAdm) return;
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    if (await window._jagaDetectVpnFull()) {
+      const sec = document.getElementById('page-' + k);
+      if (sec) {
+        Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+        if (!document.getElementById('jagaVpnWallBox')) {
+          sec.insertAdjacentHTML('afterbegin', '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;"><div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub Proxy. Wyłącz VPN, aby przejść dalej.</p><button type="button" onclick="window._jagaRecheckVpnNow(\'' + k + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>');
+        }
+      }
+    }
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); guardAll(id); };
+  window.addEventListener('hashchange', () => guardAll());
+  window.addEventListener('load', () => { setTimeout(() => window._jagaDetectVpnFull(), 1000); setTimeout(() => guardAll(), 600); });
+})();
