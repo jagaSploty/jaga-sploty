@@ -3876,7 +3876,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const cnt = Number(window._unreadVisitsCount || 0);
     document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
     if (cnt <= 0) return;
-    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.95);">' + cnt + '</span>';
+    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
     document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
     document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
     document.querySelectorAll('#admTab-hub button').forEach(b => { if (/Statystyki/i.test(b.textContent || '')) (b.querySelector('strong') || b).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill')); });
@@ -3894,17 +3894,14 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   const oMark = window.markVisitsAsSeen;
   window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 300); setInterval(() => window.checkUnreadVisitsBadge(), 8000); setTimeout(() => window.checkUnreadVisitsBadge(), 400); setTimeout(() => window.checkUnreadVisitsBadge(), 1800);
+  setInterval(syncPills, 300); setTimeout(() => window.checkUnreadVisitsBadge(), 500);
 
   let usedDirect = false, lastSentLbl = '', lastSentTs = 0;
-  const sendHit = async (lbl) => {
-    if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
+  const sendHit = (lbl) => {
     const now = Date.now(); if (lbl === lastSentLbl && (now - lastSentTs) < 1200) return;
     lastSentLbl = lbl; lastSentTs = now;
-    const cid = window.getJagaClientId?.() || '', geo = await (window.getVisitorGeoInfo?.() || Promise.resolve({ ip: '' }));
-    const ip = geo.ip || window._cachedJagaIp || '', key = ip ? ('IP:' + ip) : ('CID:' + cid), name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
-    sb.rpc('inc_contact_click').catch(() => {});
-    await sb.rpc('jaga_log_visitor_event', { p_key: key, p_ip: ip, p_cid: cid, p_name: name, p_city: geo.city || '', p_country: geo.country || '', p_action: '📞 Kontakt z Adminem (' + lbl + ')', p_is_new_visit: false, p_is_contact: true }).catch(() => {});
+    window.recordAdminContact?.(false);
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
   };
   const oShow = window.showPage;
   if (oShow) window.showPage = function(id) {
@@ -3927,6 +3924,13 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (ch) { usedDirect = true; sendHit(ch); }
   }, true);
 
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    const savedSeen = window._visitsSeenTs; window._visitsSeenTs = 0;
+    const html = oRow(v, isNew, idx);
+    window._visitsSeenTs = savedSeen;
+    return html;
+  };
   const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
   setInterval(() => {
     const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null, topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
