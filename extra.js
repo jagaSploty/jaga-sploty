@@ -3863,3 +3863,58 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, '#admTab-stats', 450);
   }, true);
 })();
+
+// === NAPRAWA ZAWIESZANIA PO DODANIU LUB USUNIĘCIU FOLDERU / KOLAŻU ===
+(function(){
+  const unlockPage = () => {
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = '';
+    document.body.style.overscrollBehavior = '';
+  };
+
+  const origDelDialog = window.openDeleteGroupDialog;
+  if (typeof origDelDialog === 'function') {
+    window.openDeleteGroupDialog = function(groupName, isCollage) {
+      origDelDialog(groupName, isCollage);
+      ['btnDelFolderOnly', 'btnDelFolderAndPhotos', 'btnDelGroupCancel'].forEach(btnId => {
+        const b = document.getElementById(btnId);
+        if (!b) return;
+        const prevClick = b.onclick;
+        b.onclick = async function(ev) {
+          unlockPage();
+          if (typeof prevClick === 'function') await prevClick.call(this, ev);
+          unlockPage();
+          window.renderCustomAlbumsManager?.();
+        };
+      });
+    };
+  }
+
+  const origMove = window.movePhoto;
+  if (typeof origMove === 'function') {
+    window.movePhoto = function(id, oldA) {
+      origMove(id, oldA);
+      const ov = document.getElementById('jagaMoveModal');
+      if (!ov) return;
+      ov.querySelectorAll('button').forEach(b => {
+        const prevClick = b.onclick;
+        b.onclick = async function(ev) {
+          unlockPage();
+          if (typeof prevClick === 'function') await prevClick.call(this, ev);
+          unlockPage();
+          window.renderCustomAlbumsManager?.();
+        };
+      });
+    };
+  }
+
+  const origLoadPhotos = window.loadPhotos;
+  if (typeof origLoadPhotos === 'function') {
+    window.loadPhotos = async function(keep) {
+      await origLoadPhotos(keep);
+      unlockPage();
+      window.renderCustomAlbumsManager?.();
+    };
+  }
+})();
