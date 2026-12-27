@@ -4072,3 +4072,43 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setTimeout(() => window.checkUnreadVisitsBadge(), 900);
   setInterval(() => window.checkUnreadVisitsBadge(), 25000);
 })();
+
+(function(){
+  const instantLogContact = (label) => {
+    if (typeof sb === 'undefined') return;
+    const k = 'jaga_ic_' + label.replace(/\W+/g, '_');
+    if ((Date.now() - Number(sessionStorage.getItem(k) || 0)) < 8000) return;
+    sessionStorage.setItem(k, String(Date.now()));
+    const cid = window.getJagaClientId?.() || '';
+    const ip = window._cachedJagaIp || '';
+    const key = ip ? ('IP:' + ip) : ('CID:' + cid);
+    const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    sb.rpc('inc_contact_click').catch(() => {});
+    sb.rpc('jaga_log_visitor_event', {
+      p_key: key, p_ip: ip, p_cid: cid, p_name: name,
+      p_city: '', p_country: '', p_action: '📞 Kontakt z Adminem (' + label + ')',
+      p_is_new_visit: false, p_is_contact: true
+    }).catch(() => {});
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || el.id === 'nav-kontakt') instantLogContact('Wejście w Kontakt');
+    else if (h.startsWith('sms:') || oc.includes('sms') || /sms/i.test(t)) instantLogContact('SMS');
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) instantLogContact('Telefon');
+    else if (h.startsWith('mailto:') || oc.includes('email') || /e-?mail/i.test(t)) instantLogContact('E-mail');
+    else if (h.includes('wa.me') || h.includes('whatsapp') || /whatsapp/i.test(t)) instantLogContact('WhatsApp');
+  }, true);
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    const html = oRow(v, isNew, idx);
+    const acts = (Array.isArray(v.actions) ? v.actions : []).filter(a => /kontakt z adminem/i.test(String(a.txt || '')));
+    const totalC = Math.max(Number(v.contact_clicks || 0), acts.length);
+    if (isNew && totalC > 0 && html.includes('min-width:110px;font-size:12px;"><span style="color:#666;">0</span>')) {
+      const list = acts.slice().reverse().map(a => '<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);"><span style="color:#C59B48;">' + escHtml(a.at || '') + '</span> ' + escHtml(String(a.txt || '').replace(/^📞\s*Kontakt z Adminem\s*/i, '')) + '</div>').join('');
+      return html.replace('min-width:110px;font-size:12px;"><span style="color:#666;">0</span>', 'min-width:110px;font-size:12px;"><details open style="cursor:pointer;"><summary style="color:#4ade80;font-weight:800;">📞 ' + totalC + 'x</summary><div style="margin-top:5px;">' + (list || 'Kontakt') + '</div></details>');
+    }
+    return html;
+  };
+})();
