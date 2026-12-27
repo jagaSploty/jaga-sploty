@@ -3946,3 +3946,17 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   const oLoad = window.loadPhotos;
   if (oLoad) window.loadPhotos = async function(k) { await oLoad(k); unlock(); window.renderCustomAlbumsManager?.(); };
 })();
+
+(function(){
+  const bootTs = Date.now();
+  const origRun = window.runWithInitCurtain;
+  if (typeof origRun === 'function') {
+    window.runWithInitCurtain = async function(taskFn, targetElSelector, minMs) {
+      if ((Date.now() - bootTs) < 2500 || document.getElementById('jagaBootCurtain')) {
+        if (typeof taskFn === 'function') await taskFn();
+        return;
+      }
+      return origRun(taskFn, targetElSelector, minMs);
+    };
+  }
+})();
