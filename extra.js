@@ -3973,3 +3973,29 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
   }
 })();
+
+(function(){
+  const saveContactHit = (label) => {
+    const k = 'jaga_c_hit_' + label.replace(/\W+/g, '_');
+    const last = Number(sessionStorage.getItem(k) || 0);
+    if ((Date.now() - last) < 10000) return;
+    sessionStorage.setItem(k, String(Date.now()));
+    window.recordAdminContact?.(false);
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + label + ')', '', false, true);
+  };
+  window.addEventListener('hashchange', () => {
+    const h = (location.hash || '').toLowerCase();
+    if (h.includes('kontakt')) saveContactHit('Wejście w zakładkę Kontakt');
+    if (h.includes('zamowienia')) saveContactHit('Wejście w zakładkę Zamówienia');
+  });
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase();
+    const t = (el.textContent || el.value || '').trim();
+    if (h.startsWith('sms:') || /wyślij sms/i.test(t)) saveContactHit('SMS');
+    else if (h.startsWith('tel:')) saveContactHit('Telefon');
+    else if (h.startsWith('mailto:') || /wyślij e-?mail/i.test(t)) saveContactHit('E-mail');
+    else if (h.includes('wa.me') || h.includes('whatsapp') || /whatsapp/i.test(t)) saveContactHit('WhatsApp');
+  }, true);
+})();
