@@ -4260,3 +4260,41 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(fixPinning, 60);
   window.addEventListener('scroll', fixPinning, { capture: true, passive: true });
 })();
+
+(function(){
+  const st = document.createElement('style');
+  st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }';
+  document.head.appendChild(st);
+
+  const floatDockToBody = () => {
+    const hdr = document.querySelector('header');
+    const hRect = hdr ? hdr.getBoundingClientRect() : null;
+    const topOff = (hRect && hRect.bottom > 0 && hRect.top >= -2) ? Math.round(hRect.bottom) : 0;
+
+    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+      let sp = wrap.querySelector('.jaga-dock-spacer');
+      if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; wrap.prepend(sp); }
+      let dock = wrap.querySelector('.jaga-sticky-dock') || document.querySelector('.jaga-sticky-dock[data-owner-wrap="' + (wrap.dataset.wid || '') + '"]');
+      if (!dock) return;
+      if (!wrap.dataset.wid) wrap.dataset.wid = 'w_' + Math.random().toString(36).slice(2, 8);
+      dock.dataset.ownerWrap = wrap.dataset.wid;
+
+      const r = wrap.getBoundingClientRect();
+      const dh = dock.offsetHeight || sp.offsetHeight || 44;
+      const active = (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 20);
+
+      if (active) {
+        sp.style.height = dh + 'px';
+        if (dock.parentElement !== document.body) document.body.appendChild(dock);
+        dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:2147483000!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;border-bottom:1px solid #C59B48!important;';
+      } else {
+        sp.style.height = '0px';
+        if (dock.parentElement !== wrap) sp.after(dock);
+        dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;';
+      }
+    });
+  };
+  setInterval(floatDockToBody, 50);
+  window.addEventListener('scroll', floatDockToBody, { capture: true, passive: true });
+  window.addEventListener('resize', floatDockToBody);
+})();
