@@ -3999,3 +3999,76 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     else if (h.includes('wa.me') || h.includes('whatsapp') || /whatsapp/i.test(t)) saveContactHit('WhatsApp');
   }, true);
 })();
+
+(function(){
+  const paintAllBadges = (cnt) => {
+    document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
+    window._unreadVisitsCount = Number(cnt || 0);
+    if (window._unreadVisitsCount <= 0) return;
+    const pill = (cls) => '<span class="' + cls + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.8);">' + window._unreadVisitsCount + '</span>';
+    document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', pill('jaga-nav-adm-pill'));
+    document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', pill('jaga-visit-pill'));
+    const tile = Array.from(document.querySelectorAll('#admTab-hub button')).find(b => /Statystyki/i.test(b.textContent || ''));
+    if (tile) (tile.querySelector('strong') || tile).insertAdjacentHTML('beforeend', pill('jaga-hub-visit-pill'));
+  };
+  window._drawVisitBadges = paintAllBadges;
+  const oMark = window.markVisitsAsSeen;
+  window.markVisitsAsSeen = async function() { paintAllBadges(0); if (oMark) await oMark.apply(this, arguments); paintAllBadges(0); };
+
+  const logContact = (lbl) => {
+    const k = 'jaga_c_10s_' + lbl.replace(/\W+/g, '_');
+    if ((Date.now() - Number(sessionStorage.getItem(k) || 0)) < 10000) return;
+    sessionStorage.setItem(k, String(Date.now()));
+    window.recordAdminContact?.(false);
+    window.recordVisitorActivity?.('📞 Kontakt z Adminem (' + lbl + ')', '', false, true);
+  };
+  const oShow = window.showPage;
+  if (oShow) window.showPage = function(id) {
+    oShow(id);
+    const k = String(id || '').toLowerCase();
+    if (k.includes('kontakt')) logContact('Zakładka Kontakt');
+    if (k.includes('zamowienia')) logContact('Zakładka Zamówienia');
+  };
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (h.startsWith('sms:') || /sms/i.test(t)) logContact('SMS');
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) logContact('Telefon');
+    else if (h.startsWith('mailto:') || /e-?mail/i.test(t)) logContact('E-mail');
+    else if (h.includes('wa.me') || h.includes('whatsapp') || /whatsapp/i.test(t)) logContact('WhatsApp');
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) logContact('Facebook');
+  }, true);
+  setInterval(() => { if (window._unreadVisitsCount > 0 && !document.querySelector('.jaga-nav-adm-pill')) paintAllBadges(window._unreadVisitsCount); }, 1000);
+})();
+
+(function(){
+  const refreshNavAdminPill = () => {
+    const navAdm = document.getElementById('nav-admin');
+    if (!navAdm) return;
+    navAdm.querySelectorAll('.jaga-nav-adm-pill').forEach(el => el.remove());
+    const cnt = Number(window._unreadVisitsCount || 0);
+    if (cnt > 0) {
+      navAdm.insertAdjacentHTML('beforeend', '<span class="jaga-nav-adm-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.9);">' + cnt + '</span>');
+    }
+  };
+  window.checkUnreadVisitsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab;
+    if (!isAdm) return;
+    try {
+      const [{ data: st }, { data: logs }] = await Promise.all([
+        sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(),
+        sb.rpc('jaga_get_visitor_logs')
+      ]);
+      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+      const cnt = (logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length;
+      window._drawVisitBadges?.(cnt);
+      refreshNavAdminPill();
+    } catch (x) {}
+  };
+  const oClean = window.cleanHeaderAndLayout;
+  if (oClean) window.cleanHeaderAndLayout = function() { oClean.apply(this, arguments); refreshNavAdminPill(); };
+  setTimeout(() => window.checkUnreadVisitsBadge(), 900);
+  setInterval(() => window.checkUnreadVisitsBadge(), 25000);
+})();
