@@ -4112,3 +4112,53 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     return html;
   };
 })();
+
+(function(){
+  let pendingTimer = null;
+  const sendSingleContact = (lbl) => {
+    if (typeof sb === 'undefined') return;
+    if ((Date.now() - Number(sessionStorage.getItem('jaga_last_c_any') || 0)) < 12000) return;
+    sessionStorage.setItem('jaga_last_c_any', String(Date.now()));
+    const cid = window.getJagaClientId?.() || '', ip = window._cachedJagaIp || '';
+    const key = ip ? ('IP:' + ip) : ('CID:' + cid);
+    const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    sb.rpc('inc_contact_click').catch(() => {});
+    sb.rpc('jaga_log_visitor_event', { p_key: key, p_ip: ip, p_cid: cid, p_name: name, p_city: '', p_country: '', p_action: '📞 Kontakt z Adminem (' + lbl + ')', p_is_new_visit: false, p_is_contact: true }).catch(() => {});
+  };
+  const queueOrSendContact = (lbl, isDirectChannel) => {
+    if (isDirectChannel) {
+      if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+      sendSingleContact(lbl);
+    } else if (!pendingTimer) {
+      pendingTimer = setTimeout(() => { pendingTimer = null; sendSingleContact(lbl); }, 12000);
+    }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (h.startsWith('sms:') || oc.includes('sms') || /sms/i.test(t)) { e.stopImmediatePropagation(); queueOrSendContact('SMS', true); }
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) { e.stopImmediatePropagation(); queueOrSendContact('Telefon', true); }
+    else if (h.startsWith('mailto:') || oc.includes('email') || /e-?mail/i.test(t)) { e.stopImmediatePropagation(); queueOrSendContact('E-mail', true); }
+    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) { e.stopImmediatePropagation(); queueOrSendContact('WhatsApp', true); }
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) { e.stopImmediatePropagation(); queueOrSendContact('Facebook', true); }
+    else if (oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || el.id === 'nav-kontakt') { queueOrSendContact('Wejście w Kontakt', false); }
+  }, true);
+  window._jagaPinStickyDocks = function() {
+    const hdr = document.querySelector('header');
+    const topOff = (hdr && getComputedStyle(hdr).position === 'sticky') ? Math.max(0, Math.round(hdr.getBoundingClientRect().bottom)) : 0;
+    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+      const dock = wrap.querySelector('.jaga-sticky-dock'), sp = wrap.querySelector('.jaga-dock-spacer');
+      if (!dock || !sp) return;
+      const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || 44;
+      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 30) {
+        sp.style.height = dh + 'px';
+        dock.style.cssText = 'position:fixed;top:' + topOff + 'px;left:' + Math.round(r.left) + 'px;width:' + Math.round(r.width) + 'px;z-index:1050;background:#141110;box-shadow:0 4px 12px rgba(0,0,0,0.85);';
+      } else {
+        sp.style.height = '0px';
+        dock.style.cssText = 'position:static;width:100%;z-index:950;background:#141110;';
+      }
+    });
+  };
+  window.addEventListener('scroll', () => window._jagaPinStickyDocks?.(), { passive: true });
+})();
