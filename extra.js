@@ -4619,3 +4619,71 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, 60);
   };
 })();
+
+// === SYNCHRONICZNA KLAWIATURA + WSTECZ DLA OKNA EDYCJI TEKSTU (V46) ===
+(function(){
+  if (window._jagaInstantInputBackFixV46) return;
+  window._jagaInstantInputBackFixV46 = true;
+
+  window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
+    document.getElementById('jagaInstantBox')?.remove();
+    const orig = String(initialVal ?? '');
+    let done = false;
+    const isPhone = document.documentElement.classList.contains('is-phone');
+
+    const ov = document.createElement('div');
+    ov.id = 'jagaInstantBox';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;touch-action:manipulation;';
+    ov.innerHTML =
+      '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+        '<div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div>' +
+        '<input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;">' +
+        '<div style="display:flex;gap:8px;margin-top:10px;">' +
+          '<button type="submit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button>' +
+          '<button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button>' +
+        '</div>' +
+      '</form>';
+    document.body.appendChild(ov);
+
+    const frm = document.getElementById('jagaInstantForm');
+    const inp = document.getElementById('jagaInstantInp');
+    inp.value = orig;
+
+    if (isPhone) {
+      try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaColFolder: !!window._admCollageFolderOpen, jagaInstant: true }, '', location.href); } catch (e) {}
+    }
+
+    const closeBox = async (saveWanted, fromPop) => {
+      if (done) return;
+      done = true;
+      const latest = String(inp.value ?? '').trim();
+      inp.blur();
+      ov.remove();
+      if (isPhone && !fromPop && history.state && history.state.jagaInstant) {
+        try { history.back(); } catch (e) {}
+      }
+      if (!saveWanted || (!allowEmpty && !latest) || latest === orig.trim()) return;
+      await onSave(latest);
+    };
+
+    window._closeActiveInstantInput = (fromPop) => closeBox(false, fromPop);
+    frm.addEventListener('submit', (e) => { e.preventDefault(); closeBox(true, false); });
+    document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
+    inp.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); closeBox(true, false); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); }
+    });
+    ov.addEventListener('pointerdown', (e) => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
+
+    inp.focus();
+    inp.click();
+    if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
+  };
+
+  window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaInstantBox')) {
+      e.stopImmediatePropagation();
+      window._closeActiveInstantInput?.(true);
+    }
+  }, true);
+})();
