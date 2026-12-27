@@ -3918,3 +3918,31 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
   }
 })();
+
+(function(){
+  const unlock = () => {
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = '';
+    document.body.style.overscrollBehavior = '';
+  };
+  const wrapModal = (id) => {
+    const ov = document.getElementById(id);
+    if (!ov) return;
+    ov.querySelectorAll('button').forEach(b => {
+      const fn = b.onclick;
+      b.onclick = async function(e) {
+        unlock();
+        if (fn) await fn.call(this, e);
+        unlock();
+        window.renderCustomAlbumsManager?.();
+      };
+    });
+  };
+  const oDel = window.openDeleteGroupDialog;
+  if (oDel) window.openDeleteGroupDialog = function(g, c) { oDel(g, c); wrapModal('jagaDelGroupModal'); };
+  const oMov = window.movePhoto;
+  if (oMov) window.movePhoto = function(id, a) { oMov(id, a); wrapModal('jagaMoveModal'); };
+  const oLoad = window.loadPhotos;
+  if (oLoad) window.loadPhotos = async function(k) { await oLoad(k); unlock(); window.renderCustomAlbumsManager?.(); };
+})();
