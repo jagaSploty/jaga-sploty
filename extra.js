@@ -4421,3 +4421,78 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 350);
 })();
+
+// === AKTUALIZACJA WIDOKU: ZARZADZAJ KOLAZAMI (V43) ===
+(function(){
+  if (window._jagaCollageCleanViewV43) return;
+  window._jagaCollageCleanViewV43 = true;
+
+  const toggleUploadFormVisibility = (hide) => {
+    const photosTab = document.getElementById('admTab-photos');
+    if (!photosTab) return;
+    Array.from(photosTab.children).forEach(el => {
+      if (el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid') return;
+      if (el.tagName === 'H3' && /Moderacja zdjęć/i.test(el.textContent || '')) return;
+      el.style.display = hide ? 'none' : '';
+    });
+  };
+
+  const origOpenCol = window.openCollageFolderView;
+  window.openCollageFolderView = function() {
+    const before = !!window._admCollageFolderOpen;
+    if (typeof origOpenCol === 'function') origOpenCol();
+    if (!before && window._admCollageFolderOpen) {
+      try { history.pushState({ jagaAdmSub: 'photos', jagaColFolder: true }, '', '#admin'); } catch (e) {}
+    }
+  };
+
+  window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal')) return;
+    if (window._admCollageFolderOpen) {
+      e.stopImmediatePropagation();
+      window.closeCollageFolderView?.();
+    }
+  }, true);
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#btnBackTop')) return;
+    if (window._admCollageFolderOpen) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.closeCollageFolderView?.();
+    }
+  }, true);
+
+  const origSwitch = window.switchAdmTab;
+  if (typeof origSwitch === 'function') {
+    window.switchAdmTab = function(n, fromPop) {
+      window._admCollageFolderOpen = false;
+      return origSwitch(n, fromPop);
+    };
+  }
+
+  const origMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof origMgr === 'function') origMgr();
+    const mgr = document.getElementById('admCustomAlbumsBox');
+    if (!mgr) return;
+    const isOpen = !!window._admCollageFolderOpen;
+    toggleUploadFormVisibility(isOpen);
+
+    if (isOpen) {
+      mgr.style.cssText = 'margin:10px 0 22px;padding:0;background:transparent;border:none;';
+      const backBtn = mgr.querySelector('button[onclick*="closeCollageFolderView"]');
+      if (backBtn) backBtn.remove();
+    } else {
+      mgr.style.cssText = 'margin:12px 0 20px;padding:0;background:transparent;border:none;';
+      const cntMatch = (mgr.textContent || '').match(/Kolaże\s*\((\d+)\)/);
+      const cnt = cntMatch ? cntMatch[1] : '0';
+      mgr.innerHTML =
+        '<button type="button" onclick="openCollageFolderView()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;border-color:#38bdf8;color:#e0f2fe;">' +
+          '🧩 Zarządzaj Kolażami (' + cnt + ')' +
+        '</button>';
+    }
+  };
+
+  setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 400);
+})();
