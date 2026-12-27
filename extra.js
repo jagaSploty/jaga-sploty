@@ -4162,3 +4162,69 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   window.addEventListener('scroll', () => window._jagaPinStickyDocks?.(), { passive: true });
 })();
+
+(function(){
+  window._jagaFormContactTracker = true;
+  let lastClickTs = 0;
+  const saveAction = (txt, isContact) => {
+    if (typeof sb === 'undefined' || window.isOwnerDeviceExcluded?.()) return;
+    const now = Date.now();
+    if (now - lastClickTs < 350) return;
+    lastClickTs = now;
+    const cid = window.getJagaClientId?.() || '', ip = window._cachedJagaIp || '';
+    const key = ip ? ('IP:' + ip) : ('CID:' + cid);
+    const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    if (isContact) sb.rpc('inc_contact_click').catch(() => {});
+    sb.rpc('jaga_log_visitor_event', {
+      p_key: key, p_ip: ip, p_cid: cid, p_name: name,
+      p_city: '', p_country: '', p_action: txt,
+      p_is_new_visit: false, p_is_contact: !!isContact
+    }).catch(() => {});
+  };
+  let lastTab = '';
+  const trackTab = (id) => {
+    const k = String(id || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k === lastTab) return;
+    lastTab = k;
+    if (k === 'kontakt') saveAction('📞 Kontakt z Adminem (Wejście w zakładkę Kontakt)', true);
+    if (k === 'zamowienia') saveAction('📞 Kontakt z Adminem (Wejście w zakładkę Zamówienia)', true);
+  };
+  const oShow = window.showPage;
+  if (oShow) window.showPage = function(id) { oShow(id); trackTab(id); };
+  window.addEventListener('hashchange', () => trackTab());
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]');
+    if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) { e.stopImmediatePropagation(); saveAction('📞 Kontakt z Adminem (SMS)', true); }
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) { e.stopImmediatePropagation(); saveAction('📞 Kontakt z Adminem (Telefon)', true); }
+    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) { e.stopImmediatePropagation(); saveAction('📞 Kontakt z Adminem (E-mail)', true); }
+    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) { e.stopImmediatePropagation(); saveAction('📞 Kontakt z Adminem (WhatsApp)', true); }
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) { e.stopImmediatePropagation(); saveAction('📞 Kontakt z Adminem (Facebook)', true); }
+  }, true);
+})();
+
+(function(){
+  const pinTableHeaders = () => {
+    const hdr = document.querySelector('header');
+    const hRect = hdr ? hdr.getBoundingClientRect() : null;
+    const topOff = (hRect && hRect.bottom > 0 && hRect.top >= -2) ? Math.round(hRect.bottom) : 0;
+    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+      const dock = wrap.querySelector('.jaga-sticky-dock');
+      let sp = wrap.querySelector('.jaga-dock-spacer');
+      if (!dock) return;
+      if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; dock.parentNode.insertBefore(sp, dock); }
+      const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || 44;
+      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 24) {
+        sp.style.height = dh + 'px';
+        dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:1150!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.9)!important;';
+      } else {
+        sp.style.height = '0px';
+        dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;';
+      }
+    });
+  };
+  setInterval(pinTableHeaders, 80);
+  window.addEventListener('scroll', pinTableHeaders, { capture: true, passive: true });
+  window.addEventListener('resize', pinTableHeaders);
+})();
