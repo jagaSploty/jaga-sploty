@@ -4537,3 +4537,85 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, 60);
   };
 })();
+
+// === FOKUS NA PANEL ADMINA + ZAPALANIE PRZYCISKOW PO AKTYWACJI (V45) ===
+(function(){
+  if (window._jagaActionButtonsFocusV45) return;
+  window._jagaActionButtonsFocusV45 = true;
+
+  const getPhotosActionBtns = () => {
+    const b1 = document.getElementById('btnUpload');
+    const b2 = document.getElementById('btnUploadFolder');
+    const b3 = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    return [b1, b2, b3].filter(Boolean);
+  };
+
+  window.resetPhotosActionButtonsStyle = function(activeEl) {
+    getPhotosActionBtns().forEach(btn => {
+      const isAct = (activeEl && btn === activeEl);
+      btn.className = isAct ? 'btn-card btn-card-gold' : 'btn-card btn-card-outline';
+      btn.style.width = '100%';
+      btn.style.justifyContent = 'center';
+      btn.style.cursor = 'pointer';
+      if (isAct) {
+        btn.style.backgroundColor = '#C59B48';
+        btn.style.color = '#141110';
+        btn.style.borderColor = '#facc15';
+        btn.style.boxShadow = '0 0 0 2px rgba(250,204,21,0.75), 0 0 18px rgba(250,204,21,0.45)';
+      } else {
+        btn.style.backgroundColor = 'rgba(255, 255, 255, 0.03)';
+        btn.style.color = '#F9F6F0';
+        btn.style.borderColor = '#C59B48';
+        btn.style.boxShadow = '';
+      }
+    });
+  };
+
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('#btnUpload, #btnUploadFolder, #admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    if (btn) window.resetPhotosActionButtonsStyle(btn);
+  }, true);
+
+  const origMgr45 = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof origMgr45 === 'function') origMgr45();
+    if (!window._admCollageFolderOpen) {
+      window.resetPhotosActionButtonsStyle(window._jagaKeepFocusBtn || null);
+    }
+  };
+
+  const origSwitch45 = window.switchAdmTab;
+  if (typeof origSwitch45 === 'function') {
+    window.switchAdmTab = function(n, fromPop) {
+      window._jagaKeepFocusBtn = null;
+      origSwitch45(n, fromPop);
+      if (n && n !== 'hub') {
+        setTimeout(() => {
+          window.resetPhotosActionButtonsStyle(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          const hubBtn = document.getElementById('admBtn-hub');
+          if (hubBtn) {
+            hubBtn.focus({ preventScroll: true });
+            hubBtn.style.boxShadow = '0 0 0 2px rgba(250,204,21,0.8), 0 0 16px rgba(250,204,21,0.45)';
+          }
+        }, 50);
+      }
+    };
+  }
+
+  const origClose45 = window.closeCollageFolderView;
+  window.closeCollageFolderView = function() {
+    if (typeof origClose45 === 'function') origClose45();
+    setTimeout(() => {
+      const colBtn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+      window._jagaKeepFocusBtn = colBtn;
+      window.resetPhotosActionButtonsStyle(colBtn);
+      if (colBtn) {
+        colBtn.focus({ preventScroll: true });
+        const rect = colBtn.getBoundingClientRect();
+        const targetY = Math.max(0, rect.top + window.pageYOffset - Math.max(95, (window.innerHeight - rect.height) / 2));
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      }
+    }, 60);
+  };
+})();
