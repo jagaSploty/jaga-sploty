@@ -3904,8 +3904,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   window.addEventListener('load', () => setTimeout(() => {
     const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
-    if (!lastTs || (Date.now() - lastTs) > 5 * 60 * 1000) commitVisit();
-    else setTimeout(() => { if (!ses.committed) commitVisit(); }, 2 * 60 * 1000);
+    setTimeout(() => { if (!ses.committed) commitVisit(); }, 2 * 60 * 1000);
   }, 900));
   window._jagaRecordSessionStep = async function(lbl, isC) {
     const now = Date.now(); if (lbl === ses.lastLbl && (now - ses.lastTs) < 1500) return;
@@ -3971,4 +3970,39 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       else { sp.style.height = '0px'; if (dock.parentElement !== wrap) sp.after(dock); dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;'; }
     });
   }, 50);
+})();
+
+// === BLOKADA TELEMETRII DLA KRÓTKICH POWROTÓW (< 5 MIN / < 2 MIN) ===
+(function(){
+  const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
+  window._jagaAllowTelemetry = (!lastTs || (Date.now() - lastTs) > 5 * 60 * 1000);
+  if (!window._jagaAllowTelemetry) {
+    setTimeout(() => { window._jagaAllowTelemetry = true; }, 2 * 60 * 1000);
+  }
+  const origPulse = window.sendTelemetryPulse;
+  if (typeof origPulse === 'function') {
+    window.sendTelemetryPulse = async function(pg, sec, evt) {
+      if (!window._jagaAllowTelemetry && !evt) return;
+      return origPulse.apply(this, arguments);
+    };
+  }
+  const origStep = window._jagaRecordSessionStep;
+  if (typeof origStep === 'function') {
+    window._jagaRecordSessionStep = async function(lbl, isC) {
+      window._jagaAllowTelemetry = true;
+      return origStep.apply(this, arguments);
+    };
+  }
+})();
+
+// === DOMKNIĘCIE PRZYCISKÓW KONTAKTU Z WIZYTÓWKI + 2 MIN OPÓŹNIENIA DLA PUSTYCH WEJŚĆ ===
+(function(){
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button');
+    if (!el || el.closest('#page-admin')) return;
+    const txt = (el.textContent || '').trim();
+    if (/Umów termin|Napisz e-mail/i.test(txt)) {
+      window._jagaRecordSessionStep?.('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    }
+  }, true);
 })();
