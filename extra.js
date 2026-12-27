@@ -4112,3 +4112,60 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('hashchange', () => guardAll());
   window.addEventListener('load', () => { setTimeout(() => window._jagaDetectVpnFull(), 1000); setTimeout(() => guardAll(), 600); });
 })();
+
+// === NIEZAWODNA BLOKADA KONTAKTU DLA VPN + ZNACZNIK VPN W TABELI ===
+(function(){
+  const isVpnCountryOrIsp = (country, isp) => {
+    const c = String(country || '').trim();
+    const s = String(isp || '').toLowerCase();
+    const lang = (navigator.language || '').toLowerCase();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (c && !/poland|polska/i.test(c) && (lang.startsWith('pl') || tz === 'Europe/Warsaw')) return true;
+    if (/vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(s)) return true;
+    return false;
+  };
+
+  window._jagaDetectVpnFull = async function() {
+    const geo = await (window.getExtendedGeoInfo?.() || Promise.resolve({}));
+    const baseGeo = await (window.getVisitorGeoInfo?.() || Promise.resolve({}));
+    const country = geo.country || baseGeo.country || '';
+    const isp = geo.isp || '';
+    return !!(geo.is_vpn || isVpnCountryOrIsp(country, isp));
+  };
+
+  const showVpnWall = (k) => {
+    const sec = document.getElementById('page-' + k);
+    if (!sec) return;
+    Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+    if (document.getElementById('jagaVpnWallBox')) return;
+    sec.insertAdjacentHTML('afterbegin', '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub serwery Proxy. Wyłącz VPN, aby przejść dalej.</p><button type="button" onclick="window._jagaRecheckVpnNow(\'' + k + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>');
+  };
+
+  window._jagaRecheckVpnNow = async function(k) {
+    window._jagaExtGeo = null; window._jagaGeoCache = null;
+    if (await window._jagaDetectVpnFull()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    document.getElementById('jagaVpnWallBox')?.remove();
+    const sec = document.getElementById('page-' + k);
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardContactVpn = async (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (x) {}
+    if (await window._jagaDetectVpnFull()) showVpnWall(k);
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); guardContactVpn(id); };
+  window.addEventListener('hashchange', () => guardContactVpn());
+  window.addEventListener('load', () => setTimeout(() => guardContactVpn(), 500));
+
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    let html = oRow(v, isNew, idx);
+    const vpnFlag = !!(v && (v.is_vpn || isVpnCountryOrIsp(v.country, v.isp)));
+    if (vpnFlag && !html.includes('🛡️ VPN')) {
+      html = html.replace('<button type="button" onclick="deleteVisitorRow', '<span style="display:inline-block;margin-top:4px;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN</span><button type="button" onclick="deleteVisitorRow');
+    }
+    return html;
+  };
+})();
