@@ -4496,3 +4496,44 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
   setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 400);
 })();
+
+// === WYSRODKOWANIE WIDOKU KOLAZY + POWROT Z FOKUSEM NA PRZYCISK (V44) ===
+(function(){
+  if (window._jagaCollageFocusReturnV44) return;
+  window._jagaCollageFocusReturnV44 = true;
+
+  const centerOnBox = (el, withFocus) => {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const absTop = rect.top + window.pageYOffset;
+    const targetY = Math.max(0, absTop - Math.max(95, (window.innerHeight - rect.height) / 2));
+    window.scrollTo({ top: targetY, behavior: 'smooth' });
+    if (withFocus) {
+      el.focus({ preventScroll: true });
+      el.style.borderColor = '#facc15';
+      el.style.background = 'rgba(250, 204, 21, 0.16)';
+      el.style.boxShadow = '0 0 0 2px rgba(250,204,21,0.8), 0 0 18px rgba(250,204,21,0.45)';
+    }
+  };
+
+  const origOpen44 = window.openCollageFolderView;
+  window.openCollageFolderView = function() {
+    if (typeof origOpen44 === 'function') origOpen44();
+    if (!window._admCollageFolderOpen) return;
+    setTimeout(() => {
+      const mgr = document.getElementById('admCustomAlbumsBox');
+      if (!mgr) return;
+      const topY = Math.max(0, mgr.getBoundingClientRect().top + window.pageYOffset - 105);
+      window.scrollTo({ top: topY, behavior: 'smooth' });
+    }, 60);
+  };
+
+  const origClose44 = window.closeCollageFolderView;
+  window.closeCollageFolderView = function() {
+    if (typeof origClose44 === 'function') origClose44();
+    setTimeout(() => {
+      const btn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+      centerOnBox(btn, true);
+    }, 60);
+  };
+})();
