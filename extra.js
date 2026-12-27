@@ -4006,3 +4006,58 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === ROZPOZNANIE VPN W STATYSTYKACH + BLOKADA KONTAKTU/ZAMÓWIEŃ DLA VPN ===
+(function(){
+  const isVpnActive = async () => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (isAdm) return false;
+    const geo = await (window.getExtendedGeoInfo?.() || Promise.resolve({ is_vpn: false }));
+    return !!geo.is_vpn;
+  };
+
+  const renderVpnWall = (pageId) => {
+    const sec = document.getElementById('page-' + pageId);
+    if (!sec) return;
+    Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+    if (document.getElementById('jagaVpnWallBox')) return;
+    sec.insertAdjacentHTML('afterbegin',
+      '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+        '<div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div>' +
+        '<h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3>' +
+        '<p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub serwery Proxy. Wyłącz VPN, aby przejść dalej.</p>' +
+        '<button type="button" onclick="window._jagaRecheckVpnNow(\'' + pageId + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button>' +
+      '</div>'
+    );
+  };
+
+  window._jagaRecheckVpnNow = async function(pageId) {
+    window._jagaExtGeo = null;
+    if (await isVpnActive()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    const sec = document.getElementById('page-' + pageId);
+    document.getElementById('jagaVpnWallBox')?.remove();
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardContactPages = async (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    if (await isVpnActive()) {
+      renderVpnWall(k);
+      window.sendTelemetryPulse?.('', 0, '🛡️ Zablokowano wejście w ' + k.toUpperCase() + ' (wykryto VPN/Proxy)');
+    }
+  };
+  const oShow = window.showPage;
+  if (oShow) window.showPage = function(id) { oShow(id); guardContactPages(id); };
+  window.addEventListener('hashchange', () => guardContactPages());
+  window.addEventListener('load', () => setTimeout(() => guardContactPages(), 600));
+
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    let html = oRow(v, isNew, idx);
+    if (v && v.is_vpn) {
+      html = html.replace('</div><button type="button" onclick="deleteVisitorRow', ' <span style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;font-weight:800;">🛡️ VPN</span></div><button type="button" onclick="deleteVisitorRow');
+    }
+    return html;
+  };
+})();
