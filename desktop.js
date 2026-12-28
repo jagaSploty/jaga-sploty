@@ -664,7 +664,7 @@
       btn.insertAdjacentHTML('beforeend', ' <span class="jaga-full-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>');
     }
   };
-  setInterval(paintFullBtnBadge, 600);
+  // disabled-v63-pill
 
   const origRender63 = window.renderDesktopFullAnalytics;
   window.renderDesktopFullAnalytics = async function() {
@@ -835,8 +835,8 @@
 
 // === BRAK MIGANIA IKONKI NA PRZYCISKU PELNA ANALITYKA (V71) ===
 (function(){
-  if (window._jagaNoBlinkFullPillV71) return;
-  window._jagaNoBlinkFullPillV71 = true;
+  if (window._jagaOldPillV71Disabled) return;
+  window._jagaOldPillV71Disabled = true;
 
   setInterval(() => {
     const btn = document.getElementById('jagaDesktopAnalyticsBtn');
@@ -856,4 +856,48 @@
     }
     if (p.textContent !== String(freshCnt)) p.textContent = String(freshCnt);
   }, 500);
+})();
+
+// === STABILNA IKONKA NA PELNEJ ANALITYCE (TYLKO VPN I ZAGROZENIA, ZERO MIGANIA - V79) ===
+(function(){
+  if (window._jagaThreatOnlyAnalyticsPillV79) return;
+  window._jagaThreatOnlyAnalyticsPillV79 = true;
+
+  const isThreatOrVpn = (v, seenTs) => {
+    if (!v) return false;
+    const lastTs = v.last_seen ? new Date(v.last_seen).getTime() : 0;
+    if (seenTs > 0 && lastTs <= seenTs) return false;
+    const secEvts = Array.isArray(v.security_events) ? v.security_events.map(e => String(e.txt || e)) : [];
+    const acts = Array.isArray(v.actions) ? v.actions.map(a => String(a.txt || a)) : [];
+    const allTxt = [...secEvts, ...acts].join(' ');
+    return !!(v.is_vpn || /vpn|proxy|tor|blokada|zbanowanego|zagroż|spam/i.test(allTxt));
+  };
+
+  const syncThreatPill = async () => {
+    const btn = document.getElementById('jagaDesktopAnalyticsBtn');
+    if (!btn || typeof sb === 'undefined') return;
+    try {
+      const { data: logs } = await sb.rpc('jaga_get_visitor_logs');
+      if (Array.isArray(logs)) window._lastDesktopLogsCache = logs;
+    } catch (e) {}
+    const logs = window._lastDesktopLogsCache || [];
+    const seenTs = Number(localStorage.getItem('jaga_full_seen_ts') || '0');
+    const threatCnt = logs.filter(v => isThreatOrVpn(v, seenTs)).length;
+
+    let pill = btn.querySelector('.jaga-full-pill');
+    if (threatCnt <= 0) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('span');
+      pill.className = 'jaga-full-pill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;';
+      btn.appendChild(pill);
+    }
+    if (pill.textContent !== String(threatCnt)) pill.textContent = String(threatCnt);
+  };
+
+  setTimeout(syncThreatPill, 500);
+  setInterval(syncThreatPill, 6000);
 })();
