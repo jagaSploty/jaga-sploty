@@ -4738,3 +4738,74 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === CENTRALNY KONTROLER PRZYCISKU WSTECZ DLA ADMINA I KOLAZY (V48) ===
+(function(){
+  if (window._jagaUnifiedBackV48) return;
+  window._jagaUnifiedBackV48 = true;
+
+  const focusCollageBtn = () => setTimeout(() => {
+    const colBtn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    window._jagaKeepFocusBtn = colBtn;
+    window.resetPhotosActionButtonsStyle?.(colBtn);
+    if (colBtn) {
+      colBtn.focus({ preventScroll: true });
+      const r = colBtn.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'smooth' });
+    }
+  }, 60);
+
+  window.openCollageFolderView = function() {
+    const hasCols = Array.from(document.querySelectorAll('#admCustomAlbumsBox button')).some(b => /Zarządzaj Kolażami\s*\(([1-9]\d*)\)/.test(b.textContent || '')) || (window.allPhotos || []).some(p => String(p.album_name || '').includes(' / '));
+    if (!hasCols) return alert('Brak kolaży — zrób kolaż (użyj przycisku „Przenieś” przy wybranym zdjęciu, aby utworzyć nowy kolaż).');
+    if (window._admCollageFolderOpen) return;
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+    if (location.hash !== '#admin-collages') {
+      window._jagaSelfHash = true;
+      try { history.pushState({ jagaStep: 'collages' }, '', '#admin-collages'); } catch (e) {}
+    }
+    setTimeout(() => {
+      const mgr = document.getElementById('admCustomAlbumsBox');
+      if (mgr) window.scrollTo({ top: Math.max(0, mgr.getBoundingClientRect().top + window.pageYOffset - 105), behavior: 'smooth' });
+    }, 60);
+  };
+
+  window.closeCollageFolderView = function(fromHistory) {
+    if (!window._admCollageFolderOpen) return;
+    window._admCollageFolderOpen = false;
+    window.renderCustomAlbumsManager?.();
+    focusCollageBtn();
+    if (!fromHistory && location.hash === '#admin-collages') {
+      window._jagaSelfHash = true;
+      try { history.back(); } catch (e) {}
+    }
+  };
+
+  window.addEventListener('hashchange', function(e) {
+    if (window._jagaSelfHash) { window._jagaSelfHash = false; e.stopImmediatePropagation(); return; }
+    const h = location.hash;
+    if (h === '#admin-collages' || h.startsWith('#admin-')) {
+      e.stopImmediatePropagation();
+      const sub = h.replace('#admin-', '');
+      if (sub === 'collages') { window._admCollageFolderOpen = true; window.renderCustomAlbumsManager?.(); }
+      else {
+        const wasCol = !!window._admCollageFolderOpen;
+        window._admCollageFolderOpen = false;
+        window.switchAdmTab?.(sub, true);
+        if (wasCol && sub === 'photos') focusCollageBtn();
+      }
+    } else if (h === '#admin' && window._admCollageFolderOpen) {
+      e.stopImmediatePropagation();
+      window.closeCollageFolderView(true);
+    }
+  }, true);
+
+  window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
+    if (window._admCollageFolderOpen && location.hash !== '#admin-collages') {
+      e.stopImmediatePropagation();
+      window.closeCollageFolderView(true);
+    }
+  }, true);
+})();
