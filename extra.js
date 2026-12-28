@@ -5682,7 +5682,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 // === RAMKA AKTUALIZACJI ZAWSZE OBOK KLIENCI AKTYWNI TERAZ (LAPTOP + TELEFON - V83) ===
 (function(){
-  if (window._jagaFollowLiveV83) return;
+  return;
   window._jagaFollowLiveV83 = true;
 
   const isAdmFast = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
@@ -5723,4 +5723,57 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(pinNextToLive, 150);
   setTimeout(fetchGhV83, 100);
   setInterval(fetchGhV83, 25000);
+})();
+// === OBIE RAMKI W JEDNEJ POZIOMEJ LINII BEZ NACHODZENIA + LIVE ODSWIEZANIE CO 5s (V84) ===
+(function(){
+  if (window._jagaSideBySideV84) return;
+  window._jagaSideBySideV84 = true;
+
+  const st = document.createElement('style');
+  st.textContent = '#jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0!important;float:none!important;} #jagaAdminDualBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin-bottom:8px!important;}';
+  document.head.appendChild(st);
+
+  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+
+  const ensureDualBar = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    if (!live || !isAdm()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let bar = document.getElementById('jagaAdminDualBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'jagaAdminDualBar';
+      live.parentNode.insertBefore(bar, live);
+      bar.appendChild(live);
+    } else if (live.parentElement !== bar) {
+      bar.prepend(live);
+    }
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    const cnt = localStorage.getItem('jaga_gh_v84') || localStorage.getItem('jaga_gh_v83') || '456';
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
+      pill.onclick = () => liveGhSync();
+      bar.appendChild(pill);
+    }
+  };
+
+  const liveGhSync = async () => {
+    ensureDualBar();
+    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      if (m && m[1]) {
+        localStorage.setItem('jaga_gh_v84', m[1]);
+        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
+        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
+      }
+    } catch (e) {}
+  };
+
+  setInterval(ensureDualBar, 120);
+  liveGhSync();
+  setInterval(liveGhSync, 5000);
 })();
