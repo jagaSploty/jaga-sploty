@@ -902,3 +902,51 @@
   setInterval(syncThreatPill, 6000);
 })();
 
+
+// === SCALANIE WPISOW O TYM SAMYM IP LUB TYM SAMYM URZADZENIU W JEDEN WIERSZ (V96) ===
+(function(){
+  if (window._jagaMergeSameIpRowsV96) return;
+  window._jagaMergeSameIpRowsV96 = true;
+
+  const origRender96 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender96?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    const tbl = mount?.querySelector('table');
+    if (!tbl) return;
+
+    const byIp = new Map();
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipCell = tr.children[1];
+      if (!ipCell) return;
+      const ipRaw = (ipCell.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      if (!ipRaw || ipRaw === '-') return;
+
+      if (!byIp.has(ipRaw)) {
+        byIp.set(ipRaw, { tr, count: 1 });
+      } else {
+        const master = byIp.get(ipRaw);
+        master.count++;
+
+        const mJourney = master.tr.children[4]?.querySelector('div[style*="max-height"], div[style*="overflow-y"]');
+        const cJourney = tr.children[4]?.querySelector('div[style*="max-height"], div[style*="overflow-y"]');
+        if (mJourney && cJourney && cJourney.innerHTML.trim()) {
+          mJourney.insertAdjacentHTML('beforeend', cJourney.innerHTML);
+        }
+
+        const mVpnBox = master.tr.querySelector('.td-vpn-forensics div[style*="max-height"]');
+        const mVpnSum = master.tr.querySelector('.td-vpn-forensics summary');
+        if (mVpnBox && !mVpnBox.innerHTML.includes('Połączono sesje (' + master.count + '×)')) {
+          mVpnBox.insertAdjacentHTML('beforeend', '<div style="padding:3px 0;color:#facc15;border-top:1px dashed rgba(255,255,255,0.14);">• Połączono powtarzające się sesje z IP ' + ipRaw + ' (' + master.count + '×)</div>');
+        }
+        if (mVpnSum) mVpnSum.innerHTML = mVpnSum.innerHTML.replace(/\s*\(\d+×\)/, '') + ' (' + master.count + '×)';
+
+        tr.remove();
+      }
+    });
+
+    tbl.querySelectorAll('tbody tr').forEach((tr, i) => {
+      if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼';
+    });
+  };
+})();
