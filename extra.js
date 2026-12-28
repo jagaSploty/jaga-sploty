@@ -1392,7 +1392,7 @@ window.loadReviews = async function() {
   window.addEventListener('load', chkAdm);
 
   const norm = (id) => {
-    const c = String(id || '').replace(/^#?(page-)?/, '').trim();
+    const c = String(id || '').replace(/^#?(page-)?/, '').replace(/^admin-.+$/, 'admin').trim();
     return document.getElementById('page-' + c) ? c : 'home';
   };
   const act = () => norm(document.querySelector('.page-view.active')?.id || 'home');
@@ -3247,7 +3247,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     if (!fromPop && target !== 'hub') {
       try {
         if (!history.state || history.state.jagaAdmSub !== target) {
-          history.pushState({ jagaAdmSub: target }, '', '#admin');
+          history.pushState({ jagaAdmSub: target }, '', '#admin-' + target);
         }
       } catch (e) {}
     }
@@ -3263,7 +3263,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
     const admPage = document.getElementById('page-admin');
     const isAdmOpen = admPage && admPage.classList.contains('active');
-    if (isAdmOpen && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') {
+    if (false && isAdmOpen) {
       e.stopImmediatePropagation();
       window.switchAdmTab('hub', true);
     }
@@ -4686,4 +4686,92 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       window._closeActiveInstantInput?.(true);
     }
   }, true);
+})();
+
+// === UKLAD 50%/2x25%, COFANIE KOLAZY ORAZ ANIMACJA KSIAZKOWA (V55) ===
+(function(){
+  if (window._jagaAllInOneV55) return;
+  window._jagaAllInOneV55 = true;
+
+  const focusCol = () => setTimeout(() => {
+    const b = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    window._jagaKeepFocusBtn = b; window.resetPhotosActionButtonsStyle?.(b);
+    if (b) { b.focus({ preventScroll: true }); const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'smooth' }); }
+  }, 60);
+
+  const oMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof oMgr === 'function') oMgr();
+    if (!window._admCollageFolderOpen) return;
+    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(c => {
+      const g = c.firstElementChild, im = g ? Array.from(g.querySelectorAll('img')) : [];
+      if (im.length === 3) {
+        g.style.cssText = 'display:grid;grid-template-columns:50% 50%;grid-template-rows:78px 78px;gap:4px;margin-bottom:8px;overflow:hidden;border-radius:6px;';
+        im[0].style.cssText = 'grid-row:1/3;width:100%;height:160px;object-fit:cover;border-radius:6px;';
+        im[1].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
+        im[2].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
+      }
+    });
+  };
+
+  window.openCollageFolderView = function() {
+    const ok = Array.from(document.querySelectorAll('#admCustomAlbumsBox button')).some(b => /Zarządzaj Kolażami\s*\(([1-9]\d*)\)/.test(b.textContent || '')) || (window.allPhotos || []).some(p => String(p.album_name || '').includes(' / '));
+    if (!ok) return alert('Brak kolaży — zrób kolaż (użyj przycisku „Przenieś” przy wybranym zdjęciu, aby utworzyć nowy kolaż).');
+    if (window._admCollageFolderOpen) return;
+    window._admCollageFolderOpen = true; window.renderCustomAlbumsManager();
+    if (location.hash !== '#admin-collages') history.pushState({ adm: 'collages' }, '', '#admin-collages');
+  };
+  window.closeCollageFolderView = function() {
+    if (!window._admCollageFolderOpen) return;
+    if (location.hash === '#admin-collages') { history.back(); return; }
+    window._admCollageFolderOpen = false; window.renderCustomAlbumsManager(); focusCol();
+  };
+  const onAdminNav = (e) => {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
+    const h = location.hash || ''; if (!h.startsWith('#admin')) return;
+    if (e) e.stopImmediatePropagation();
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
+    window.syncActiveNavLink?.('admin');
+    if (h === '#admin-collages') { if (window._currentAdmSubTab !== 'photos') window.switchAdmTab?.('photos', true); window._admCollageFolderOpen = true; window.renderCustomAlbumsManager(); }
+    else if (h.startsWith('#admin-')) { const was = !!window._admCollageFolderOpen; window._admCollageFolderOpen = false; window.switchAdmTab?.(h.replace('#admin-', ''), true); if (was && h === '#admin-photos') focusCol(); }
+    else { window._admCollageFolderOpen = false; if (window._currentAdmSubTab !== 'hub') window.switchAdmTab?.('hub', true); }
+  };
+  window.addEventListener('hashchange', onAdminNav, true); window.addEventListener('popstate', onAdminNav, true);
+
+  const oColLb = window.openCollageLightbox;
+  window.openCollageLightbox = function(itemsData, startIdx, titleBase) {
+    oColLb?.(itemsData, startIdx, titleBase);
+    const vp = document.getElementById('jagaZoomViewport'), img = document.getElementById('jagaZoomTarget');
+    if (!vp || !img || !Array.isArray(itemsData) || itemsData.length < 2) return;
+    vp.style.perspective = '1400px';
+    let cur = Math.max(0, Math.min(itemsData.length - 1, Number(startIdx) || 0)), busy = false;
+    const flip = (dir) => {
+      if (busy) return; busy = true;
+      const r = img.getBoundingClientRect(), ghost = document.createElement('img');
+      ghost.src = img.src;
+      ghost.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;object-fit:contain;border-radius:6px;pointer-events:none;z-index:22;backface-visibility:hidden;transform-origin:' + (dir > 0 ? 'left center' : 'right center') + ';transition:transform 0.44s cubic-bezier(0.32,0.08,0.24,1),opacity 0.44s ease;box-shadow:0 16px 40px rgba(0,0,0,0.85);';
+      vp.appendChild(ghost);
+      cur = (cur + dir + itemsData.length) % itemsData.length;
+      const it = itemsData[cur], ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(it.id)) : null;
+      const likes = ph ? Number(ph.likes || 0) : Number(it.likes || 0), liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(it.id);
+      img.src = it.url; img.style.transition = 'none'; img.style.transformOrigin = dir > 0 ? 'right center' : 'left center';
+      img.style.transform = 'perspective(1400px) rotateY(' + (dir > 0 ? '68deg' : '-68deg') + ') scale(0.95)'; img.style.opacity = '0.25';
+      const cntEl = document.getElementById('jagaColCounter'), descEl = document.getElementById('jagaColDescBox'), likeBtn = document.getElementById('jagaColLikeBtn');
+      if (cntEl) cntEl.textContent = titleBase + ' • Ujęcie ' + (cur + 1) + ' z ' + itemsData.length + ' (Nr ' + (it.num || '') + ')';
+      const dTxt = (ph?.description ?? it.desc ?? '').trim();
+      if (descEl) descEl.innerHTML = dTxt ? escHtml(dTxt) : '<span style="color:#8a827a;font-style:italic;">Brak opisu</span>';
+      if (likeBtn) { likeBtn.style.color = liked ? '#facc15' : '#F9F6F0'; likeBtn.innerHTML = '<span style="font-size:15px;">' + (liked ? '👍' : '🤍') + '</span><span>' + likes + '</span>'; }
+      requestAnimationFrame(() => {
+        ghost.style.transform = 'perspective(1400px) rotateY(' + (dir > 0 ? '-88deg' : '88deg') + ')'; ghost.style.opacity = '0';
+        img.style.transition = 'transform 0.44s cubic-bezier(0.22,1,0.36,1),opacity 0.36s ease'; img.style.transform = 'perspective(1400px) rotateY(0deg) scale(1)'; img.style.opacity = '1';
+      });
+      setTimeout(() => { ghost.remove(); img.style.transformOrigin = 'center center'; busy = false; }, 460);
+    };
+    ['jagaColPrev', 'jagaColNext'].forEach((id, idx) => { const b = document.getElementById(id); if (!b) return; const nb = b.cloneNode(true); b.parentNode.replaceChild(nb, b); nb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); flip(idx === 0 ? -1 : 1); }); });
+    let sx = 0;
+    vp.addEventListener('touchstart', (e) => { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { capture: true, passive: true });
+    vp.addEventListener('touchend', (e) => { const dx = (e.changedTouches?.[0]?.clientX ?? sx) - sx; if (!/scale\((1\.[1-9]|[2-5])/.test(img.style.transform) && Math.abs(dx) > 48) { e.stopImmediatePropagation(); flip(dx < 0 ? 1 : -1); } }, { capture: true, passive: true });
+    const onKey = (e) => { if (!document.getElementById('jagaZoomOverlay')) { window.removeEventListener('keydown', onKey); return; } if (e.key === 'ArrowRight') flip(1); else if (e.key === 'ArrowLeft') flip(-1); };
+    window.addEventListener('keydown', onKey);
+  };
 })();
