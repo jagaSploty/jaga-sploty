@@ -4809,3 +4809,53 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === NAPRAWA STOSU HISTORII: #admin -> #admin-photos -> #admin-collages (V49) ===
+(function(){
+  if (window._jagaStackFixV49) return;
+  window._jagaStackFixV49 = true;
+
+  const focusColBtn = () => setTimeout(() => {
+    const btn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    window._jagaKeepFocusBtn = btn;
+    window.resetPhotosActionButtonsStyle?.(btn);
+    if (btn) {
+      btn.focus({ preventScroll: true });
+      const r = btn.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'smooth' });
+    }
+  }, 60);
+
+  window.openCollageFolderView = function() {
+    const hasCols = Array.from(document.querySelectorAll('#admCustomAlbumsBox button')).some(b => /Zarządzaj Kolażami\s*\(([1-9]\d*)\)/.test(b.textContent || '')) || (window.allPhotos || []).some(p => String(p.album_name || '').includes(' / '));
+    if (!hasCols) return alert('Brak kolaży — zrób kolaż (użyj przycisku „Przenieś” przy wybranym zdjęciu, aby utworzyć nowy kolaż).');
+    if (window._admCollageFolderOpen) return;
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+    try {
+      history.replaceState({ jagaAdmSub: 'photos' }, '', '#admin-photos');
+      history.pushState({ jagaAdmSub: 'photos', jagaColFolder: true }, '', '#admin-collages');
+    } catch (e) {}
+    setTimeout(() => {
+      const mgr = document.getElementById('admCustomAlbumsBox');
+      if (mgr) window.scrollTo({ top: Math.max(0, mgr.getBoundingClientRect().top + window.pageYOffset - 105), behavior: 'smooth' });
+    }, 60);
+  };
+
+  window.addEventListener('popstate', function(e) {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
+    if (window._admCollageFolderOpen) {
+      e.stopImmediatePropagation();
+      window._admCollageFolderOpen = false;
+      window._currentAdmSubTab = 'photos';
+      window.renderCustomAlbumsManager?.();
+      focusColBtn();
+      return;
+    }
+    const admPage = document.getElementById('page-admin');
+    if (admPage && admPage.classList.contains('active') && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub' && location.hash === '#admin') {
+      e.stopImmediatePropagation();
+      window.switchAdmTab?.('hub', true);
+    }
+  }, true);
+})();
