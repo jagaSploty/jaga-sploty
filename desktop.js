@@ -980,3 +980,64 @@
   };
   setInterval(cleanDuplicates, 500);
 })();
+
+// === TRWALE SCALANIE DUPLIKATOW W BAZIE SUPABASE + PRZED RENDEROWANIEM TABELI (V98) ===
+(function(){
+  if (window._jagaDbMergeAndPreRenderV98) return;
+  window._jagaDbMergeAndPreRenderV98 = true;
+
+  const mergeLogsArray = (rows) => {
+    const map = new Map();
+    const dupIds = [];
+    (rows || []).forEach(r => {
+      const ip = String(r.ip_address || '').trim();
+      const cid = String(r.client_id || '').trim();
+      const sig = ip ? ('IP:' + ip) : (cid ? ('CID:' + cid) : ('ID:' + r.id));
+      if (!map.has(sig)) {
+        map.set(sig, Object.assign({}, r, {
+          actions: Array.isArray(r.actions) ? [...r.actions] : [],
+          security_events: Array.isArray(r.security_events) ? [...r.security_events] : [],
+          pages_visited: Array.isArray(r.pages_visited) ? [...r.pages_visited] : []
+        }));
+      } else {
+        const m = map.get(sig);
+        m.visit_count = Number(m.visit_count || 1) + Number(r.visit_count || 1);
+        m.contact_clicks = Number(m.contact_clicks || 0) + Number(r.contact_clicks || 0);
+        m.total_seconds = Number(m.total_seconds || 0) + Number(r.total_seconds || 0);
+        if (!m.client_name && r.client_name) m.client_name = r.client_name;
+        if (r.is_vpn) m.is_vpn = true;
+        if (Array.isArray(r.actions)) m.actions.push(...r.actions);
+        if (Array.isArray(r.security_events)) m.security_events.push(...r.security_events);
+        if (Array.isArray(r.pages_visited)) m.pages_visited.push(...r.pages_visited);
+        if (r.last_seen && (!m.last_seen || r.last_seen > m.last_seen)) m.last_seen = r.last_seen;
+        if (r.first_seen && (!m.first_seen || r.first_seen < m.first_seen)) m.first_seen = r.first_seen;
+        if (r.id) dupIds.push({ masterId: m.id, dupId: r.id, merged: m });
+      }
+    });
+    return { list: Array.from(map.values()), dupIds };
+  };
+
+  const origRpc = sb.rpc.bind(sb);
+  sb.rpc = async function(fnName, params) {
+    const res = await origRpc(fnName, params);
+    if (fnName === 'jaga_get_visitor_logs' && res && Array.isArray(res.data)) {
+      const { list, dupIds } = mergeLogsArray(res.data);
+      res.data = list;
+      if (dupIds.length && !window._jagaDbMergedOnceV98) {
+        window._jagaDbMergedOnceV98 = true;
+        for (const d of dupIds) {
+          try {
+            await sb.from('visitor_logs').update({
+              visit_count: d.merged.visit_count, contact_clicks: d.merged.contact_clicks,
+              total_seconds: d.merged.total_seconds, actions: d.merged.actions.slice(-40),
+              security_events: d.merged.security_events.slice(-40), is_vpn: d.merged.is_vpn,
+              client_name: d.merged.client_name || null, last_seen: d.merged.last_seen
+            }).eq('id', d.masterId);
+            await origRpc('jaga_delete_visitor_log', { p_id: d.dupId });
+          } catch (e) {}
+        }
+      }
+    }
+    return res;
+  };
+})();
