@@ -1177,3 +1177,43 @@
     return res;
   };
 })();
+
+// === PELNA WIDOCZNOSC WSZYSTKICH POLACZONYCH CECH, IP I URZADZEN W JEDNYM WIERSZU (V101) ===
+(function(){
+  if (window._jagaFullVisibleMergeV101) return;
+  window._jagaFullVisibleMergeV101 = true;
+
+  const origRender101 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender101?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    const tbl = mount?.querySelector('table');
+    if (!tbl) return;
+
+    const logs = window._lastDesktopLogsCache || [];
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipTxt = (tr.children[1]?.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const rec = logs.find(x => String(x.ip_address || '') === ipTxt);
+      if (!rec || !rec.is_vpn) return;
+
+      const secEvts = Array.isArray(rec.security_events) ? rec.security_events : [];
+      const linkedIps = [];
+      secEvts.forEach(ev => {
+        const t = String(ev?.txt || ev || '');
+        const m = t.match(/([0-9a-f:.]{7,})/i);
+        if (m && m[1] !== ipTxt && !linkedIps.includes(m[1])) linkedIps.push(m[1]);
+      });
+
+      const ipCol = tr.children[1];
+      if (ipCol && linkedIps.length && !ipCol.querySelector('.jaga-linked-ips-box')) {
+        const extraIpsHtml = linkedIps.map(ip => '<div style="font-family:monospace;color:#facc15;font-size:11px;">↳ ' + ip + '</div>').join('');
+        ipCol.insertAdjacentHTML('beforeend',
+          '<div class="jaga-linked-ips-box" style="margin-top:6px;padding:6px;background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.35);border-radius:6px;">' +
+            '<div style="font-size:11px;font-weight:800;color:#fde68a;margin-bottom:3px;">🔗 Połączono z powodu wspólnych cech (' + (linkedIps.length + 1) + ' wejścia):</div>' +
+            extraIpsHtml +
+          '</div>'
+        );
+      }
+    });
+  };
+})();
