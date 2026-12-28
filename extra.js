@@ -6066,3 +6066,32 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, 150);
 })();
+
+// === POZIOME ULOZENIE OBOK SIEBIE W TYM SAMYM KONTENERZE (ZERO NACHODZENIA - V92) ===
+(function(){
+  if (window._jagaHorizDualV92) return;
+  window._jagaHorizDualV92 = true;
+
+  setInterval(() => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!live || !pill) return;
+    const host = live.parentElement;
+    if (!host) return;
+    host.style.setProperty('display', 'flex', 'important');
+    host.style.setProperty('flex-direction', 'row', 'important');
+    host.style.setProperty('flex-wrap', 'nowrap', 'important');
+    host.style.setProperty('align-items', 'center', 'important');
+    host.style.setProperty('gap', '10px', 'important');
+    [live, pill].forEach(el => {
+      el.style.setProperty('position', 'relative', 'important');
+      el.style.setProperty('top', '0px', 'important');
+      el.style.setProperty('left', '0px', 'important');
+      el.style.setProperty('right', 'auto', 'important');
+      el.style.setProperty('bottom', 'auto', 'important');
+      el.style.setProperty('transform', 'none', 'important');
+      el.style.setProperty('margin', '0', 'important');
+    });
+    if (live.nextElementSibling !== pill) live.insertAdjacentElement('afterend', pill);
+  }, 150);
+})();
