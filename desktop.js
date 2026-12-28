@@ -772,3 +772,63 @@
     });
   };
 })();
+
+// === NIEZALEZNA IKONKA ANALITYKI (GASNIE PO WEJSCIU) + SCALANIE PODOBNYCH VPN (V68) ===
+(function(){
+  if (window._jagaDesktopSplitAndMergeV68) return;
+  window._jagaDesktopSplitAndMergeV68 = true;
+
+  const updateFullOnlyPill = () => {
+    const btn = document.getElementById('jagaDesktopAnalyticsBtn');
+    if (!btn) return;
+    btn.querySelectorAll('.jaga-full-pill').forEach(x => x.remove());
+    const logs = window._lastDesktopLogsCache || [];
+    const seenTs = Number(localStorage.getItem('jaga_full_seen_ts') || '0');
+    const freshCnt = logs.filter(x => x.last_seen && new Date(x.last_seen).getTime() > seenTs).length;
+    if (freshCnt > 0) {
+      btn.insertAdjacentHTML('beforeend', ' <span class="jaga-full-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + freshCnt + '</span>');
+    }
+  };
+  setInterval(updateFullOnlyPill, 700);
+
+  const origRender68 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    localStorage.setItem('jaga_full_seen_ts', String(Date.now()));
+    updateFullOnlyPill();
+    await origRender68?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    const tbl = mount?.querySelector('table');
+    if (!tbl) return;
+
+    const logs = window._lastDesktopLogsCache || [];
+    const groups = new Map();
+
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipTxt = (tr.children[1]?.innerText || tr.children[3]?.innerText || '').split('\n')[0].replace(/[▶▼\d\s]/g, '').trim();
+      const rec = logs.find(x => String(x.ip_address || '') === ipTxt) || {};
+      const cityTxt = (tr.children[2]?.innerText || '').split('\n')[0].replace(/[▶▼✓\d\s]/g, '').trim();
+      const isVpn = !!(rec.is_vpn || /VPN\/Proxy/i.test(tr.innerText) || (cityTxt && cityTxt !== 'Wrocław' && cityTxt !== 'Bielawa' && /2a00:8c40:/i.test(ipTxt)));
+      if (!isVpn) return;
+
+      const netPrefix = ipTxt.includes(':') ? ipTxt.split(':').slice(0, 2).join(':') : '';
+      const gKey = rec.client_id ? ('CID:' + rec.client_id) : (netPrefix ? ('NET:' + netPrefix + ':' + cityTxt) : ('CITY:' + cityTxt));
+      if (!gKey) return;
+
+      if (!groups.has(gKey)) {
+        groups.set(gKey, { tr, list: [ipTxt] });
+      } else {
+        const g = groups.get(gKey);
+        if (ipTxt && !g.list.includes(ipTxt)) g.list.push(ipTxt);
+        const box = g.tr.querySelector('.td-vpn-forensics div[style*="max-height"]');
+        const sum = g.tr.querySelector('.td-vpn-forensics summary');
+        if (box) {
+          box.insertAdjacentHTML('beforeend', '<div style="padding:3px 0;color:#fca5a5;border-top:1px dashed rgba(255,255,255,0.14);">• Powiązany adres VPN (' + g.list.length + '): <strong>' + ipTxt + '</strong> (' + cityTxt + ')</div>');
+        }
+        if (sum) sum.innerHTML = '🔴 VPN (Zgrupowano: ' + g.list.length + '×) – rozwiń';
+        tr.remove();
+      }
+    });
+
+    tbl.querySelectorAll('tbody tr').forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
+  };
+})();

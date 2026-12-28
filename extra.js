@@ -5303,3 +5303,45 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setTimeout(syncInlineBar, 800);
   setInterval(syncInlineBar, 25000);
 })();
+
+// === ROZDZIELENIE LICZNIKOW HISTORII I ANALITYKI + CZYSTY KONTAKT PO WYLACZENIU VPN (V68) ===
+(function(){
+  if (window._jagaSplitStatsAndCleanContactV68) return;
+  window._jagaSplitStatsAndCleanContactV68 = true;
+
+  window.getExtendedGeoInfo = async function() {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 1300);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(t);
+      const d = r.ok ? await r.json() : null;
+      if (!d || d.success === false) return { is_vpn: false };
+      const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+      const vpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+      if (!vpn) { sessionStorage.removeItem('jaga_vpn_active'); window._jagaVpnCache = false; }
+      return { ip: d.ip || '', city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn: conn.asn ? ('AS' + conn.asn) : '', is_vpn: vpn };
+    } catch (e) { clearTimeout(t); return { is_vpn: false }; }
+  };
+
+  window.logVpnForensicsAlways = async function(d, pageHash) {
+    if (typeof sb === 'undefined' || !d || !d.ip) return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const cid = window.getJagaClientId?.() || ('KL-' + Date.now().toString(36).toUpperCase());
+    const conn = d.connection || {}, sec = d.security || {}, isp = String(conn.isp || conn.org || '');
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = navigator.language || '';
+    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
+    const key = 'VPN:' + cid;
+    const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + '] [SES:' + Date.now() + ']';
+    const dev = { type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer', os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65), screen: screen.width + 'x' + screen.height, lang: lg, tz: tz, vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn: conn.asn ? ('AS' + conn.asn) : '', flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') } };
+    try {
+      await sb.rpc('jaga_log_visitor_event', { p_key: key, p_ip: d.ip, p_cid: cid, p_name: (localStorage.getItem('jaga_saved_author_name') || '').trim(), p_city: d.city || 'VPN', p_country: d.country || 'VPN', p_action: evtTxt, p_is_new_visit: true, p_is_contact: false });
+      await sb.rpc('jaga_log_full_analytics', { p_key: key, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '', p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: conn.asn ? ('AS' + conn.asn) : '', p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')', p_add_seconds: 0, p_sec_event: evtTxt });
+    } catch (e) {}
+  };
+
+  window.addEventListener('hashchange', () => {
+    if (sessionStorage.getItem('jaga_vpn_active') !== '1') {
+      document.querySelectorAll('[id*="vpn" i][id*="lock" i], [id*="vpn" i][id*="overlay" i], #jagaGlobalVpnOverlay').forEach(el => el.remove());
+    }
+  });
+})();
