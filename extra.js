@@ -5265,40 +5265,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   if (window._jagaV70FinalClean) return;
   window._jagaV70FinalClean = true;
 
-  const getGhCommitsReal = async () => {
-    try {
-      const r = await fetch('https://github.com' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return localStorage.getItem('jaga_gh_real_cnt') || '442';
-      const link = r.headers.get('Link') || '';
-      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_real_cnt') || '442');
-      localStorage.setItem('jaga_gh_real_cnt', cnt);
-      return cnt;
-    } catch (e) { return localStorage.getItem('jaga_gh_real_cnt') || '442'; }
-  };
-
-  const paintGhStatus = async () => {
-    const liveEl = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
-    if (!liveEl || typeof sb === 'undefined') return;
-    let isAdm = false;
-    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
-    document.querySelectorAll('#jagaAdminGhVerPill').forEach(el => el.remove());
-    if (!isAdm) return;
-
-    const parent = liveEl.parentElement;
-    if (parent) parent.style.cssText = 'display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;';
-    liveEl.style.margin = '0'; liveEl.style.position = 'static';
-
-    const cnt = await getGhCommitsReal();
-    const pill = document.createElement('div');
-    pill.id = 'jagaAdminGhVerPill';
-    pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px;background:rgba(20,83,45,0.35);border:1.5px solid #22c55e;color:#4ade80;font-size:13px;font-weight:800;margin:0;position:static;cursor:pointer;white-space:nowrap;';
-    pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;">#' + cnt + '</strong></span>';
-    pill.onclick = () => paintGhStatus();
-    liveEl.insertAdjacentElement('afterend', pill);
-  };
-  setTimeout(paintGhStatus, 700);
-  // single-loop-v72
+  
 
   window.deleteVisitorLog = async function(id) {
     if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
@@ -5357,33 +5324,50 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 })();
 
-// === JEDYNY LICZNIK COMMITOW REPOZYTORIUM JagaSploty/jaga-sploty (V72) ===
+
+// === JEDYNA RAMKA AKTUALIZACJI BEZ SKAKANIA STRONY (ODSWIEZANA TYLKO CYFRA - V73) ===
 (function(){
-  if (window._jagaSingleGhCounterV72) return;
-  window._jagaSingleGhCounterV72 = true;
+  if (window._jagaGhDigitOnlyV73) return;
+  window._jagaGhDigitOnlyV73 = true;
 
-  const readGhCommits = async () => {
-    const apiBase = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/');
+  const getGhNum = async () => {
+    const url = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
     try {
-      const r = await fetch(apiBase + '?per_page=1&_=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return localStorage.getItem('jaga_gh_cnt_v72') || '444';
-      const link = r.headers.get('Link') || '';
-      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_cnt_v72') || '444');
-      localStorage.setItem('jaga_gh_cnt_v72', cnt);
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) return localStorage.getItem('jaga_gh_last_ok') || '';
+      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_last_ok') || '');
+      if (cnt) localStorage.setItem('jaga_gh_last_ok', cnt);
       return cnt;
-    } catch (e) { return localStorage.getItem('jaga_gh_cnt_v72') || '444'; }
+    } catch (e) { return localStorage.getItem('jaga_gh_last_ok') || ''; }
   };
 
-  const refreshGhBadgeOnce = async () => {
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) return;
-    const cnt = await readGhCommits();
-    const st = pill.querySelector('strong');
-    if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
-    pill.onclick = () => refreshGhBadgeOnce();
+  const updateDigitOnly = async () => {
+    const liveEl = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
+    if (!liveEl || typeof sb === 'undefined') return;
+    let isAdm = false;
+    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!isAdm) { pill?.remove(); return; }
+
+    const cnt = await getGhNum();
+    if (!cnt) return;
+    if (!pill) {
+      const parent = liveEl.parentElement;
+      if (parent) { parent.style.display = 'flex'; parent.style.flexWrap = 'wrap'; parent.style.alignItems = 'center'; parent.style.gap = '10px'; }
+      liveEl.style.margin = '0';
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px;background:rgba(20,83,45,0.35);border:1.5px solid #22c55e;color:#4ade80;font-size:13px;font-weight:800;margin:0;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;">#' + cnt + '</strong></span>';
+      pill.onclick = () => updateDigitOnly();
+      liveEl.insertAdjacentElement('afterend', pill);
+    } else {
+      const st = pill.querySelector('strong');
+      if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
+    }
   };
 
-  setTimeout(refreshGhBadgeOnce, 900);
-  setInterval(refreshGhBadgeOnce, 30000);
+  setTimeout(updateDigitOnly, 600);
+  setInterval(updateDigitOnly, 30000);
 })();
