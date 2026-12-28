@@ -5368,6 +5368,54 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   };
 
-  setTimeout(updateDigitOnly, 600);
-  setInterval(updateDigitOnly, 30000);
+  // disabled-v73
+})();
+
+// === JEDYNA RAMKA AKTUALIZACJI (BEZ SKAKANIA + TYLKO CYFRA Z API GITHUB - V74) ===
+(function(){
+  if (window._jagaGhFinalV74) return;
+  window._jagaGhFinalV74 = true;
+  localStorage.removeItem('jaga_gh_real_cnt');
+  localStorage.removeItem('jaga_gh_cnt_v72');
+
+  const getApiCommitCount = async () => {
+    const apiUrl = 'https://' + 'https://github.com' + Date.now();
+    try {
+      const r = await fetch(apiUrl, { cache: 'no-store' });
+      if (!r.ok) return localStorage.getItem('jaga_gh_v74_ok') || '';
+      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_v74_ok') || '');
+      if (cnt) localStorage.setItem('jaga_gh_v74_ok', cnt);
+      return cnt;
+    } catch (e) { return localStorage.getItem('jaga_gh_v74_ok') || ''; }
+  };
+
+  const renderOnlyDigit = async () => {
+    const liveEl = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
+    if (!liveEl || typeof sb === 'undefined') return;
+    let isAdm = false;
+    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!isAdm) { pill?.remove(); return; }
+
+    const cnt = await getApiCommitCount();
+    if (!cnt) return;
+    if (!pill) {
+      const p = liveEl.parentElement;
+      if (p) { p.style.display = 'flex'; p.style.flexWrap = 'wrap'; p.style.alignItems = 'center'; p.style.gap = '10px'; }
+      liveEl.style.margin = '0';
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px;background:rgba(20,83,45,0.35);border:1.5px solid #22c55e;color:#4ade80;font-size:13px;font-weight:800;margin:0;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;">#' + cnt + '</strong></span>';
+      pill.onclick = () => renderOnlyDigit();
+      liveEl.insertAdjacentElement('afterend', pill);
+    } else {
+      const st = pill.querySelector('strong');
+      if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
+    }
+  };
+
+  setTimeout(renderOnlyDigit, 500);
+  setInterval(renderOnlyDigit, 30000);
 })();
