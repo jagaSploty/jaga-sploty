@@ -5697,3 +5697,21 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   setInterval(draw, 250); poll(); setInterval(poll, 8000);
 })();
+
+// === KURTYNA INICJALIZACJA... PODCZAS LADOWANIA AKTUALIZACJI (V102) ===
+(function(){
+  if (window._jagaInitCurtainUpdateV102) return;
+  window._jagaInitCurtainUpdateV102 = true;
+
+  document.addEventListener('click', function(e) {
+    const pill = e.target?.closest?.('#jagaAdminGhVerPill');
+    if (!pill) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:#141110;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;';
+    ov.innerHTML = '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.35rem;font-weight:700;color:#C59B48;">Jaga-Studio Splotów</div><div style="display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:999px;border:1px solid rgba(197,155,72,0.45);background:rgba(197,155,72,0.1);color:#F9F6F0;font-size:13px;font-weight:600;"><span style="width:10px;height:10px;border-radius:50%;background:#facc15;box-shadow:0 0 10px #facc15;"></span><span>Inicjalizacja...</span></div>';
+    document.body.appendChild(ov);
+    setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
+  }, true);
+})();

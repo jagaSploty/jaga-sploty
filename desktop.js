@@ -1106,7 +1106,7 @@
 
 // === UNIWERSALNE SCALANIE WSPOLNYCH CECH VPN (PRZESZLYCH I PRZYSZLYCH) W BAZIE (V100) ===
 (function(){
-  if (window._jagaUniversalVpnMergeV100) return;
+  return;
   window._jagaUniversalVpnMergeV100 = true;
 
   const detectVpnRow = (r) => {
@@ -1213,6 +1213,83 @@
             extraIpsHtml +
           '</div>'
         );
+      }
+    });
+  };
+})();
+
+// === ZAPIS WSZYSTKICH NIEPOWTARZAJACYCH SIE CECH + LICZNIKI x2, x3... W BAZIE I WIDOKU (V102) ===
+(function(){
+  if (window._jagaUniqueTraitsMergeV102) return;
+  window._jagaUniqueTraitsMergeV102 = true;
+
+  const isVpn = (r) => !!(r.is_vpn || (r.country && !/poland|polska/i.test(r.country) && (/warsaw/i.test(r.device_info?.tz || '') || /^pl/i.test(r.device_info?.lang || ''))) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn|fastly/i.test(r.isp || ''));
+  const sigOf = (r) => isVpn(r) ? ('VPN:' + String(r.country || '').toLowerCase() + '|' + String(r.city || '').toLowerCase() + '|' + String(r.asn || r.isp || '').toLowerCase()) : (r.ip_address ? ('IP:' + r.ip_address) : ('CID:' + (r.client_id || r.id)));
+  const traitStr = (r) => { const d = r.device_info || {}; return [d.type || 'Urządzenie', d.os || '', d.browser || '', d.screen || '', d.lang || ''].filter(Boolean).join(' • '); };
+
+  const origRpc102 = sb.rpc.bind(sb);
+  sb.rpc = async function(fn, params) {
+    const res = await origRpc102(fn, params);
+    if (fn === 'jaga_get_visitor_logs' && res && Array.isArray(res.data)) {
+      const map = new Map(), dups = [];
+      res.data.forEach(r => {
+        if (isVpn(r)) r.is_vpn = true;
+        const sig = sigOf(r);
+        if (!map.has(sig)) {
+          const baseDev = Object.assign({}, r.device_info || {});
+          const ipCounts = Object.assign({}, baseDev.ip_counts || {});
+          const devCounts = Object.assign({}, baseDev.dev_counts || {});
+          if (r.ip_address) ipCounts[r.ip_address] = (ipCounts[r.ip_address] || 1);
+          const ts = traitStr(r); if (ts) devCounts[ts] = (devCounts[ts] || 1);
+          baseDev.ip_counts = ipCounts; baseDev.dev_counts = devCounts;
+          map.set(sig, Object.assign({}, r, { device_info: baseDev, actions: [...(r.actions || [])], security_events: [...(r.security_events || [])] }));
+        } else {
+          const m = map.get(sig);
+          m.visit_count = Number(m.visit_count || 1) + Number(r.visit_count || 1);
+          m.contact_clicks = Number(m.contact_clicks || 0) + Number(r.contact_clicks || 0);
+          m.total_seconds = Number(m.total_seconds || 0) + Number(r.total_seconds || 0);
+          if (!m.client_name && r.client_name) m.client_name = r.client_name;
+          if (r.ip_address) m.device_info.ip_counts[r.ip_address] = (m.device_info.ip_counts[r.ip_address] || 0) + 1;
+          const ts = traitStr(r); if (ts) m.device_info.dev_counts[ts] = (m.device_info.dev_counts[ts] || 0) + 1;
+          if (Array.isArray(r.actions)) m.actions.push(...r.actions);
+          if (Array.isArray(r.security_events)) m.security_events.push(...r.security_events);
+          if (r.last_seen && (!m.last_seen || r.last_seen > m.last_seen)) m.last_seen = r.last_seen;
+          if (r.id) dups.push({ masterId: m.id, dupId: r.id, merged: m });
+        }
+      });
+      res.data = Array.from(map.values());
+      if (dups.length && !window._jagaMergedV102Done) {
+        window._jagaMergedV102Done = true;
+        for (const d of dups) {
+          try {
+            await sb.from('visitor_logs').update({ visit_count: d.merged.visit_count, contact_clicks: d.merged.contact_clicks, total_seconds: d.merged.total_seconds, device_info: d.merged.device_info, actions: d.merged.actions.slice(-40), security_events: d.merged.security_events.slice(-40), is_vpn: d.merged.is_vpn, last_seen: d.merged.last_seen }).eq('id', d.masterId);
+            await origRpc102('jaga_delete_visitor_log', { p_id: d.dupId });
+          } catch (e) {}
+        }
+      }
+    }
+    return res;
+  };
+
+  const origRender102 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender102?.();
+    const tbl = document.querySelector('#admDesktopAnalyticsMount table');
+    const logs = window._lastDesktopLogsCache || [];
+    if (!tbl) return;
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipTxt = (tr.children[1]?.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const rec = logs.find(x => String(x.ip_address || '') === ipTxt);
+      if (!rec || !rec.device_info) return;
+      const ipEntries = Object.entries(rec.device_info.ip_counts || {});
+      const devEntries = Object.entries(rec.device_info.dev_counts || {});
+      if (ipEntries.length > 1 || ipEntries.some(([, c]) => c > 1)) {
+        const html = ipEntries.map(([ip, c]) => '<div style="font-family:monospace;color:#facc15;font-size:11px;">• ' + ip + (c > 1 ? ' <strong>(×' + c + ')</strong>' : '') + '</div>').join('');
+        tr.children[1]?.insertAdjacentHTML('beforeend', '<div style="margin-top:5px;padding:5px;background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.35);border-radius:6px;"><div style="font-size:11px;font-weight:800;color:#fde68a;">🔗 Adresy IP w grupie:</div>' + html + '</div>');
+      }
+      if (devEntries.length > 1 || devEntries.some(([, c]) => c > 1)) {
+        const dHtml = devEntries.map(([dv, c]) => '<div style="color:#38bdf8;font-size:11px;">• ' + dv + (c > 1 ? ' <strong>(×' + c + ')</strong>' : '') + '</div>').join('');
+        tr.children[3]?.insertAdjacentHTML('beforeend', '<div style="margin-top:5px;padding:5px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.35);border-radius:6px;"><div style="font-size:11px;font-weight:800;color:#7dd3fc;">📱 Wykryte urządzenia:</div>' + dHtml + '</div>');
       }
     });
   };
