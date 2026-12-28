@@ -5373,7 +5373,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === JEDYNA RAMKA AKTUALIZACJI (BEZ SKAKANIA + TYLKO CYFRA Z API GITHUB - V74) ===
 (function(){
-  if (window._jagaGhFinalV74) return;
+  return;
   window._jagaGhFinalV74 = true;
   localStorage.removeItem('jaga_gh_real_cnt');
   localStorage.removeItem('jaga_gh_cnt_v72');
@@ -5532,4 +5532,49 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
   window.addEventListener('load', () => setTimeout(() => window.checkUnreadReviewsBadge?.(), 900));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.checkUnreadReviewsBadge?.(); });
+})();
+// === PRZYWROCENIE RAMKI AKTUALIZACJI GITHUB OBOK AKTYWNYCH KLIENTOW (V80) ===
+(function(){
+  if (window._jagaGhRestoreV80) return;
+  window._jagaGhRestoreV80 = true;
+
+  const fetchCommitCount = async () => {
+    const u = new URL('/repos/JagaSploty/jaga-sploty/commits', 'https://github.com');
+    u.searchParams.set('per_page', '1');
+    u.searchParams.set('_', String(Date.now()));
+    try {
+      const r = await fetch(u.toString(), { cache: 'no-store' });
+      if (r.ok) {
+        const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
+        if (m && m[1]) { localStorage.setItem('jaga_gh_v80', m[1]); return m[1]; }
+      }
+    } catch (e) {}
+    return localStorage.getItem('jaga_gh_v80') || '449';
+  };
+
+  const syncGhPill = async () => {
+    const liveEl = document.getElementById('jagaLiveVisitorsBox') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
+    if (!liveEl || typeof sb === 'undefined') return;
+    let isAdm = false;
+    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!isAdm) { pill?.remove(); return; }
+    const cnt = await fetchCommitCount();
+    if (!pill) {
+      const p = liveEl.parentElement;
+      if (p) { p.style.display = 'flex'; p.style.flexWrap = 'wrap'; p.style.alignItems = 'center'; p.style.gap = '10px'; }
+      liveEl.style.margin = '0';
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;font-size:13px;font-weight:700;margin:0;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
+      pill.onclick = () => syncGhPill();
+      liveEl.insertAdjacentElement('afterend', pill);
+    } else {
+      const st = pill.querySelector('strong');
+      if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
+    }
+  };
+  setTimeout(syncGhPill, 600);
+  setInterval(syncGhPill, 25000);
 })();
