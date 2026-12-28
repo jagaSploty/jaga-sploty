@@ -5257,3 +5257,55 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
   }
 })();
+
+// === ZIELONY WSKAZNIK NUMERU AKTUALIZACJI GITHUB OBOK AKTYWNYCH KLIENTOW (TYLKO ADMIN - V65) ===
+(function(){
+  if (window._jagaGithubVerBadgeV65) return;
+  window._jagaGithubVerBadgeV65 = true;
+
+  const getScriptVer = () => {
+    const s = Array.from(document.scripts).find(x => (x.src || '').includes('extra.js?v='));
+    const m = s ? s.src.match(/\?v=(\d+)/) : null;
+    return m ? m[1] : '';
+  };
+
+  const fetchGhCommitCount = async () => {
+    const cached = sessionStorage.getItem('jaga_gh_commit_cnt');
+    if (cached) return cached;
+    try {
+      const r = await fetch('https://github.com', { cache: 'no-store' });
+      if (!r.ok) return '435';
+      const link = r.headers.get('Link') || '';
+      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const cnt = m ? m[1] : '435';
+      sessionStorage.setItem('jaga_gh_commit_cnt', cnt);
+      return cnt;
+    } catch (e) { return '435'; }
+  };
+
+  const renderAdminGhPill = async () => {
+    const livePill = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => /Klienci aktywni teraz:/i.test(el.textContent || '') && el.children.length <= 2);
+    if (!livePill || typeof sb === 'undefined') return;
+    let isAdm = false;
+    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
+    const existing = document.getElementById('jagaAdminGhVerPill');
+    if (!isAdm) { existing?.remove(); return; }
+
+    const cnt = await fetchGhCommitCount();
+    const sVer = getScriptVer();
+    const row = livePill.parentElement;
+    if (row && getComputedStyle(row).display !== 'flex') {
+      row.style.display = 'flex'; row.style.flexWrap = 'wrap'; row.style.alignItems = 'center'; row.style.gap = '8px';
+    }
+    const pill = existing || document.createElement('div');
+    pill.id = 'jagaAdminGhVerPill';
+    pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;background:rgba(20,83,45,0.35);border:1.5px solid #22c55e;color:#4ade80;font-size:13px;font-weight:800;cursor:pointer;';
+    pill.title = 'Wersja plików: ' + (sVer || 'aktualna') + ' (kliknij, aby odświeżyć licznik GitHub)';
+    pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;"></span><span>Aktualizacja: <strong style="color:#fff;">#' + cnt + '</strong></span>';
+    pill.onclick = () => { sessionStorage.removeItem('jaga_gh_commit_cnt'); renderAdminGhPill(); };
+    if (!existing) livePill.insertAdjacentElement('afterend', pill);
+  };
+
+  setTimeout(renderAdminGhPill, 700);
+  setInterval(renderAdminGhPill, 15000);
+})();
