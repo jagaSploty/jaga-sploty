@@ -466,3 +466,79 @@
 })();
 
 
+
+// === ROZWIJANA RUBRYKA RAPORT VPN + ANALIZA ZAGROZEN W PELNEJ ANALITYCE (V60) ===
+(function(){
+  if (window._jagaDesktopVpnForensicsV60) return;
+  window._jagaDesktopVpnForensicsV60 = true;
+
+  const assessThreat = (v, vpnEvents, matched) => {
+    const isp = String(v.isp || '').toLowerCase();
+    const allTxt = vpnEvents.join(' ') + ' ' + JSON.stringify(v.security_events || []);
+    const isBot = /amazon|aws|google|facebook|meta|whatsapp|bingbot|crawler/i.test(isp) && vpnEvents.length <= 2;
+    const isTor = /\btor\b/i.test(allTxt);
+    const hitSensitive = /admin|kontakt|zamowienia|zbanowanego/i.test(allTxt);
+    if (isTor || vpnEvents.length >= 3 || (hitSensitive && vpnEvents.length >= 2)) {
+      return { lvl: 'WYSOKIE', bg: '#7f1d1d', br: '#ef4444', col: '#fecaca', icon: '🔴', note: 'Wielokrotne próby obejścia blokady VPN / sieć Tor lub próba wejścia w chronione sekcje. Zalecana czujność (możliwy ban IP/ID).' };
+    }
+    if (isBot) {
+      return { lvl: 'NISKIE (Automat)', bg: '#14532d', br: '#22c55e', col: '#bbf7d0', icon: '🟢', note: 'Automatyczny podgląd linku (np. Facebook/WhatsApp/Google). Nie stanowi zagrożenia dla strony ani właściciela.' };
+    }
+    return { lvl: 'ŚREDNIE', bg: '#78350f', br: '#f59e0b', col: '#fde68a', icon: '🟡', note: 'Użytkownik z aktywnym VPN zatrzymany na bramce wejściowej. Brak zagrożenia dla danych strony i właściciela.' };
+  };
+
+  const origRenderFull = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRenderFull?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    if (!mount) return;
+    const tbl = mount.querySelector('table');
+    if (!tbl) return;
+
+    const headTr = tbl.querySelector('thead tr');
+    if (headTr && !headTr.querySelector('.th-vpn-forensics')) {
+      const thStyle = headTr.lastElementChild?.getAttribute('style') || 'padding:9px;color:#C59B48;border-bottom:2px solid #C59B48;';
+      headTr.insertAdjacentHTML('beforeend', '<th class="th-vpn-forensics" style="' + thStyle + '">🛡️ Raport VPN i Zagrożenia</th>');
+    }
+
+    const logs = window._lastDesktopLogsCache || [];
+    const byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
+    const byCid = new Map();
+    logs.forEach(x => {
+      if (!x.client_id) return;
+      const cur = byCid.get(x.client_id) || { name: '', ip: '', city: '' };
+      if (x.client_name && !cur.name) cur.name = x.client_name;
+      if (!x.is_vpn && x.ip_address && !cur.ip) { cur.ip = x.ip_address; cur.city = x.city || ''; }
+      byCid.set(x.client_id, cur);
+    });
+
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      if (tr.querySelector('.td-vpn-forensics')) return;
+      const ipTxt = (tr.children[3]?.innerText || '').split('\n')[0].trim();
+      const v = byIp.get(ipTxt) || {};
+      const secEvts = Array.isArray(v.security_events) ? v.security_events.map(e => String(e.txt || e)) : [];
+      const vpnEvts = secEvts.filter(t => /vpn|proxy|tor|blokada/i.test(t));
+      const det = v.device_info?.vpn_details || null;
+      const hasVpn = !!(v.is_vpn || vpnEvts.length || det);
+      const td = document.createElement('td');
+      td.className = 'td-vpn-forensics';
+      td.style.cssText = 'padding:9px;vertical-align:top;min-width:230px;font-size:12px;';
+      if (!hasVpn) {
+        td.innerHTML = '<span style="color:#666;">— Brak VPN —</span>';
+      } else {
+        const m = v.client_id ? byCid.get(v.client_id) : null;
+        const th = assessThreat(v, vpnEvts, m);
+        const rows = [
+          det ? ('<div><strong>IP VPN:</strong> ' + det.ip + ' (' + det.country + ', ' + det.city + ', ' + det.region + ' ' + det.postal + ')</div>') : ('<div><strong>Lokalizacja VPN:</strong> ' + (v.country || '-') + ', ' + (v.city || '-') + '</div>'),
+          '<div><strong>Operator / ASN:</strong> ' + (v.isp || '-') + ' (' + (v.asn || '-') + ')</div>',
+          det ? ('<div><strong>Flagi / Strefa:</strong> ' + det.flags + ' • ' + det.tz + ' (' + det.lang + ')</div>') : '',
+          (m && (m.ip || m.name)) ? ('<div style="color:#4ade80;"><strong>Powiązany adres bez VPN:</strong> ' + (m.name || 'Gość') + ' • ' + m.ip + ' (' + m.city + ')</div>') : '',
+          '<div style="margin-top:4px;padding:5px;border-radius:6px;background:' + th.bg + ';border:1px solid ' + th.br + ';color:' + th.col + ';"><strong>' + th.icon + ' Ryzyko: ' + th.lvl + '</strong><br>' + th.note + '</div>',
+          vpnEvts.length ? ('<div style="margin-top:5px;border-top:1px dashed rgba(255,255,255,0.15);padding-top:4px;"><strong>Historia prób (' + vpnEvts.length + '):</strong>' + vpnEvts.slice().reverse().map(x => '<div style="padding:2px 0;color:#ddd;">• ' + x + '</div>').join('') + '</div>') : ''
+        ].filter(Boolean).join('');
+        td.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">' + th.icon + ' VPN (' + th.lvl + ') – rozwiń</summary><div style="margin-top:6px;max-height:140px;overflow-y:auto;padding-right:4px;line-height:1.4;scrollbar-width:thin;">' + rows + '</div></details>';
+      }
+      tr.appendChild(td);
+    });
+  };
+})();

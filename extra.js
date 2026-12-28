@@ -5015,3 +5015,55 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, true);
   });
 })();
+
+// === BEZWARUNKOWY REJESTRATOR PELNYCH DANYCH VPN DO PELNEJ ANALITYKI (V60) ===
+(function(){
+  if (window._jagaVpnForensicsV60) return;
+  window._jagaVpnForensicsV60 = true;
+
+  window.logVpnForensicsAlways = async function(d, pageHash) {
+    if (typeof sb === 'undefined' || !d || !d.ip) return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const cid = window.getJagaClientId?.() || '';
+    const conn = d.connection || {}, sec = d.security || {};
+    const isp = String(conn.isp || conn.org || '');
+    const asn = conn.asn ? ('AS' + conn.asn) : '';
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const lg = navigator.language || '';
+    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
+    const dev = {
+      type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer',
+      os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65),
+      screen: screen.width + 'x' + screen.height, lang: lg, tz: tz,
+      vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
+    };
+    const key = cid ? ('CID:' + cid) : ('IP:' + d.ip);
+    const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + ' | Strefa: ' + tz + ']';
+    try {
+      await sb.rpc('jaga_log_full_analytics', {
+        p_key: key, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '',
+        p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: asn,
+        p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')',
+        p_add_seconds: 0, p_sec_event: evtTxt
+      });
+    } catch (e) {}
+  };
+
+  const origFetch = window.fetch;
+  window.fetch = async function(res, init) {
+    const resp = await origFetch.apply(this, arguments);
+    try {
+      if (typeof res === 'string' && res.includes('ipwho.is') && resp.ok) {
+        const clone = resp.clone();
+        clone.json().then(d => {
+          if (!d || d.success === false) return;
+          const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+          const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+          if (isVpn) window.logVpnForensicsAlways(d, location.hash || '#home');
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    return resp;
+  };
+})();
