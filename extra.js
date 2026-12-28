@@ -5185,3 +5185,75 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }, 1500);
   });
 })();
+
+// === UKRYWANIE W HISTORII BEZ KASOWANIA Z PELNEJ ANALITYKI + ZERO CACHE PO WYLACZENIU VPN (V64) ===
+(function(){
+  if (window._jagaV64Fixes) return;
+  window._jagaV64Fixes = true;
+
+  const clearAllVpnCaches = () => {
+    sessionStorage.removeItem('jaga_vpn_active');
+    window._jagaVpnCache = false;
+    window._jagaExtGeo = null;
+    window._jagaGeoCache = null;
+    document.getElementById('jagaGlobalVpnOverlay')?.remove();
+    document.querySelectorAll('[id*="vpn" i][id*="lock" i], [id*="vpn" i][id*="overlay" i]').forEach(el => el.remove());
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  };
+
+  const origDetect = window._jagaDetectVpnFull;
+  window._jagaDetectVpnFull = async function() {
+    if (sessionStorage.getItem('jaga_vpn_active') !== '1' && window._jagaVpnCache === false) return false;
+    const res = await origDetect?.();
+    if (!res) clearAllVpnCaches();
+    return !!res;
+  };
+
+  document.addEventListener('click', (e) => {
+    if (e.target?.id === 'btnRecheckVpn59' || e.target?.id === 'btnRecheckFastVpn' || e.target?.id === 'btnRecheckGlobalVpn') {
+      clearAllVpnCaches();
+    }
+  }, true);
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target?.closest?.('button[type="submit"], #btnSubmitReview, #btnSendWa, #btnSendSms, #btnSendMail, .btn-submit-order');
+    if (!btn || btn.dataset.vpnVerified === '1') return;
+    if (window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 1100);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(t);
+      const d = r.ok ? await r.json() : null;
+      const sec = d?.security || {}, conn = d?.connection || {}, isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+      const isVpn = !!(d && d.success !== false && (sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp)));
+      if (isVpn) {
+        sessionStorage.setItem('jaga_vpn_active', '1');
+        await window.logVpnForensicsAlways?.(d, location.hash || '#home');
+        window.dispatchEvent(new Event('focus'));
+        return;
+      }
+      clearAllVpnCaches();
+      btn.dataset.vpnVerified = '1'; btn.click(); setTimeout(() => { delete btn.dataset.vpnVerified; }, 800);
+    } catch (err) { clearTimeout(t); btn.dataset.vpnVerified = '1'; btn.click(); }
+  }, true);
+
+  const origDelRow = window.deleteVisitorRow;
+  window.deleteVisitorRow = async function(id) {
+    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
+    if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
+    document.querySelector('tr[data-vid="' + id + '"]')?.remove();
+    document.querySelector('tr[data-vdet="' + id + '"]')?.remove();
+  };
+
+  const origRow64 = window._renderVisitorRow;
+  if (typeof origRow64 === 'function') {
+    window._renderVisitorRow = function(v, isNew, idx) {
+      const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
+      if (v && hidden.includes(String(v.id))) return '';
+      return origRow64(v, isNew, idx);
+    };
+  }
+})();

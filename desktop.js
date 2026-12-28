@@ -715,3 +715,60 @@
     tbl.querySelectorAll('tbody tr').forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
   };
 })();
+
+// === SCALANIE POWIAZANYCH WEJSC VPN PO KLIENTACH I IP BEZ VPN W JEDEN WIERSZ (V64) ===
+(function(){
+  if (window._jagaDesktopUnifiedClientGroupV64) return;
+  window._jagaDesktopUnifiedClientGroupV64 = true;
+
+  const origRender64 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender64?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    const tbl = mount?.querySelector('table');
+    if (!tbl) return;
+
+    const logs = window._lastDesktopLogsCache || [];
+    const seenGroup = new Map();
+
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipTxt = (tr.children[3]?.innerText || '').split('\n')[0].trim();
+      const col2Txt = tr.children[1]?.innerText || '';
+      const rec = logs.find(x => String(x.ip_address || x.client_id || '') === ipTxt) || {};
+      const isVpnRow = !!(rec.is_vpn || /VPN\/Proxy/i.test(col2Txt));
+      if (!isVpnRow) return;
+
+      const linkedMatch = col2Txt.match(/Powiązany klient:\s*([^\n•]+)(?:•\s*IP bez VPN:\s*([^\s(]+))?/);
+      const groupKey = linkedMatch
+        ? ('LINK:' + (linkedMatch[2] || linkedMatch[1]).trim().toLowerCase())
+        : (rec.client_id ? ('CID:' + rec.client_id) : '');
+      if (!groupKey) return;
+
+      if (!seenGroup.has(groupKey)) {
+        seenGroup.set(groupKey, tr);
+      } else {
+        const masterTr = seenGroup.get(groupKey);
+        const mBox = masterTr.querySelector('.td-vpn-forensics div[style*="max-height"]');
+        if (mBox && ipTxt && !mBox.innerHTML.includes(ipTxt)) {
+          const cityTxt = (tr.children[2]?.innerText || '').split('\n')[0].replace(/[▼▶✓\d]/g, '').trim();
+          mBox.insertAdjacentHTML('beforeend',
+            '<div style="padding:3px 0;color:#fca5a5;border-top:1px dashed rgba(255,255,255,0.14);">' +
+              '• Kolejny adres VPN: <strong>' + ipTxt + '</strong>' + (cityTxt ? ' (' + cityTxt + ')' : '') +
+            '</div>'
+          );
+        }
+        const sumEl = masterTr.querySelector('.td-vpn-forensics summary');
+        if (sumEl) {
+          const curCnt = Number(sumEl.dataset.vpnCount || '1') + 1;
+          sumEl.dataset.vpnCount = String(curCnt);
+          sumEl.innerHTML = sumEl.innerHTML.replace(/\s*\(\d+×\)/, '') + ' (' + curCnt + '×)';
+        }
+        tr.remove();
+      }
+    });
+
+    tbl.querySelectorAll('tbody tr').forEach((tr, i) => {
+      if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼';
+    });
+  };
+})();
