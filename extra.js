@@ -5259,25 +5259,26 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 
 
-// === CZYSTY PASEK Z DWOMA ZIELONYMI RAMKAMI OBOK SIEBIE + API GITHUB (V67) ===
-(function(){
-  if (window._jagaCleanGhBarV67) return;
-  window._jagaCleanGhBarV67 = true;
 
-  const fetchRealCommitNum = async () => {
+// === PRAWIDLOWY LICZNIK COMMITOW jagaSploty/jaga-sploty + NATYCHMIASTOWE USUWANIE W HISTORII (V70) ===
+(function(){
+  if (window._jagaV70FinalClean) return;
+  window._jagaV70FinalClean = true;
+
+  const getGhCommitsReal = async () => {
     try {
       const r = await fetch('https://github.com' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return localStorage.getItem('jaga_gh_cnt_v69') || '441';
+      if (!r.ok) return localStorage.getItem('jaga_gh_real_cnt') || '442';
       const link = r.headers.get('Link') || '';
       const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_cnt_v69') || '441');
-      localStorage.setItem('jaga_gh_cnt_v69', cnt);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_real_cnt') || '442');
+      localStorage.setItem('jaga_gh_real_cnt', cnt);
       return cnt;
-    } catch (e) { return localStorage.getItem('jaga_gh_cnt_v69') || '441'; }
+    } catch (e) { return localStorage.getItem('jaga_gh_real_cnt') || '442'; }
   };
 
-  const syncInlineBar = async () => {
-    const liveEl = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /^\s*●?\s*Klienci aktywni teraz:/i.test(el.textContent || ''));
+  const paintGhStatus = async () => {
+    const liveEl = document.getElementById('jagaLiveVisitorsPill') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
     if (!liveEl || typeof sb === 'undefined') return;
     let isAdm = false;
     try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
@@ -5285,65 +5286,34 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (!isAdm) return;
 
     const parent = liveEl.parentElement;
-    if (parent) {
-      parent.style.cssText = 'display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;';
-    }
-    liveEl.style.margin = '0';
-    liveEl.style.position = 'static';
+    if (parent) parent.style.cssText = 'display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;';
+    liveEl.style.margin = '0'; liveEl.style.position = 'static';
 
-    const cnt = await fetchRealCommitNum();
+    const cnt = await getGhCommitsReal();
     const pill = document.createElement('div');
     pill.id = 'jagaAdminGhVerPill';
     pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px;background:rgba(20,83,45,0.35);border:1.5px solid #22c55e;color:#4ade80;font-size:13px;font-weight:800;margin:0;position:static;cursor:pointer;white-space:nowrap;';
     pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;">#' + cnt + '</strong></span>';
-    pill.onclick = () => syncInlineBar();
+    pill.onclick = () => paintGhStatus();
     liveEl.insertAdjacentElement('afterend', pill);
   };
+  setTimeout(paintGhStatus, 700);
+  setInterval(paintGhStatus, 20000);
 
-  setTimeout(syncInlineBar, 800);
-  setInterval(syncInlineBar, 25000);
-})();
-
-// === ROZDZIELENIE LICZNIKOW HISTORII I ANALITYKI + CZYSTY KONTAKT PO WYLACZENIU VPN (V68) ===
-(function(){
-  if (window._jagaSplitStatsAndCleanContactV68) return;
-  window._jagaSplitStatsAndCleanContactV68 = true;
-
-  window.getExtendedGeoInfo = async function() {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 1300);
-    try {
-      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(t);
-      const d = r.ok ? await r.json() : null;
-      if (!d || d.success === false) return { is_vpn: false };
-      const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
-      const vpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
-      if (!vpn) { sessionStorage.removeItem('jaga_vpn_active'); window._jagaVpnCache = false; }
-      return { ip: d.ip || '', city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn: conn.asn ? ('AS' + conn.asn) : '', is_vpn: vpn };
-    } catch (e) { clearTimeout(t); return { is_vpn: false }; }
-  };
-
-  window.logVpnForensicsAlways = async function(d, pageHash) {
-    if (typeof sb === 'undefined' || !d || !d.ip) return;
-    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
-    const cid = window.getJagaClientId?.() || ('KL-' + Date.now().toString(36).toUpperCase());
-    const conn = d.connection || {}, sec = d.security || {}, isp = String(conn.isp || conn.org || '');
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = navigator.language || '';
-    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
-    const key = 'VPN:' + cid;
-    const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + '] [SES:' + Date.now() + ']';
-    const dev = { type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer', os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65), screen: screen.width + 'x' + screen.height, lang: lg, tz: tz, vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn: conn.asn ? ('AS' + conn.asn) : '', flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') } };
-    try {
-      await sb.rpc('jaga_log_visitor_event', { p_key: key, p_ip: d.ip, p_cid: cid, p_name: (localStorage.getItem('jaga_saved_author_name') || '').trim(), p_city: d.city || 'VPN', p_country: d.country || 'VPN', p_action: evtTxt, p_is_new_visit: true, p_is_contact: false });
-      await sb.rpc('jaga_log_full_analytics', { p_key: key, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '', p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: conn.asn ? ('AS' + conn.asn) : '', p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')', p_add_seconds: 0, p_sec_event: evtTxt });
-    } catch (e) {}
-  };
-
-  window.addEventListener('hashchange', () => {
-    if (sessionStorage.getItem('jaga_vpn_active') !== '1') {
-      document.querySelectorAll('[id*="vpn" i][id*="lock" i], [id*="vpn" i][id*="overlay" i], #jagaGlobalVpnOverlay').forEach(el => el.remove());
+  window.deleteVisitorLog = async function(id) {
+    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
+    if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
+    const btn = document.querySelector('#admVisitorHistoryList button[onclick*="deleteVisitorLog(' + id + ')"]');
+    const tr = btn?.closest('tr');
+    if (tr) {
+      const detTr = tr.nextElementSibling;
+      if (detTr && detTr.id && detTr.id.startsWith('vdet_')) detTr.remove();
+      tr.remove();
     }
-  });
+    document.querySelectorAll('#admVisitorHistoryList tbody tr').forEach((row, idx) => {
+      const lpCell = row.querySelector('td:first-child button, td:first-child');
+      if (lpCell && !row.id?.startsWith('vdet_')) lpCell.innerHTML = lpCell.innerHTML.replace(/^\d+/, String(Math.floor(idx / 2) + 1));
+    });
+  };
 })();
-
-
