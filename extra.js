@@ -5533,251 +5533,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('load', () => setTimeout(() => window.checkUnreadReviewsBadge?.(), 900));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.checkUnreadReviewsBadge?.(); });
 })();
-// === PRZYWROCENIE RAMKI AKTUALIZACJI GITHUB OBOK AKTYWNYCH KLIENTOW (V80) ===
-(function(){
-  return;
-  window._jagaGhRestoreV80 = true;
-
-  const fetchCommitCount = async () => {
-    const u = new URL('/repos/JagaSploty/jaga-sploty/commits', 'https://github.com');
-    u.searchParams.set('per_page', '1');
-    u.searchParams.set('_', String(Date.now()));
-    try {
-      const r = await fetch(u.toString(), { cache: 'no-store' });
-      if (r.ok) {
-        const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
-        if (m && m[1]) { localStorage.setItem('jaga_gh_v80', m[1]); return m[1]; }
-      }
-    } catch (e) {}
-    return localStorage.getItem('jaga_gh_v80') || '449';
-  };
-
-  const syncGhPill = async () => {
-    const liveEl = document.getElementById('jagaLiveVisitorsBox') || Array.from(document.querySelectorAll('div,span')).find(el => el.children.length <= 2 && /Klienci aktywni teraz:/i.test(el.textContent || ''));
-    if (!liveEl || typeof sb === 'undefined') return;
-    let isAdm = false;
-    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!isAdm) { pill?.remove(); return; }
-    const cnt = await fetchCommitCount();
-    if (!pill) {
-      const p = liveEl.parentElement;
-      if (p) { p.style.display = 'flex'; p.style.flexWrap = 'wrap'; p.style.alignItems = 'center'; p.style.gap = '10px'; }
-      liveEl.style.margin = '0';
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;font-size:13px;font-weight:700;margin:0;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;flex-shrink:0;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
-      pill.onclick = () => syncGhPill();
-      liveEl.insertAdjacentElement('afterend', pill);
-    } else {
-      const st = pill.querySelector('strong');
-      if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
-    }
-  };
-  setTimeout(syncGhPill, 600);
-  setInterval(syncGhPill, 25000);
-})();
-// === POZIOMY PASEK STATUSU ADMINA (OBIE RAMKI W JEDNEJ LINII + API GITHUB V81) ===
-(function(){
-  return;
-  window._jagaGhCleanRowV81 = true;
-
-  const getApiCommits = async () => {
-    const apiUrl = 'https://' + 'https://github.com' + Date.now();
-    try {
-      const r = await fetch(apiUrl, { cache: 'no-store' });
-      if (r.ok) {
-        const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
-        if (m && m[1]) { localStorage.setItem('jaga_gh_v81', m[1]); return m[1]; }
-      }
-    } catch (e) {}
-    return localStorage.getItem('jaga_gh_v81') || '453';
-  };
-
-  const renderStatusRow = async () => {
-    const liveBox = document.getElementById('jagaLiveVisitorsBox');
-    if (!liveBox || typeof sb === 'undefined') return;
-    let isAdm = false;
-    try { const { data } = await sb.auth.getSession(); isAdm = !!data?.session; } catch (e) {}
-    if (!isAdm) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-
-    let bar = document.getElementById('jagaAdminStatusBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'jagaAdminStatusBar';
-      bar.style.cssText = 'display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;width:100%;margin-bottom:6px;';
-      liveBox.parentNode.insertBefore(bar, liveBox);
-      bar.appendChild(liveBox);
-    }
-    liveBox.style.margin = '0';
-
-    const cnt = await getApiCommits();
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;margin:0;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
-      pill.onclick = () => renderStatusRow();
-      bar.appendChild(pill);
-    } else {
-      const st = pill.querySelector('strong');
-      if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
-    }
-  };
-  setTimeout(renderStatusRow, 500);
-  setInterval(renderStatusRow, 25000);
-})();
-// === NATYCHMIASTOWY (0ms) PASEK STATUSU ADMINA BEZ NACHODZENIA RAMEK (V82) ===
-(function(){
-  return;
-  window._jagaInstantBarV82 = true;
-
-  const st = document.createElement('style');
-  st.textContent = '#jagaAdminStatusBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin:0 0 8px 0!important;position:static!important;} #jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;transform:none!important;margin:0!important;top:auto!important;left:auto!important;float:none!important;}';
-  document.head.appendChild(st);
-
-  const isAdmFast = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-
-  const paintInstantBar = () => {
-    const liveBox = document.getElementById('jagaLiveVisitorsBox');
-    if (!liveBox || !isAdmFast()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let bar = document.getElementById('jagaAdminStatusBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'jagaAdminStatusBar';
-      liveBox.parentNode.insertBefore(bar, liveBox);
-      bar.appendChild(liveBox);
-    }
-    const cnt = localStorage.getItem('jaga_gh_v82') || '454';
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
-      pill.onclick = () => updateGhDigitBg();
-      bar.appendChild(pill);
-    }
-  };
-
-  const updateGhDigitBg = async () => {
-    paintInstantBar();
-    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
-    try {
-      const r = await fetch(u, { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) {
-        localStorage.setItem('jaga_gh_v82', m[1]);
-        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
-        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
-      }
-    } catch (e) {}
-  };
-
-  setInterval(paintInstantBar, 250);
-  setTimeout(updateGhDigitBg, 100);
-  setInterval(updateGhDigitBg, 25000);
-})();
-// === RAMKA AKTUALIZACJI ZAWSZE OBOK KLIENCI AKTYWNI TERAZ (LAPTOP + TELEFON - V83) ===
-(function(){
-  return;
-  window._jagaFollowLiveV83 = true;
-
-  const isAdmFast = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-
-  const pinNextToLive = () => {
-    const liveBox = document.getElementById('jagaLiveVisitorsBox');
-    if (!liveBox || !isAdmFast()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    const parent = liveBox.parentElement;
-    if (parent && parent.id !== 'page-home' && !parent.classList.contains('business-card')) {
-      parent.style.display = 'inline-flex'; parent.style.flexWrap = 'wrap'; parent.style.alignItems = 'center'; parent.style.gap = '10px';
-    }
-    const cnt = localStorage.getItem('jaga_gh_v83') || localStorage.getItem('jaga_gh_v82') || '455';
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;margin:0 0 0 10px;cursor:pointer;white-space:nowrap;vertical-align:middle;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
-      pill.onclick = () => fetchGhV83();
-    }
-    if (pill.previousElementSibling !== liveBox) liveBox.insertAdjacentElement('afterend', pill);
-  };
-
-  const fetchGhV83 = async () => {
-    pinNextToLive();
-    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
-    try {
-      const r = await fetch(u, { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) {
-        localStorage.setItem('jaga_gh_v83', m[1]);
-        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
-        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
-      }
-    } catch (e) {}
-  };
-
-  setInterval(pinNextToLive, 150);
-  setTimeout(fetchGhV83, 100);
-  setInterval(fetchGhV83, 25000);
-})();
-// === OBIE RAMKI W JEDNEJ POZIOMEJ LINII BEZ NACHODZENIA + LIVE ODSWIEZANIE CO 5s (V84) ===
-(function(){
-  return;
-  window._jagaSideBySideV84 = true;
-
-  const st = document.createElement('style');
-  st.textContent = '#jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0!important;float:none!important;} #jagaAdminDualBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin-bottom:8px!important;}';
-  document.head.appendChild(st);
-
-  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-
-  const ensureDualBar = () => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    if (!live || !isAdm()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let bar = document.getElementById('jagaAdminDualBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'jagaAdminDualBar';
-      live.parentNode.insertBefore(bar, live);
-      bar.appendChild(live);
-    } else if (live.parentElement !== bar) {
-      bar.prepend(live);
-    }
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    const cnt = localStorage.getItem('jaga_gh_v84') || localStorage.getItem('jaga_gh_v83') || '456';
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
-      pill.onclick = () => liveGhSync();
-      bar.appendChild(pill);
-    }
-  };
-
-  const liveGhSync = async () => {
-    ensureDualBar();
-    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
-    try {
-      const r = await fetch(u, { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) {
-        localStorage.setItem('jaga_gh_v84', m[1]);
-        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
-        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
-      }
-    } catch (e) {}
-  };
-
-  setInterval(ensureDualBar, 120);
-  liveGhSync();
-  // replaced-by-v87
-})();
-
 // === LOGIKA ALBO-ALBO DLA KAFELKA STATYSTYKI (HISTORIA LUB ANALITYKA - ZERO MIGANIA V85) ===
 (function(){
   if (window._jagaOrStatsLogicV85) return;
@@ -5809,289 +5564,58 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   }, 400);
 })();
 
-// === LIVE STATUS AKTUALIZACJI Z WLASNEGO SERWERA (ZERO LIMITOW 403 + NATYCHMIASTOWY SYGNAL - V87) ===
+
+// === CZYSTY, JEDYNY MODUL: KLIENCI AKTYWNI + AKTUALIZACJA W JEDNYM KONTENERZE (LAPTOP - V93) ===
 (function(){
-  return;
-  window._jagaLiveServerVerV87 = true;
-
-  const st = document.createElement('style');
-  st.textContent = '#jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0!important;float:none!important;} #jagaAdminDualBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin-bottom:8px!important;}';
-  document.head.appendChild(st);
-
-  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-  const getLocalV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
-
-  const renderPill = (num, isNewReady) => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    if (!live || !isAdm()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let bar = document.getElementById('jagaAdminDualBar');
-    if (!bar) { bar = document.createElement('div'); bar.id = 'jagaAdminDualBar'; live.parentNode.insertBefore(bar, live); bar.appendChild(live); }
-    else if (live.parentElement !== bar) bar.prepend(live);
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + num + '</strong></span>';
-      pill.onclick = () => location.reload();
-      bar.appendChild(pill);
-    } else {
-      const stEl = pill.querySelector('strong');
-      const targetTxt = '#' + num + (isNewReady ? ' (NOWA! Kliknij)' : '');
-      if (stEl && stEl.textContent !== targetTxt) stEl.textContent = targetTxt;
-      pill.style.borderColor = isNewReady ? '#facc15' : '#22c55e';
-    }
-  };
-
-  let baseNum = Number(localStorage.getItem('jaga_ver_num_v87') || '459');
-  let knownV = localStorage.getItem('jaga_ver_stamp_v87') || getLocalV();
-  const curV = getLocalV();
-  if (curV && curV !== knownV) {
-    if (knownV) baseNum++;
-    knownV = curV;
-    localStorage.setItem('jaga_ver_stamp_v87', curV);
-    localStorage.setItem('jaga_ver_num_v87', String(baseNum));
-  }
-
-  const pollLiveDeploy = async () => {
-    renderPill(baseNum, false);
-    try {
-      const r = await fetch(location.origin + '/index.html?t=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return;
-      const html = await r.text();
-      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      if (srvV && knownV && srvV !== knownV) renderPill(baseNum + 1, true);
-    } catch (e) {}
-  };
-
-  setInterval(() => renderPill(baseNum, document.getElementById('jagaAdminGhVerPill')?.textContent.includes('NOWA')), 300);
-  pollLiveDeploy();
-  setInterval(pollLiveDeploy, 10000);
-})();
-
-// === RAMKA AKTUALIZACJI TYLKO NA LAPTOPIE + TWARDE ODSWIEZANIE + WSPOLNY LICZNIK (V88) ===
-(function(){
-  return;
-  window._jagaLaptopVerV88 = true;
-
-  const isPhoneDev = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
-  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-  const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
-
-  let latestSrvV = '';
-  const drawLaptopPill = (num, hasNew) => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    if (!live || !isAdm() || isPhoneDev()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let bar = document.getElementById('jagaAdminDualBar');
-    if (!bar) { bar = document.createElement('div'); bar.id = 'jagaAdminDualBar'; live.parentNode.insertBefore(bar, live); bar.appendChild(live); }
-    else if (live.parentElement !== bar) bar.prepend(live);
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + num + '</strong></span>';
-      pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
-      bar.appendChild(pill);
-    } else {
-      const st = pill.querySelector('strong');
-      const txt = '#' + num + (hasNew ? ' (NOWA! Kliknij)' : '');
-      if (st && st.textContent !== txt) st.textContent = txt;
-      pill.style.borderColor = hasNew ? '#facc15' : '#22c55e';
-    }
-  };
-
-  let curNum = Math.max(460, Number(localStorage.getItem('jaga_ver_num_v88') || '460'));
-  const localV = getCurV();
-  if (localV && localV !== localStorage.getItem('jaga_ver_v_v88')) {
-    if (localStorage.getItem('jaga_ver_v_v88')) curNum++;
-    localStorage.setItem('jaga_ver_v_v88', localV);
-    localStorage.setItem('jaga_ver_num_v88', String(curNum));
-  }
-
-  const checkLiveDeploy = async () => {
-    if (isPhoneDev()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    drawLaptopPill(curNum, !!latestSrvV);
-    try {
-      const r = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return;
-      const html = await r.text();
-      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      if (srvV && localV && srvV !== localV) { latestSrvV = srvV; drawLaptopPill(curNum + 1, true); }
-    } catch (e) {}
-  };
-
-  setInterval(() => drawLaptopPill(latestSrvV ? curNum + 1 : curNum, !!latestSrvV), 350);
-  checkLiveDeploy();
-  setInterval(checkLiveDeploy, 10000);
-})();
-
-// === DOKLADNY LICZNIK COMMITOW Z GITHUB + POZYCJA OBOK AKTYWNYCH KLIENTOW (LAPTOP - V89) ===
-(function(){
-  return;
-  window._jagaExactLaptopGhV89 = true;
+  if (window._jagaCleanDualPillV93) return;
+  window._jagaCleanDualPillV93 = true;
 
   const isPhone = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
   const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
   const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
 
-  let exactNum = localStorage.getItem('jaga_gh_exact_v89') || '';
+  let exactNum = localStorage.getItem('jaga_gh_v93') || '464';
   let latestSrvV = '';
 
-  const readExactGhCommits = async () => {
-    const api = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
-    try {
-      const r = await fetch(api, { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) { exactNum = m[1]; localStorage.setItem('jaga_gh_exact_v89', m[1]); }
-    } catch (e) {}
-  };
-
-  const paintPill = () => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    if (!live || !isAdm() || isPhone() || !exactNum) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    const host = live.parentElement;
-    if (host) { host.style.display = 'inline-flex'; host.style.flexWrap = 'wrap'; host.style.alignItems = 'center'; host.style.gap = '10px'; }
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
-      pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
-    }
-    if (pill.previousElementSibling !== live) live.insertAdjacentElement('afterend', pill);
-    const dispNum = latestSrvV ? (Number(exactNum) + 1) : exactNum;
-    const txt = '#' + dispNum + (latestSrvV ? ' (NOWA! Kliknij)' : '');
-    const st = pill.querySelector('strong');
-    if (st && st.textContent !== txt) st.textContent = txt;
-    pill.style.borderColor = latestSrvV ? '#facc15' : '#22c55e';
-  };
-
-  const pollServer = async () => {
-    if (isPhone()) return;
-    try {
-      const r = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
-      const html = r.ok ? await r.text() : '';
-      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      const locV = getCurV();
-      if (srvV && locV && srvV !== locV) { latestSrvV = srvV; await readExactGhCommits(); }
-    } catch (e) {}
-  };
-
-  setInterval(paintPill, 200);
-  readExactGhCommits().then(paintPill);
-  setInterval(readExactGhCommits, 120000);
-  setInterval(pollServer, 10000);
-})();
-
-// === STABILNA RAMKA AKTUALIZACJI OBOK KLIENCI AKTYWNI TERAZ (LAPTOP - V90) ===
-(function(){
-  if (window._jagaLaptopGhStableV90) return;
-  window._jagaLaptopGhStableV90 = true;
-
-  const isPhone = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
-  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-  const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
-
-  let exactNum = localStorage.getItem('jaga_gh_v90') || '461';
-  let latestSrvV = '';
-
-  const readGhCommits = async () => {
-    const u = new URL('/repos/JagaSploty/jaga-sploty/commits', 'https://' + 'api.' + 'github.com');
-    u.searchParams.set('per_page', '1');
-    u.searchParams.set('_', String(Date.now()));
-    try {
-      const r = await fetch(u.toString(), { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) { exactNum = m[1]; localStorage.setItem('jaga_gh_v90', m[1]); }
-    } catch (e) {}
-  };
-
-  const paintPill = () => {
+  const mountPillOnce = () => {
     const live = document.getElementById('jagaLiveVisitorsBox');
     if (!live || !isAdm() || isPhone()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    const host = live.parentElement;
-    if (host) { host.style.display = 'inline-flex'; host.style.flexWrap = 'wrap'; host.style.alignItems = 'center'; host.style.gap = '10px'; }
     let pill = document.getElementById('jagaAdminGhVerPill');
     if (!pill) {
-      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:10px;vertical-align:middle;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + exactNum + '</strong></span>';
       pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
     }
-    if (pill.previousElementSibling !== live) live.insertAdjacentElement('afterend', pill);
-    const dispNum = latestSrvV ? (Number(exactNum) + 1) : exactNum;
-    const txt = '#' + dispNum + (latestSrvV ? ' (NOWA! Kliknij)' : '');
+    if (live.nextElementSibling !== pill) live.insertAdjacentElement('afterend', pill);
+    const disp = latestSrvV ? (Number(exactNum) + 1) : exactNum;
+    const txt = '#' + disp + (latestSrvV ? ' (NOWA! Kliknij)' : '');
     const st = pill.querySelector('strong');
     if (st && st.textContent !== txt) st.textContent = txt;
     pill.style.borderColor = latestSrvV ? '#facc15' : '#22c55e';
   };
 
-  const pollServer = async () => {
-    if (isPhone()) return;
+  const checkUpdates = async () => {
+    mountPillOnce();
+    if (isPhone() || !isAdm()) return;
     try {
-      const r = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
-      const html = r.ok ? await r.text() : '';
-      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      const locV = getCurV();
-      if (srvV && locV && srvV !== locV) { latestSrvV = srvV; await readGhCommits(); }
+      const u = new URL('/repos/JagaSploty/jaga-sploty/commits', 'https://' + 'api.' + 'github.com');
+      u.searchParams.set('per_page', '1');
+      const r = await fetch(u.toString(), { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      if (m && m[1]) { exactNum = m[1]; localStorage.setItem('jaga_gh_v93', m[1]); }
     } catch (e) {}
+    try {
+      const r2 = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
+      const html = r2.ok ? await r2.text() : '';
+      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      if (srvV && getCurV() && srvV !== getCurV()) latestSrvV = srvV;
+    } catch (e) {}
+    mountPillOnce();
   };
 
-  setInterval(paintPill, 200);
-  readGhCommits().then(paintPill);
-  setInterval(readGhCommits, 120000);
-  setInterval(pollServer, 10000);
-})();
-
-// === WPINANIE RAMKI AKTUALIZACJA BEZPOSREDNIO W KONTENER KLIENCI AKTYWNI (V91) ===
-(function(){
-  if (window._jagaSameHostPillV91) return;
-  window._jagaSameHostPillV91 = true;
-
-  setInterval(() => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!live || !pill) return;
-    const host = live.parentElement;
-    if (!host) return;
-    host.style.display = 'inline-flex';
-    host.style.flexDirection = 'row';
-    host.style.flexWrap = 'wrap';
-    host.style.alignItems = 'center';
-    host.style.gap = '10px';
-    pill.style.position = 'static';
-    pill.style.margin = '0';
-    pill.style.transform = 'none';
-    if (pill.parentElement !== host || live.nextElementSibling !== pill) {
-      live.insertAdjacentElement('afterend', pill);
-    }
-  }, 150);
-})();
-
-// === POZIOME ULOZENIE OBOK SIEBIE W TYM SAMYM KONTENERZE (ZERO NACHODZENIA - V92) ===
-(function(){
-  if (window._jagaHorizDualV92) return;
-  window._jagaHorizDualV92 = true;
-
-  setInterval(() => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!live || !pill) return;
-    const host = live.parentElement;
-    if (!host) return;
-    host.style.setProperty('display', 'flex', 'important');
-    host.style.setProperty('flex-direction', 'row', 'important');
-    host.style.setProperty('flex-wrap', 'nowrap', 'important');
-    host.style.setProperty('align-items', 'center', 'important');
-    host.style.setProperty('gap', '10px', 'important');
-    [live, pill].forEach(el => {
-      el.style.setProperty('position', 'relative', 'important');
-      el.style.setProperty('top', '0px', 'important');
-      el.style.setProperty('left', '0px', 'important');
-      el.style.setProperty('right', 'auto', 'important');
-      el.style.setProperty('bottom', 'auto', 'important');
-      el.style.setProperty('transform', 'none', 'important');
-      el.style.setProperty('margin', '0', 'important');
-    });
-    if (live.nextElementSibling !== pill) live.insertAdjacentElement('afterend', pill);
-  }, 150);
+  setTimeout(mountPillOnce, 250);
+  setTimeout(checkUpdates, 600);
+  setInterval(checkUpdates, 15000);
 })();
