@@ -5455,3 +5455,81 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     });
   };
 })();
+
+// === IKONKA NA PRZYCISKU OPINIE DLA KLIENTKI PO LAJKU LUB ODPOWIEDZI ADMINA (V78) ===
+(function(){
+  if (window._jagaClientReviewNotifyV78) return;
+  window._jagaClientReviewNotifyV78 = true;
+
+  const stampAdminTouchOnReview = async (revId) => {
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (!sess?.session) return;
+      const rev = (window._allReviews || []).find(x => Number(x.id) === Number(revId));
+      if (!rev) return;
+      const th = window.parseReviewThread ? window.parseReviewThread(rev.admin_reply) : [];
+      if (th.length && th[th.length - 1].role === 'admin') {
+        th[th.length - 1].ts = Date.now();
+        th[th.length - 1].liked_by_admin = true;
+      } else {
+        th.push({ role: 'admin_like', text: '', date: '', ts: Date.now(), likes: 0 });
+      }
+      const cleanTh = th.filter((x, i) => x.role !== 'admin_like' || i === th.length - 1);
+      const ser = JSON.stringify(cleanTh);
+      await sb.from('reviews').update({ admin_reply: ser }).eq('id', rev.id);
+      rev.admin_reply = ser;
+    } catch (e) {}
+  };
+
+  const origLikeRev78 = window.likeReview;
+  window.likeReview = async function(rawId) {
+    const id = Number(rawId);
+    const before = Number((window._allReviews || []).find(x => Number(x.id) === id)?.likes || 0);
+    await origLikeRev78?.(rawId);
+    const after = Number((window._allReviews || []).find(x => Number(x.id) === id)?.likes || 0);
+    if (after > before) await stampAdminTouchOnReview(id);
+  };
+
+  const origLikeRep78 = window.likeReplyMessage;
+  window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
+    await origLikeRep78?.(revId, msgIdx, btnEl);
+    await stampAdminTouchOnReview(revId);
+  };
+
+  const origParse78 = window.parseReviewThread;
+  window.parseReviewThread = function(raw) {
+    const arr = origParse78 ? origParse78(raw) : [];
+    return arr.filter(x => x && x.role !== 'admin_like');
+  };
+
+  const origCheckBadge78 = window.checkUnreadReviewsBadge;
+  window.checkUnreadReviewsBadge = async function() {
+    await origCheckBadge78?.();
+    if (typeof sb === 'undefined' || document.getElementById('page-opinie')?.classList.contains('active')) return;
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      if (sess?.session) return;
+      const seen = Number(localStorage.getItem('jaga_opinie_last_seen') || 0);
+      const cid = window.getJagaClientId?.() || '', myIds = JSON.parse(localStorage.getItem('jaga_my_reviews') || '[]').map(Number);
+      const { data: revs } = await sb.from('reviews').select('id, admin_reply, client_id').eq('is_spam', false);
+      let cnt = 0;
+      (revs || []).filter(r => (cid && r.client_id === cid) || myIds.includes(Number(r.id))).forEach(r => {
+        let rawArr = [];
+        try { rawArr = JSON.parse(r.admin_reply || '[]'); } catch (e) {}
+        if (!Array.isArray(rawArr) || !rawArr.length) return;
+        const last = rawArr[rawArr.length - 1];
+        if ((last.role === 'admin' || last.role === 'admin_like') && Number(last.ts || 0) > seen) cnt++;
+      });
+      if (cnt > 0) {
+        document.querySelectorAll('.jaga-unread-pill').forEach(x => x.remove());
+        const pill = '<span class="jaga-unread-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+        document.getElementById('nav-opinie')?.insertAdjacentHTML('beforeend', pill);
+        const hBtn = document.getElementById('homeBtnOpinie');
+        if (hBtn) (hBtn.querySelector('span') || hBtn).insertAdjacentHTML('beforeend', pill);
+      }
+    } catch (e) {}
+  };
+
+  window.addEventListener('load', () => setTimeout(() => window.checkUnreadReviewsBadge?.(), 900));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.checkUnreadReviewsBadge?.(); });
+})();
