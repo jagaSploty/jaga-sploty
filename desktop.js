@@ -1,4 +1,4 @@
-// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ LAPTOPA (html.is-desktop) ===
+﻿// === JAGA-STUDIO SPLOTÓW – DEDYKOWANY MODUŁ LAPTOPA (html.is-desktop) ===
 (function(){
   if (!document.documentElement.classList.contains('is-desktop')) return;
   if (window._jagaDesktopModuleLoaded) return;
@@ -157,6 +157,23 @@
     let dVisits = 0, wVisits = 0, mVisits = 0, yVisits = 0, newIps = 0, returningIps = 0;
     const ipBrowsers = new Map(), hoursCount = new Array(24).fill(0), tabCounts = new Map();
     let secEventsCount = 0;
+    const evalVpn = (v) => {
+      const reasons = [];
+      if (v.is_vpn) reasons.push('Baza VPN/Proxy');
+      const c = String(v.country || '').trim();
+      const s = String(v.isp || '').toLowerCase();
+      const d = v.device_info || {};
+      const tz = String(d.tz || '');
+      const lg = String(d.lang || '').toLowerCase();
+      if (c && !/poland|polska/i.test(c) && (tz === 'Europe/Warsaw' || lg.startsWith('pl'))) {
+        reasons.push('IP z ' + c + ' przy strefie ' + (tz || lg));
+      }
+      if (/vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(s)) {
+        reasons.push('Serwerownia/VPN (' + (v.isp || 'ISP') + ')');
+      }
+      return { isVpn: reasons.length > 0, reason: reasons.join(' • ') };
+    };
+    let vpnTotalCnt = 0;
 
     all.forEach(v => {
       const vc = Math.max(1, Number(v.visit_count || 1));
@@ -199,11 +216,13 @@
         : '<em>Brak zarejestrowanej ścieżki</em>';
       const sec = Number(v.active_seconds || 0);
       const tStr = sec < 60 ? (sec + ' sek.') : (Math.round(sec / 60) + ' min');
-      const vpnTag = v.is_vpn ? '<span style="background:#991b1b;color:#fecaca;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:4px;">VPN/Proxy</span>' : '';
+      const vInfo = evalVpn(v);
+      if (vInfo.isVpn) vpnTotalCnt++;
+      const vpnTag = vInfo.isVpn ? '<span style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;margin-left:5px;">🛡️ VPN/Proxy</span>' : '';
       const lpNum = i + 1;
 
       const ipCell = '<details style="cursor:pointer;"><summary style="color:#facc15;font-family:monospace;font-weight:700;">' + escHtml(v.ip_address || '-') + vpnTag + '</summary>' +
-        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + '</div></details>';
+        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + (vInfo.isVpn ? ('<br><span style="color:#fca5a5;font-weight:700;">🛡️ Wykryto VPN: ' + escHtml(vInfo.reason) + '</span>') : '') + '</div></details>';
 
       const gCmp = compareGeoLocation(v.city, v.region, v.postal_code);
       const geoBadge = gCmp.mismatch
@@ -237,7 +256,7 @@
           '<div style="background:#141110;border:1px solid rgba(197,155,72,0.4);border-radius:10px;padding:10px 12px;text-align:left;font-size:12px;line-height:1.55;color:#C8BFB6;"><div style="color:#C59B48;font-weight:700;margin-bottom:3px;">📊 Liczba odwiedzin</div><div>Dziś: <strong style="color:#facc15;">' + dVisits + '</strong></div><div>Tydzień: <strong style="color:#facc15;">' + wVisits + '</strong></div><div>Miesiąc: <strong style="color:#facc15;">' + mVisits + '</strong></div><div>Rok: <strong style="color:#facc15;">' + yVisits + '</strong></div></div>' +
           kpi('Unikalne IP', all.length, 'Nowe: ' + newIps + ' • Powracające: ' + returningIps) +
           kpi('Wiele przeglądarek / IP', multiBr, 'Współdzielone lub różne urządzenia') +
-          kpi('Bezpieczeństwo i Bany', banCnt, 'Spam: ' + spamCnt + ' • Zdarzeń: ' + secEventsCount) +
+          kpi('Bezpieczeństwo i Bany', banCnt, 'VPN: ' + vpnTotalCnt + ' • Spam: ' + spamCnt + ' • Zdarzeń: ' + secEventsCount) +
         '</div>' +
         '<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:16px;">' +
           '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;"><div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">⏰ Godziny największej aktywności (00–23)</div><div style="display:flex;gap:3px;align-items:flex-end;">' + hoursHtml + '</div></div>' +
@@ -432,3 +451,4 @@
   document.addEventListener('pointerdown', handleBackAction, true);
   document.addEventListener('click', handleBackAction, true);
 })();
+
