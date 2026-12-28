@@ -5651,3 +5651,49 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(syncExactNextToLive, 120);
   window.addEventListener('resize', syncExactNextToLive);
 })();
+
+// === AKTUALIZACJA LICZNIKA PO KAZDYM WDROZENIU NA LAPTOPIE (V97) ===
+(function(){
+  if (window._jagaVerSyncV97) return;
+  window._jagaVerSyncV97 = true;
+  const isPhone = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
+  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const curV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
+
+  let num = Math.max(467, Number(localStorage.getItem('jaga_gh_v97') || '467'));
+  const lv = curV();
+  if (lv && lv !== localStorage.getItem('jaga_last_v97')) {
+    if (localStorage.getItem('jaga_last_v97')) num++;
+    localStorage.setItem('jaga_last_v97', lv);
+    localStorage.setItem('jaga_gh_v97', String(num));
+  }
+  let srvNewV = '';
+  const draw = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    if (!live || !isAdm() || isPhone()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
+      pill.onclick = () => location.replace(location.origin + '/?upd=' + (srvNewV || Date.now()) + (location.hash || '#home'));
+      live.insertAdjacentElement('afterend', pill);
+    }
+    const dNum = srvNewV ? (num + 1) : num;
+    const txt = '#' + dNum + (srvNewV ? ' (NOWA! Kliknij)' : '');
+    const st = pill.querySelector('strong');
+    if (st && st.textContent !== txt) st.textContent = txt;
+    pill.style.borderColor = srvNewV ? '#facc15' : '#22c55e';
+  };
+  const poll = async () => {
+    draw();
+    if (isPhone() || !isAdm()) return;
+    try {
+      const r = await fetch(location.origin + '/index.html?nc=' + Date.now(), { cache: 'no-store' });
+      const html = r.ok ? await r.text() : '';
+      const sv = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      if (sv && lv && sv !== lv) { srvNewV = sv; draw(); }
+    } catch (e) {}
+  };
+  setInterval(draw, 250); poll(); setInterval(poll, 8000);
+})();

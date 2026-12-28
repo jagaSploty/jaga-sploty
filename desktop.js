@@ -950,3 +950,33 @@
     });
   };
 })();
+
+// === SCALANIE DUPLIKATOW W PELNEJ ANALITYCE PO IP ORAZ CECHACH URZADZENIA (V97) ===
+(function(){
+  const cleanDuplicates = () => {
+    const tbl = document.querySelector('#admDesktopAnalyticsMount table');
+    if (!tbl) return;
+    const seen = new Map();
+    Array.from(tbl.querySelectorAll('tbody tr')).forEach(tr => {
+      const c1 = tr.children[1]?.innerText || '';
+      const c2 = tr.children[2]?.innerText || '';
+      const c3 = tr.children[3]?.innerText || '';
+      const ipMatch = c1.match(/([0-9a-f:.]{7,})/i);
+      const ip = ipMatch ? ipMatch[1].trim() : '';
+      const sig = ip || ((c2.split('\n')[0] || '') + '|' + (c3.match(/\d+x\d+/)?.[0] || '')).trim();
+      if (!sig) return;
+      if (!seen.has(sig)) { seen.set(sig, { tr, cnt: 1 }); }
+      else {
+        const m = seen.get(sig); m.cnt++;
+        const mSteps = m.tr.children[4]?.querySelector('div');
+        const cSteps = tr.children[4]?.querySelector('div');
+        if (mSteps && cSteps && !mSteps.innerHTML.includes('Połączono identyczne sesje (' + m.cnt + '×)')) {
+          mSteps.insertAdjacentHTML('beforeend', '<div style="color:#facc15;font-size:11px;margin-top:4px;">• Połączono identyczne sesje (' + m.cnt + '×)</div>');
+        }
+        tr.remove();
+      }
+    });
+    Array.from(tbl.querySelectorAll('tbody tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
+  };
+  setInterval(cleanDuplicates, 500);
+})();
