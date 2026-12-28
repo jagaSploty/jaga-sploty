@@ -3447,7 +3447,7 @@ window._jagaBuildAlbumData = function() {
   const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
   const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
-  const favTab = '\uD83D\uDC4D Ulubione';
+  const favTab = '👍 Ulubione';
   const baseSet = [...new Set([...(isAdm ? ['TEST'] : []), ...vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))];
   const albums = ['Ogólny', favTab, ...baseSet];
   if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
@@ -4753,4 +4753,19 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   window.addEventListener('hashchange', applyAdminHash, true);
   window.addEventListener('popstate', applyAdminHash, true);
+})();
+
+// === GWARANCJA WYSWIETLENIA ALBUMU PO ZALADOWANIU DANYCH ===
+(function(){
+  const forceDrawAlbum = () => {
+    if (typeof window.renderAlbum === 'function' && Array.isArray(window.allPhotos) && window.allPhotos.length > 0) {
+      window.renderAlbum();
+      window.renderAdminPhotos?.();
+      window.renderCustomAlbumsManager?.();
+    }
+  };
+  forceDrawAlbum();
+  setTimeout(forceDrawAlbum, 400);
+  setTimeout(forceDrawAlbum, 1200);
+  window.addEventListener('load', forceDrawAlbum);
 })();
