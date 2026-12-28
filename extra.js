@@ -5580,7 +5580,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 // === POZIOMY PASEK STATUSU ADMINA (OBIE RAMKI W JEDNEJ LINII + API GITHUB V81) ===
 (function(){
-  if (window._jagaGhCleanRowV81) return;
+  return;
   window._jagaGhCleanRowV81 = true;
 
   const getApiCommits = async () => {
@@ -5628,4 +5628,55 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   setTimeout(renderStatusRow, 500);
   setInterval(renderStatusRow, 25000);
+})();
+// === NATYCHMIASTOWY (0ms) PASEK STATUSU ADMINA BEZ NACHODZENIA RAMEK (V82) ===
+(function(){
+  if (window._jagaInstantBarV82) return;
+  window._jagaInstantBarV82 = true;
+
+  const st = document.createElement('style');
+  st.textContent = '#jagaAdminStatusBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin:0 0 8px 0!important;position:static!important;} #jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;transform:none!important;margin:0!important;top:auto!important;left:auto!important;float:none!important;}';
+  document.head.appendChild(st);
+
+  const isAdmFast = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+
+  const paintInstantBar = () => {
+    const liveBox = document.getElementById('jagaLiveVisitorsBox');
+    if (!liveBox || !isAdmFast()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let bar = document.getElementById('jagaAdminStatusBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'jagaAdminStatusBar';
+      liveBox.parentNode.insertBefore(bar, liveBox);
+      bar.appendChild(liveBox);
+    }
+    const cnt = localStorage.getItem('jaga_gh_v82') || '454';
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
+      pill.onclick = () => updateGhDigitBg();
+      bar.appendChild(pill);
+    }
+  };
+
+  const updateGhDigitBg = async () => {
+    paintInstantBar();
+    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      if (m && m[1]) {
+        localStorage.setItem('jaga_gh_v82', m[1]);
+        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
+        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
+      }
+    } catch (e) {}
+  };
+
+  setInterval(paintInstantBar, 250);
+  setTimeout(updateGhDigitBg, 100);
+  setInterval(updateGhDigitBg, 25000);
 })();
