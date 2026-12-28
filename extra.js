@@ -5298,7 +5298,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     liveEl.insertAdjacentElement('afterend', pill);
   };
   setTimeout(paintGhStatus, 700);
-  setInterval(paintGhStatus, 20000);
+  // single-loop-v72
 
   window.deleteVisitorLog = async function(id) {
     if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
@@ -5323,25 +5323,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   if (window._jagaV71CleanAll) return;
   window._jagaV71CleanAll = true;
 
-  const fetchExactGhCommits = async () => {
-    try {
-      const r = await fetch('https://github.com' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return localStorage.getItem('jaga_gh_exact_v71') || '444';
-      const link = r.headers.get('Link') || '';
-      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_exact_v71') || '444');
-      localStorage.setItem('jaga_gh_exact_v71', cnt);
-      return cnt;
-    } catch (e) { return localStorage.getItem('jaga_gh_exact_v71') || '444'; }
-  };
-
-  setInterval(async () => {
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) return;
-    const cnt = await fetchExactGhCommits();
-    const st = pill.querySelector('strong');
-    if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
-  }, 4000);
+  // replaced-by-v72
 
   window._jagaDetectVpnFull = async function() {
     return sessionStorage.getItem('jaga_vpn_active') === '1';
@@ -5373,4 +5355,35 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       }
     });
   };
+})();
+
+// === JEDYNY LICZNIK COMMITOW REPOZYTORIUM JagaSploty/jaga-sploty (V72) ===
+(function(){
+  if (window._jagaSingleGhCounterV72) return;
+  window._jagaSingleGhCounterV72 = true;
+
+  const readGhCommits = async () => {
+    const apiBase = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/');
+    try {
+      const r = await fetch(apiBase + '?per_page=1&_=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return localStorage.getItem('jaga_gh_cnt_v72') || '444';
+      const link = r.headers.get('Link') || '';
+      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_cnt_v72') || '444');
+      localStorage.setItem('jaga_gh_cnt_v72', cnt);
+      return cnt;
+    } catch (e) { return localStorage.getItem('jaga_gh_cnt_v72') || '444'; }
+  };
+
+  const refreshGhBadgeOnce = async () => {
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) return;
+    const cnt = await readGhCommits();
+    const st = pill.querySelector('strong');
+    if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
+    pill.onclick = () => refreshGhBadgeOnce();
+  };
+
+  setTimeout(refreshGhBadgeOnce, 900);
+  setInterval(refreshGhBadgeOnce, 30000);
 })();
