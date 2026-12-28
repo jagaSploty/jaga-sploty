@@ -5631,7 +5631,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 // === NATYCHMIASTOWY (0ms) PASEK STATUSU ADMINA BEZ NACHODZENIA RAMEK (V82) ===
 (function(){
-  if (window._jagaInstantBarV82) return;
+  return;
   window._jagaInstantBarV82 = true;
 
   const st = document.createElement('style');
@@ -5679,4 +5679,48 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(paintInstantBar, 250);
   setTimeout(updateGhDigitBg, 100);
   setInterval(updateGhDigitBg, 25000);
+})();
+// === RAMKA AKTUALIZACJI ZAWSZE OBOK KLIENCI AKTYWNI TERAZ (LAPTOP + TELEFON - V83) ===
+(function(){
+  if (window._jagaFollowLiveV83) return;
+  window._jagaFollowLiveV83 = true;
+
+  const isAdmFast = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+
+  const pinNextToLive = () => {
+    const liveBox = document.getElementById('jagaLiveVisitorsBox');
+    if (!liveBox || !isAdmFast()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    const parent = liveBox.parentElement;
+    if (parent && parent.id !== 'page-home' && !parent.classList.contains('business-card')) {
+      parent.style.display = 'inline-flex'; parent.style.flexWrap = 'wrap'; parent.style.alignItems = 'center'; parent.style.gap = '10px';
+    }
+    const cnt = localStorage.getItem('jaga_gh_v83') || localStorage.getItem('jaga_gh_v82') || '455';
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;margin:0 0 0 10px;cursor:pointer;white-space:nowrap;vertical-align:middle;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + cnt + '</strong></span>';
+      pill.onclick = () => fetchGhV83();
+    }
+    if (pill.previousElementSibling !== liveBox) liveBox.insertAdjacentElement('afterend', pill);
+  };
+
+  const fetchGhV83 = async () => {
+    pinNextToLive();
+    const u = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      if (m && m[1]) {
+        localStorage.setItem('jaga_gh_v83', m[1]);
+        const stEl = document.querySelector('#jagaAdminGhVerPill strong');
+        if (stEl && stEl.textContent !== '#' + m[1]) stEl.textContent = '#' + m[1];
+      }
+    } catch (e) {}
+  };
+
+  setInterval(pinNextToLive, 150);
+  setTimeout(fetchGhV83, 100);
+  setInterval(fetchGhV83, 25000);
 })();
