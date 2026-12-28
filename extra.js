@@ -4879,3 +4879,71 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkGlobalVpnEntry(false); });
   setInterval(() => { if (document.visibilityState === 'visible') checkGlobalVpnEntry(false); }, 25000);
 })();
+
+// === SZYBKA WERYFIKACJA VPN (0ms + TIMEOUT 1.2s + OCHRONA AKCJI W LOCIE - V58) ===
+(function(){
+  if (window._jagaFastVpnV58) return;
+  window._jagaFastVpnV58 = true;
+  let verifyingNow = false, lastVpnIp = '';
+
+  const showLockNow = () => {
+    if (document.getElementById('jagaGlobalVpnOverlay')) return;
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    const ov = document.createElement('div'); ov.id = 'jagaGlobalVpnOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    ov.innerHTML = '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);"><div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa strona <strong>Jaga-Studio Splotów</strong> nie obsługuje połączeń przez sieci VPN ani serwery Proxy. Wyłącz VPN, aby przeglądać ofertę, album i opinie.</p><button type="button" id="btnRecheckFastVpn" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnRecheckFastVpn').onclick = () => fastVerify(true);
+  };
+
+  if (sessionStorage.getItem('jaga_vpn_active') === '1') showLockNow();
+
+  const probeIpFast = async () => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1200);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.success === false) return null;
+      const sec = d.security || {}, conn = d.connection || {};
+      const isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const lang = (navigator.language || '').toLowerCase();
+      const vpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lang.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+      return { ip: d.ip || '', city: d.city || '', country: d.country || '', isp, vpn };
+    } catch (e) { clearTimeout(tid); return null; }
+  };
+
+  const fastVerify = async (isManual) => {
+    if (verifyingNow) return;
+    if (window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
+    verifyingNow = true;
+    try {
+      const info = await probeIpFast();
+      if (!info) return;
+      if (!info.vpn) {
+        lastVpnIp = ''; sessionStorage.removeItem('jaga_vpn_active');
+        document.getElementById('jagaGlobalVpnOverlay')?.remove();
+        document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+        if (isManual) alert('Połączenie zweryfikowane poprawnie!');
+        return;
+      }
+      sessionStorage.setItem('jaga_vpn_active', '1');
+      showLockNow();
+      if (info.ip && info.ip !== lastVpnIp) {
+        lastVpnIp = info.ip;
+        window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + (location.hash || '#home') + ') [SES:' + Date.now() + ']', '', true, false);
+        window.sendTelemetryPulse?.('Blokada VPN (' + (location.hash || '#home') + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+      }
+    } finally { verifyingNow = false; }
+  };
+
+  document.addEventListener('click', (e) => { if (verifyingNow && !e.target.closest('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  fastVerify(false);
+  window.addEventListener('hashchange', () => fastVerify(false));
+  window.addEventListener('online', () => fastVerify(false));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fastVerify(false); });
+  setInterval(() => { if (document.visibilityState === 'visible') fastVerify(false); }, 8000);
+})();
