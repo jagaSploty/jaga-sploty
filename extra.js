@@ -4809,3 +4809,20 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
   }
 })();
+
+// === POPRAWKA POZYCJI PLAKIETKI VPN POD NAZWA KLIENTA (BEZ ZNIKANIA PO KLIKNIECIU LP) ===
+(function(){
+  const prevRowFn = window._renderVisitorRow;
+  if (typeof prevRowFn === 'function') {
+    window._renderVisitorRow = function(v, isNew, idx) {
+      let html = prevRowFn(v, isNew, idx);
+      const vpnMatch = html.match(/<div style="margin-top:4px;"><span[^>]*>🛡️ VPN[^<]*<\/span><\/div>/);
+      if (vpnMatch) {
+        const badgeBlock = vpnMatch[0];
+        html = html.replace(badgeBlock, '');
+        html = html.replace(/(<td[^>]*>(?:<span style="color:#777;">Gość<\/span>|[^<]+)<span[^>]*>(?:Nowa|Ponowna[^<]*)<\/span>(?:<span[^>]*🚫 BAN<\/span>)?)(<\/td>)/, '$1' + badgeBlock + '$2');
+      }
+      return html;
+    };
+  }
+})();
