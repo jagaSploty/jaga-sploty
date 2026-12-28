@@ -4687,3 +4687,54 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === NAPRAWA HISTORII WSTECZ W KOLAZACH + UKLAD 50% / 2x25% U ADMINA (V47) ===
+(function(){
+  if (window._jagaCollageBackAndGridFixV47) return;
+  window._jagaCollageBackAndGridFixV47 = true;
+
+  const origMgr47 = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof origMgr47 === 'function') origMgr47();
+    if (!window._admCollageFolderOpen) return;
+    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(card => {
+      const grid = card.firstElementChild;
+      const imgs = grid ? Array.from(grid.querySelectorAll('img')) : [];
+      if (imgs.length === 3) {
+        grid.style.cssText = 'display:grid;grid-template-columns:50% 50%;grid-template-rows:78px 78px;gap:4px;margin-bottom:8px;overflow:hidden;border-radius:6px;';
+        imgs[0].style.cssText = 'grid-row:1/3;width:100%;height:160px;object-fit:cover;border-radius:6px;';
+        imgs[1].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
+        imgs[2].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
+      }
+    });
+  };
+
+  window.closeCollageFolderView = function(fromPop) {
+    const wasOpen = !!window._admCollageFolderOpen;
+    window._admCollageFolderOpen = false;
+    window.renderCustomAlbumsManager();
+    if (wasOpen && !fromPop && history.state && history.state.jagaColFolder) {
+      window._ignoreNextColPop = true;
+      try { history.back(); } catch (e) {}
+    }
+    setTimeout(() => {
+      const colBtn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+      window._jagaKeepFocusBtn = colBtn;
+      window.resetPhotosActionButtonsStyle?.(colBtn);
+      if (colBtn) {
+        colBtn.focus({ preventScroll: true });
+        const rect = colBtn.getBoundingClientRect();
+        window.scrollTo({ top: Math.max(0, rect.top + window.pageYOffset - Math.max(95, (window.innerHeight - rect.height) / 2)), behavior: 'smooth' });
+      }
+    }, 60);
+  };
+
+  window.addEventListener('popstate', function(e) {
+    if (window._ignoreNextColPop) { window._ignoreNextColPop = false; e.stopImmediatePropagation(); return; }
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
+    if (window._admCollageFolderOpen) {
+      e.stopImmediatePropagation();
+      window.closeCollageFolderView(true);
+    }
+  }, true);
+})();
