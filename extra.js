@@ -5726,7 +5726,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 // === OBIE RAMKI W JEDNEJ POZIOMEJ LINII BEZ NACHODZENIA + LIVE ODSWIEZANIE CO 5s (V84) ===
 (function(){
-  if (window._jagaSideBySideV84) return;
+  return;
   window._jagaSideBySideV84 = true;
 
   const st = document.createElement('style');
@@ -5775,7 +5775,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
   setInterval(ensureDualBar, 120);
   liveGhSync();
-  setInterval(liveGhSync, 5000);
+  // replaced-by-v87
 })();
 
 // === LOGIKA ALBO-ALBO DLA KAFELKA STATYSTYKI (HISTORIA LUB ANALITYKA - ZERO MIGANIA V85) ===
@@ -5807,4 +5807,63 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       if (/Statystyki/i.test(b.textContent || '')) paintStablePill(b.querySelector('strong') || b, 'jaga-hub-visit-pill', totalOr);
     });
   }, 400);
+})();
+
+// === LIVE STATUS AKTUALIZACJI Z WLASNEGO SERWERA (ZERO LIMITOW 403 + NATYCHMIASTOWY SYGNAL - V87) ===
+(function(){
+  if (window._jagaLiveServerVerV87) return;
+  window._jagaLiveServerVerV87 = true;
+
+  const st = document.createElement('style');
+  st.textContent = '#jagaLiveVisitorsBox,#jagaAdminGhVerPill{position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0!important;float:none!important;} #jagaAdminDualBar{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;width:100%!important;margin-bottom:8px!important;}';
+  document.head.appendChild(st);
+
+  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const getLocalV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
+
+  const renderPill = (num, isNewReady) => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    if (!live || !isAdm()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let bar = document.getElementById('jagaAdminDualBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'jagaAdminDualBar'; live.parentNode.insertBefore(bar, live); bar.appendChild(live); }
+    else if (live.parentElement !== bar) bar.prepend(live);
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + num + '</strong></span>';
+      pill.onclick = () => location.reload();
+      bar.appendChild(pill);
+    } else {
+      const stEl = pill.querySelector('strong');
+      const targetTxt = '#' + num + (isNewReady ? ' (NOWA! Kliknij)' : '');
+      if (stEl && stEl.textContent !== targetTxt) stEl.textContent = targetTxt;
+      pill.style.borderColor = isNewReady ? '#facc15' : '#22c55e';
+    }
+  };
+
+  let baseNum = Number(localStorage.getItem('jaga_ver_num_v87') || '459');
+  let knownV = localStorage.getItem('jaga_ver_stamp_v87') || getLocalV();
+  const curV = getLocalV();
+  if (curV && curV !== knownV) {
+    if (knownV) baseNum++;
+    knownV = curV;
+    localStorage.setItem('jaga_ver_stamp_v87', curV);
+    localStorage.setItem('jaga_ver_num_v87', String(baseNum));
+  }
+
+  const pollLiveDeploy = async () => {
+    renderPill(baseNum, false);
+    try {
+      const r = await fetch(location.origin + '/index.html?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const html = await r.text();
+      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      if (srvV && knownV && srvV !== knownV) renderPill(baseNum + 1, true);
+    } catch (e) {}
+  };
+
+  setInterval(() => renderPill(baseNum, document.getElementById('jagaAdminGhVerPill')?.textContent.includes('NOWA')), 300);
+  pollLiveDeploy();
+  setInterval(pollLiveDeploy, 10000);
 })();
