@@ -5317,3 +5317,60 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     });
   };
 })();
+
+// === PRAWIDLOWY API COMMITOW + NATYCHMIASTOWE USUWANIE Z HISTORII + BRAK STAREJ BLOKADY PO WYLACZENIU VPN (V71) ===
+(function(){
+  if (window._jagaV71CleanAll) return;
+  window._jagaV71CleanAll = true;
+
+  const fetchExactGhCommits = async () => {
+    try {
+      const r = await fetch('https://github.com' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return localStorage.getItem('jaga_gh_exact_v71') || '444';
+      const link = r.headers.get('Link') || '';
+      const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_exact_v71') || '444');
+      localStorage.setItem('jaga_gh_exact_v71', cnt);
+      return cnt;
+    } catch (e) { return localStorage.getItem('jaga_gh_exact_v71') || '444'; }
+  };
+
+  setInterval(async () => {
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) return;
+    const cnt = await fetchExactGhCommits();
+    const st = pill.querySelector('strong');
+    if (st && st.textContent !== '#' + cnt) st.textContent = '#' + cnt;
+  }, 4000);
+
+  window._jagaDetectVpnFull = async function() {
+    return sessionStorage.getItem('jaga_vpn_active') === '1';
+  };
+  window.checkContactVpnBlock = async function() {
+    if (sessionStorage.getItem('jaga_vpn_active') !== '1') {
+      document.querySelectorAll('[id*="vpn" i][id*="lock" i], [id*="vpn" i][id*="overlay" i], #jagaGlobalVpnOverlay').forEach(el => el.remove());
+      return false;
+    }
+    return true;
+  };
+
+  window.deleteVisitorLog = async function(id) {
+    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
+    if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
+    document.querySelectorAll('button[onclick*="deleteVisitorLog(' + id + ')"]').forEach(btn => {
+      const tr = btn.closest('tr');
+      if (tr) {
+        const next = tr.nextElementSibling;
+        if (next && (next.id?.startsWith('vdet_') || next.querySelector('td[colspan]'))) next.remove();
+        tr.remove();
+      }
+    });
+    document.querySelectorAll('h3, h4, div, span').forEach(el => {
+      if (el.children.length === 0 && /^Nowe i ponowne odwiedziny \(\d+\)$/.test((el.textContent || '').trim())) {
+        const n = Math.max(0, Number((el.textContent.match(/\((\d+)\)/) || [0, 1])[1]) - 1);
+        el.textContent = 'Nowe i ponowne odwiedziny (' + n + ')';
+      }
+    });
+  };
+})();

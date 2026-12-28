@@ -658,7 +658,7 @@
   const paintFullBtnBadge = () => {
     const btn = document.getElementById('jagaDesktopAnalyticsBtn');
     if (!btn) return;
-    btn.querySelectorAll('.jaga-full-pill').forEach(x => x.remove());
+    // no-blink
     const cnt = Number(window._unreadVisitsCount || 0);
     if (cnt > 0) {
       btn.insertAdjacentHTML('beforeend', ' <span class="jaga-full-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>');
@@ -781,7 +781,7 @@
   const updateFullOnlyPill = () => {
     const btn = document.getElementById('jagaDesktopAnalyticsBtn');
     if (!btn) return;
-    btn.querySelectorAll('.jaga-full-pill').forEach(x => x.remove());
+    // no-blink
     const logs = window._lastDesktopLogsCache || [];
     const seenTs = Number(localStorage.getItem('jaga_full_seen_ts') || '0');
     const freshCnt = logs.filter(x => x.last_seen && new Date(x.last_seen).getTime() > seenTs).length;
@@ -831,4 +831,29 @@
 
     tbl.querySelectorAll('tbody tr').forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
   };
+})();
+
+// === BRAK MIGANIA IKONKI NA PRZYCISKU PELNA ANALITYKA (V71) ===
+(function(){
+  if (window._jagaNoBlinkFullPillV71) return;
+  window._jagaNoBlinkFullPillV71 = true;
+
+  setInterval(() => {
+    const btn = document.getElementById('jagaDesktopAnalyticsBtn');
+    if (!btn) return;
+    const pills = btn.querySelectorAll('.jaga-full-pill');
+    if (pills.length > 1) pills.forEach((p, i) => { if (i > 0) p.remove(); });
+    const logs = window._lastDesktopLogsCache || [];
+    const seenTs = Number(localStorage.getItem('jaga_full_seen_ts') || '0');
+    const freshCnt = logs.filter(x => x.last_seen && new Date(x.last_seen).getTime() > seenTs).length;
+    let p = btn.querySelector('.jaga-full-pill');
+    if (freshCnt <= 0) { p?.remove(); return; }
+    if (!p) {
+      p = document.createElement('span');
+      p.className = 'jaga-full-pill';
+      p.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;';
+      btn.appendChild(p);
+    }
+    if (p.textContent !== String(freshCnt)) p.textContent = String(freshCnt);
+  }, 500);
 })();
