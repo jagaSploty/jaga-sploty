@@ -5420,82 +5420,38 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(renderOnlyDigit, 30000);
 })();
 
-// === NIEZAWODNE DODAWANIE I EDYCJA ODPOWIEDZI ADMINA W OPINIACH (V75) ===
+
+// === KOMPLETNA OBSLUGA PRZYCISKU "ODPOWIEDZ" W OPINIACH (ADMIN + KLIENTKA - V77) ===
 (function(){
-  if (window._jagaAdminReviewReplyFixV75) return;
-  window._jagaAdminReviewReplyFixV75 = true;
+  if (window._jagaReplyToReviewV77) return;
+  window._jagaReplyToReviewV77 = true;
 
-  window.saveAdminReviewReply = async function(revId, customText) {
-    if (typeof sb === 'undefined') return alert('Brak połączenia z bazą danych.');
-    const { data: sData } = await sb.auth.getSession();
-    if (!sData?.session) return alert('Sesja administratora wygasła. Zaloguj się ponownie.');
+  window.replyToReview = function(revId, isClient) {
+    const rev = (window._allReviews || []).find(x => Number(x.id) === Number(revId));
+    if (!rev) return alert('Nie znaleziono wybranej opinii.');
+    const promptTitle = isClient
+      ? 'Twoja odpowiedź w wątku opinii:'
+      : ('Odpowiedź Jaga-Studio Splotów dla: ' + (rev.author_name || 'Klientki'));
 
-    const box = document.getElementById('replyBox_' + revId) || document.querySelector('[data-rev-id="' + revId + '"]');
-    const inp = document.getElementById('replyInput_' + revId) || box?.querySelector('textarea, input[type="text"]');
-    const replyTxt = (typeof customText === 'string' ? customText : (inp?.value || '')).trim();
+    window.openJagaInstantInput(promptTitle, '', false, async (cleanTxt) => {
+      const thread = window.parseReviewThread ? window.parseReviewThread(rev.admin_reply) : [];
+      const dtStr = new Date().toLocaleDateString('pl-PL');
+      const entry = isClient
+        ? { role: 'client', author: rev.author_name || 'Klientka', text: cleanTxt, date: dtStr, ts: Date.now(), likes: 0 }
+        : { role: 'admin', text: cleanTxt, date: dtStr, ts: Date.now(), likes: 0 };
+      thread.push(entry);
 
-    const { error } = await sb.from('reviews').update({ admin_reply: replyTxt || null }).eq('id', revId);
-    if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+      const serialized = JSON.stringify(thread);
+      const { error } = await sb.from('reviews').update({ admin_reply: serialized }).eq('id', rev.id);
+      if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
 
-    if (typeof window.loadReviews === 'function') await window.loadReviews();
-    alert(replyTxt ? 'Odpowiedź administratora została zapisana!' : 'Odpowiedź administratora została usunięta.');
+      rev.admin_reply = serialized;
+      if (isClient && typeof window.sendReviewEmailNotification === 'function') {
+        window.sendReviewEmailNotification('Klientka odpowiedziala w watku opinii', {
+          author_name: rev.author_name, rating: rev.rating, comment: cleanTxt, photo_status: 'Odpowiedź w wątku'
+        });
+      }
+      if (typeof window.loadReviews === 'function') await window.loadReviews();
+    });
   };
-
-  window.saveAdminReply = window.saveAdminReviewReply;
-  window.submitAdminReply = window.saveAdminReviewReply;
-
-  document.addEventListener('click', async function(e) {
-    const btn = e.target?.closest?.('button');
-    if (!btn) return;
-    const oc = btn.getAttribute('onclick') || '';
-    const m = oc.match(/(?:saveAdminReply|submitAdminReply|saveReviewReply|replyReview)\s*\(\s*['"]?(\d+)['"]?/);
-    if (!m) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const id = Number(m[1]);
-    const wrap = btn.closest('div');
-    const field = wrap?.querySelector('textarea, input[type="text"]') || document.getElementById('replyInput_' + id);
-    await window.saveAdminReviewReply(id, field ? field.value : '');
-  }, true);
-})();
-
-// === UNIWERSALNY ZAPIS ODPOWIEDZI ADMINA POD OPINIA (AUTO-KOLUMNA + DOWOLNY PRZYCISK - V76) ===
-(function(){
-  if (window._jagaAdminReplyUniversalV76) return;
-  window._jagaAdminReplyUniversalV76 = true;
-
-  const commitReviewReply = async (revId, txt) => {
-    if (typeof sb === 'undefined') return alert('Brak połączenia z bazą danych.');
-    const { data: sData } = await sb.auth.getSession();
-    if (!sData?.session) return alert('Zaloguj się ponownie jako Administrator.');
-
-    const { data: row } = await sb.from('reviews').select('*').eq('id', revId).maybeSingle();
-    const col = row && ('admin_reply' in row) ? 'admin_reply' : (row && ('reply' in row) ? 'reply' : (row && ('owner_reply' in row) ? 'owner_reply' : 'admin_reply'));
-    const payload = { [col]: txt || null };
-    if (row && ('replied_at' in row)) payload.replied_at = txt ? new Date().toISOString() : null;
-
-    const { error } = await sb.from('reviews').update(payload).eq('id', revId);
-    if (error) return alert('Błąd zapisu odpowiedzi w bazie (' + col + '): ' + error.message);
-
-    if (typeof window.loadReviews === 'function') await window.loadReviews();
-    alert(txt ? 'Odpowiedź administratora została zapisana!' : 'Odpowiedź administratora została usunięta.');
-  };
-
-  document.addEventListener('click', async function(e) {
-    const btn = e.target?.closest?.('button');
-    if (!btn) return;
-    const label = (btn.textContent || '').trim();
-    const oc = btn.getAttribute('onclick') || '';
-    const isReplyBtn = /zapisz odpowiedź|wyślij odpowiedź|dodaj odpowiedź|odpowiedz/i.test(label) || /reply/i.test(oc);
-    if (!isReplyBtn) return;
-
-    const card = btn.closest('[data-rev-id], [id*="rev"], [class*="review"], div[style*="border"]');
-    const field = btn.parentElement?.querySelector('textarea, input[type="text"]') || card?.querySelector('textarea[id*="reply" i], textarea');
-    const idMatch = (oc + ' ' + (field?.id || '') + ' ' + (card?.id || '') + ' ' + (card?.dataset?.revId || '')).match(/(\d+)/);
-    if (!idMatch || !field) return;
-
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    await commitReviewReply(Number(idMatch[1]), field.value.trim());
-  }, true);
 })();
