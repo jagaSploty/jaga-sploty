@@ -5619,3 +5619,35 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setTimeout(checkUpdates, 600);
   setInterval(checkUpdates, 15000);
 })();
+
+// === CO DO PIKSELA OBOK KLIENCI AKTYWNI TERAZ (TEN SAM POZIOM + 10PX W PRAWO - V94) ===
+(function(){
+  if (window._jagaPixelAlignV94) return;
+  window._jagaPixelAlignV94 = true;
+
+  const syncExactNextToLive = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!live || !pill) return;
+    const parent = live.parentElement;
+    if (!parent) return;
+    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    if (pill.parentElement !== parent) parent.appendChild(pill);
+
+    const pRect = parent.getBoundingClientRect();
+    const lRect = live.getBoundingClientRect();
+    if (lRect.width <= 0 || lRect.height <= 0) return;
+
+    const topPx  = Math.round(lRect.top - pRect.top);
+    const leftPx = Math.round(lRect.right - pRect.left + 10);
+    pill.style.setProperty('position', 'absolute', 'important');
+    pill.style.setProperty('top', topPx + 'px', 'important');
+    pill.style.setProperty('left', leftPx + 'px', 'important');
+    pill.style.setProperty('margin', '0', 'important');
+    pill.style.setProperty('height', Math.round(lRect.height) + 'px', 'important');
+    pill.style.setProperty('box-sizing', 'border-box', 'important');
+  };
+
+  setInterval(syncExactNextToLive, 120);
+  window.addEventListener('resize', syncExactNextToLive);
+})();
