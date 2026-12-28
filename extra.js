@@ -4859,3 +4859,57 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === OCHRONA #admin-* PRZED WYRZUCANIEM NA STRONE GLOWNA (V50) ===
+(function(){
+  if (window._jagaAdminRouteShieldV50) return;
+  window._jagaAdminRouteShieldV50 = true;
+
+  const focusCol = () => setTimeout(() => {
+    const btn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
+    window._jagaKeepFocusBtn = btn;
+    window.resetPhotosActionButtonsStyle?.(btn);
+    if (btn) {
+      btn.focus({ preventScroll: true });
+      const r = btn.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'smooth' });
+    }
+  }, 60);
+
+  const origSwitch50 = window.switchAdmTab;
+  window.switchAdmTab = function(n, fromHistory) {
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    window._admCollageFolderOpen = false;
+    if (!fromHistory && target !== 'hub' && location.hash !== '#admin-' + target) {
+      try { history.pushState({ jagaAdmSub: target }, '', '#admin-' + target); } catch (e) {}
+    }
+    return origSwitch50?.(target, true);
+  };
+
+  const syncByHash = (e) => {
+    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
+    const h = location.hash || '';
+    if (!h.startsWith('#admin')) return;
+    e.stopImmediatePropagation();
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
+    window.syncActiveNavLink?.('admin');
+    if (h === '#admin-collages') {
+      window._currentAdmSubTab = 'photos';
+      origSwitch50?.('photos', true);
+      window._admCollageFolderOpen = true;
+      window.renderCustomAlbumsManager?.();
+    } else if (h.startsWith('#admin-')) {
+      const sub = h.replace('#admin-', '');
+      const wasCol = !!window._admCollageFolderOpen;
+      window._admCollageFolderOpen = false;
+      origSwitch50?.(sub, true);
+      if (wasCol && sub === 'photos') focusCol();
+    } else {
+      window._admCollageFolderOpen = false;
+      origSwitch50?.('hub', true);
+    }
+  };
+
+  window.addEventListener('hashchange', syncByHash, true);
+  window.addEventListener('popstate', syncByHash, true);
+})();
