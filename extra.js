@@ -5870,7 +5870,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === RAMKA AKTUALIZACJI TYLKO NA LAPTOPIE + TWARDE ODSWIEZANIE + WSPOLNY LICZNIK (V88) ===
 (function(){
-  if (window._jagaLaptopVerV88) return;
+  return;
   window._jagaLaptopVerV88 = true;
 
   const isPhoneDev = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
@@ -5922,4 +5922,62 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(() => drawLaptopPill(latestSrvV ? curNum + 1 : curNum, !!latestSrvV), 350);
   checkLiveDeploy();
   setInterval(checkLiveDeploy, 10000);
+})();
+
+// === DOKLADNY LICZNIK COMMITOW Z GITHUB + POZYCJA OBOK AKTYWNYCH KLIENTOW (LAPTOP - V89) ===
+(function(){
+  if (window._jagaExactLaptopGhV89) return;
+  window._jagaExactLaptopGhV89 = true;
+
+  const isPhone = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
+  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
+
+  let exactNum = localStorage.getItem('jaga_gh_exact_v89') || '';
+  let latestSrvV = '';
+
+  const readExactGhCommits = async () => {
+    const api = ['https://github.com', 'repos', 'JagaSploty', 'jaga-sploty', 'commits'].join('/') + '?per_page=1&_=' + Date.now();
+    try {
+      const r = await fetch(api, { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      if (m && m[1]) { exactNum = m[1]; localStorage.setItem('jaga_gh_exact_v89', m[1]); }
+    } catch (e) {}
+  };
+
+  const paintPill = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    if (!live || !isAdm() || isPhone() || !exactNum) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    const host = live.parentElement;
+    if (host) { host.style.display = 'inline-flex'; host.style.flexWrap = 'wrap'; host.style.alignItems = 'center'; host.style.gap = '10px'; }
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
+      pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
+    }
+    if (pill.previousElementSibling !== live) live.insertAdjacentElement('afterend', pill);
+    const dispNum = latestSrvV ? (Number(exactNum) + 1) : exactNum;
+    const txt = '#' + dispNum + (latestSrvV ? ' (NOWA! Kliknij)' : '');
+    const st = pill.querySelector('strong');
+    if (st && st.textContent !== txt) st.textContent = txt;
+    pill.style.borderColor = latestSrvV ? '#facc15' : '#22c55e';
+  };
+
+  const pollServer = async () => {
+    if (isPhone()) return;
+    try {
+      const r = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
+      const html = r.ok ? await r.text() : '';
+      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      const locV = getCurV();
+      if (srvV && locV && srvV !== locV) { latestSrvV = srvV; await readExactGhCommits(); }
+    } catch (e) {}
+  };
+
+  setInterval(paintPill, 200);
+  readExactGhCommits().then(paintPill);
+  setInterval(readExactGhCommits, 120000);
+  setInterval(pollServer, 10000);
 })();
