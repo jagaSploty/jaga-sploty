@@ -5715,3 +5715,57 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
+// === ZAPIS WEJSCIA W KONTAKT (ROWNIEZ Z VPN) + SCALANIE WEJSC VPN W HISTORII (V104) ===
+(function(){
+  if (window._jagaHistoryMergeVpnV104) return;
+  window._jagaHistoryMergeVpnV104 = true;
+
+  const logContactEnterNow = async (rawHash) => {
+    const k = String(rawHash || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    if (typeof sb === 'undefined') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const label = (k === 'zamowienia') ? '📞 Kontakt z Adminem (Wejście w Zamówienia)' : '📞 Kontakt z Adminem (Wejście w Kontakt)';
+    if (!window.isOwnerDeviceExcluded?.()) window.recordAdminContact?.(false);
+    await window.recordVisitorActivity?.(label + ' [SES:' + Date.now() + ']', '', false, true);
+  };
+
+  window.addEventListener('hashchange', () => logContactEnterNow(location.hash));
+  window.addEventListener('load', () => setTimeout(() => logContactEnterNow(location.hash), 500));
+
+  const origVisTab104 = window.renderVisitorsHistoryTab;
+  window.renderVisitorsHistoryTab = async function() {
+    await origVisTab104?.();
+    const tbl = document.querySelector('#admVisitorsMount .jaga-body-table');
+    if (!tbl) return;
+
+    const seen = new Map();
+    Array.from(tbl.querySelectorAll('tbody tr')).forEach(tr => {
+      const nameTd = tr.children[1], countryTd = tr.children[3], cityTd = tr.children[4], ipTd = tr.children[8];
+      if (!nameTd || !ipTd) return;
+      const rawName = (nameTd.childNodes[0]?.textContent || '').trim();
+      const country = (countryTd?.textContent || '').trim();
+      const city = (cityTd?.textContent || '').trim();
+      const ip = (ipTd.querySelector('div')?.textContent || '').trim();
+      const isVpn = !!(tr.innerHTML.includes('🛡️ VPN') || (country && !/poland|polska/i.test(country)));
+      if (!isVpn) return;
+
+      const key = (rawName && rawName !== 'Gość') ? ('NAME:' + rawName.toLowerCase()) : ('LOC:' + country + '|' + city);
+      if (!seen.has(key)) {
+        seen.set(key, { tr, count: 1 });
+        if (!nameTd.innerHTML.includes('🛡️ VPN')) {
+          nameTd.insertAdjacentHTML('beforeend', '<div style="margin-top:4px;"><span style="display:inline-block;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN • PL</span></div>');
+        }
+      } else {
+        const m = seen.get(key); m.count++;
+        const mNameTd = m.tr.children[1];
+        if (mNameTd) mNameTd.innerHTML = mNameTd.innerHTML.replace(/<span[^>]*>(?:Nowa|Ponowna \(\d+x\))<\/span>/, '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + m.count + 'x)</span>');
+        const mIpDiv = m.tr.children[8]?.querySelector('div');
+        if (mIpDiv && ip && !mIpDiv.innerHTML.includes(ip)) mIpDiv.insertAdjacentHTML('beforeend', '<div style="font-size:11px;color:#fca5a5;">↳ ' + ip + '</div>');
+        tr.remove();
+      }
+    });
+    Array.from(tbl.querySelectorAll('tbody tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
+  };
+})();
