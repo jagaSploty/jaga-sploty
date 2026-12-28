@@ -1392,7 +1392,7 @@ window.loadReviews = async function() {
   window.addEventListener('load', chkAdm);
 
   const norm = (id) => {
-    const c = String(id || '').replace(/^#?(page-)?/, '').replace(/^admin-.+$/, 'admin').trim();
+    const c = String(id || '').replace(/^#?(page-)?/, '').trim();
     return document.getElementById('page-' + c) ? c : 'home';
   };
   const act = () => norm(document.querySelector('.page-view.active')?.id || 'home');
@@ -3216,7 +3216,8 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 })();
 
 // === PRZYWRÓCENIE KAFELKA WYLOGUJ + 2-STOPNIOWE COFANIE NA TELEFONIE W ADMINIE ===
-(function(){ if (window._jagaAdminMobileBackV34) return;
+(function(){
+  if (window._jagaAdminMobileBackV34) return;
   window._jagaAdminMobileBackV34 = true;
 
   const ensureLogoutCardInHub = () => {
@@ -3246,7 +3247,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     if (!fromPop && target !== 'hub') {
       try {
         if (!history.state || history.state.jagaAdmSub !== target) {
-          history.pushState({ jagaAdmSub: target }, '', '#admin-' + target);
+          history.pushState({ jagaAdmSub: target }, '', '#admin');
         }
       } catch (e) {}
     }
@@ -3262,7 +3263,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
     const admPage = document.getElementById('page-admin');
     const isAdmOpen = admPage && admPage.classList.contains('active');
-    if (false && isAdmOpen) {
+    if (isAdmOpen && window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') {
       e.stopImmediatePropagation();
       window.switchAdmTab('hub', true);
     }
@@ -3447,7 +3448,7 @@ window._jagaBuildAlbumData = function() {
   const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
   const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
-  const favTab = '👍 Ulubione';
+  const favTab = '\uD83D\uDC4D Ulubione';
   const baseSet = [...new Set([...(isAdm ? ['TEST'] : []), ...vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))];
   const albums = ['Ogólny', favTab, ...baseSet];
   if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
@@ -4422,7 +4423,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 
 // === AKTUALIZACJA WIDOKU: ZARZADZAJ KOLAZAMI (V43) ===
-(function(){ if (window._jagaCollageCleanViewV43) return;
+(function(){
+  if (window._jagaCollageCleanViewV43) return;
   window._jagaCollageCleanViewV43 = true;
 
   const toggleUploadFormVisibility = (hide) => {
@@ -4684,88 +4686,4 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       window._closeActiveInstantInput?.(true);
     }
   }, true);
-})();
-
-
-// === OSTATECZNY, CZYSTY ROUTER ADMINA I KOLAZY (BEZ LANCUCHOW) ===
-(function(){
-  const focusColBtn = () => setTimeout(() => {
-    const b = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
-    window._jagaKeepFocusBtn = b;
-    window.resetPhotosActionButtonsStyle?.(b);
-    if (b) { b.focus({ preventScroll: true }); const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'smooth' }); }
-  }, 60);
-
-  const origMgr = window.renderCustomAlbumsManager;
-  window.renderCustomAlbumsManager = function() {
-    if (typeof origMgr === 'function') origMgr();
-    if (!window._admCollageFolderOpen) return;
-    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(card => {
-      const grid = card.firstElementChild;
-      const imgs = grid ? Array.from(grid.querySelectorAll('img')) : [];
-      if (imgs.length === 3) {
-        grid.style.cssText = 'display:grid;grid-template-columns:50% 50%;grid-template-rows:78px 78px;gap:4px;margin-bottom:8px;overflow:hidden;border-radius:6px;';
-        imgs[0].style.cssText = 'grid-row:1/3;width:100%;height:160px;object-fit:cover;border-radius:6px;';
-        imgs[1].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
-        imgs[2].style.cssText = 'width:100%;height:78px;object-fit:cover;border-radius:6px;';
-      }
-    });
-  };
-
-  window.openCollageFolderView = function() {
-    const ok = Array.from(document.querySelectorAll('#admCustomAlbumsBox button')).some(b => /Zarządzaj Kolażami\s*\(([1-9]\d*)\)/.test(b.textContent || '')) || (window.allPhotos || []).some(p => String(p.album_name || '').includes(' / '));
-    if (!ok) return alert('Brak kolaży — zrób kolaż (użyj przycisku „Przenieś” przy wybranym zdjęciu, aby utworzyć nowy kolaż).');
-    if (window._admCollageFolderOpen) return;
-    window._admCollageFolderOpen = true;
-    window.renderCustomAlbumsManager();
-    if (location.hash !== '#admin-collages') history.pushState({ adm: 'collages' }, '', '#admin-collages');
-  };
-
-  window.closeCollageFolderView = function() {
-    if (!window._admCollageFolderOpen) return;
-    if (location.hash === '#admin-collages') { history.back(); return; }
-    window._admCollageFolderOpen = false;
-    window.renderCustomAlbumsManager();
-    focusColBtn();
-  };
-
-  const applyAdminHash = (e) => {
-    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
-    const h = location.hash || '';
-    if (!h.startsWith('#admin')) return;
-    if (e) e.stopImmediatePropagation();
-    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
-    window.syncActiveNavLink?.('admin');
-    if (h === '#admin-collages') {
-      if (window._currentAdmSubTab !== 'photos') window.switchAdmTab?.('photos', true);
-      window._admCollageFolderOpen = true;
-      window.renderCustomAlbumsManager();
-    } else if (h.startsWith('#admin-')) {
-      const sub = h.replace('#admin-', '');
-      const wasCol = !!window._admCollageFolderOpen;
-      window._admCollageFolderOpen = false;
-      window.switchAdmTab?.(sub, true);
-      if (wasCol && sub === 'photos') focusColBtn();
-    } else {
-      window._admCollageFolderOpen = false;
-      if (window._currentAdmSubTab !== 'hub') window.switchAdmTab?.('hub', true);
-    }
-  };
-  window.addEventListener('hashchange', applyAdminHash, true);
-  window.addEventListener('popstate', applyAdminHash, true);
-})();
-
-// === GWARANCJA WYSWIETLENIA ALBUMU PO ZALADOWANIU DANYCH ===
-(function(){
-  const forceDrawAlbum = () => {
-    if (typeof window.renderAlbum === 'function' && Array.isArray(window.allPhotos) && window.allPhotos.length > 0) {
-      window.renderAlbum();
-      window.renderAdminPhotos?.();
-      window.renderCustomAlbumsManager?.();
-    }
-  };
-  forceDrawAlbum();
-  setTimeout(forceDrawAlbum, 400);
-  setTimeout(forceDrawAlbum, 1200);
-  window.addEventListener('load', forceDrawAlbum);
 })();
