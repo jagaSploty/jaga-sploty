@@ -789,12 +789,12 @@
       btn.insertAdjacentHTML('beforeend', ' <span class="jaga-full-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + freshCnt + '</span>');
     }
   };
-  setInterval(updateFullOnlyPill, 700);
+  // removed-dup-v68
 
   const origRender68 = window.renderDesktopFullAnalytics;
   window.renderDesktopFullAnalytics = async function() {
     localStorage.setItem('jaga_full_seen_ts', String(Date.now()));
-    updateFullOnlyPill();
+    // removed-dup-v68
     await origRender68?.();
     const mount = document.getElementById('admDesktopAnalyticsMount');
     const tbl = mount?.querySelector('table');
@@ -886,7 +886,7 @@
 
     let pill = btn.querySelector('.jaga-full-pill');
     if (threatCnt <= 0) {
-      if (pill) pill.remove();
+      window._unreadFullThreatCount = 0; if (pill) pill.remove();
       return;
     }
     if (!pill) {
@@ -895,9 +895,10 @@
       pill.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;';
       btn.appendChild(pill);
     }
-    if (pill.textContent !== String(threatCnt)) pill.textContent = String(threatCnt);
+    window._unreadFullThreatCount = threatCnt; if (pill.textContent !== String(threatCnt)) pill.textContent = String(threatCnt);
   };
 
   setTimeout(syncThreatPill, 500);
   setInterval(syncThreatPill, 6000);
 })();
+

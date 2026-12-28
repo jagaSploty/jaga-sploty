@@ -3310,7 +3310,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
 // === SYGNAŁ O ODWIEDZINACH NA NOWYM KAFELKU STATYSTYKI (V40) ===
 (function(){
-  if (window._jagaStatsHubTileV40) return;
+  return;
   window._jagaStatsHubTileV40 = true;
 
   const syncNewStatsTileSignal = () => {
@@ -3894,7 +3894,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   const oMark = window.markVisitsAsSeen;
   window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
-  setInterval(syncPills, 350); setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400);
+  // replaced-by-or-logic-v85 setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400);
 
   const ses = { committed: false, lastLbl: '', lastTs: 0, tag: () => '[SES:' + Date.now() + ']' };
   const commitVisit = async () => {
@@ -5776,4 +5776,35 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(ensureDualBar, 120);
   liveGhSync();
   setInterval(liveGhSync, 5000);
+})();
+
+// === LOGIKA ALBO-ALBO DLA KAFELKA STATYSTYKI (HISTORIA LUB ANALITYKA - ZERO MIGANIA V85) ===
+(function(){
+  if (window._jagaOrStatsLogicV85) return;
+  window._jagaOrStatsLogicV85 = true;
+
+  const paintStablePill = (container, cls, cnt) => {
+    if (!container) return;
+    let p = container.querySelector('.' + cls);
+    if (cnt <= 0) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement('span');
+      p.className = cls;
+      p.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;';
+      container.appendChild(p);
+    }
+    if (p.textContent !== String(cnt)) p.textContent = String(cnt);
+  };
+
+  setInterval(() => {
+    const hCnt = Number(window._unreadVisitsCount || 0);
+    const aCnt = Number(window._unreadFullThreatCount || 0);
+    const totalOr = hCnt + aCnt;
+
+    paintStablePill(document.getElementById('jagaVisitorsSubTabBtn'), 'jaga-visit-pill', hCnt);
+    paintStablePill(document.getElementById('nav-admin'), 'jaga-nav-adm-pill', totalOr);
+    document.querySelectorAll('#admTab-hub button').forEach(b => {
+      if (/Statystyki/i.test(b.textContent || '')) paintStablePill(b.querySelector('strong') || b, 'jaga-hub-visit-pill', totalOr);
+    });
+  }, 400);
 })();
