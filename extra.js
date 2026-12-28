@@ -5267,13 +5267,13 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   const fetchRealCommitNum = async () => {
     try {
       const r = await fetch('https://github.com' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return localStorage.getItem('jaga_gh_cnt_v67') || '438';
+      if (!r.ok) return localStorage.getItem('jaga_gh_cnt_v69') || '441';
       const link = r.headers.get('Link') || '';
       const m = link.match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_cnt_v67') || '438');
-      localStorage.setItem('jaga_gh_cnt_v67', cnt);
+      const cnt = m ? m[1] : (localStorage.getItem('jaga_gh_cnt_v69') || '441');
+      localStorage.setItem('jaga_gh_cnt_v69', cnt);
       return cnt;
-    } catch (e) { return localStorage.getItem('jaga_gh_cnt_v67') || '438'; }
+    } catch (e) { return localStorage.getItem('jaga_gh_cnt_v69') || '441'; }
   };
 
   const syncInlineBar = async () => {
@@ -5345,4 +5345,5 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   });
 })();
+
 
