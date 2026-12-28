@@ -5104,3 +5104,37 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     } catch (e) {}
   };
 })();
+
+// === BEZPOSREDNI ZAPIS KAZDEJ PROBY VPN Z AWAIT DO SUPABASE (V62) ===
+(function(){
+  if (window._jagaVpnDirectSaveV62) return;
+  window._jagaVpnDirectSaveV62 = true;
+  let lastSavedVpnKey = '';
+
+  const checkAndRecordVpnNow = async () => {
+    if (typeof sb === 'undefined') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1400);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.success === false || !d.ip) return;
+      const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+      const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+      if (!isVpn) { lastSavedVpnKey = ''; return; }
+      const tag = d.ip + '@' + (location.hash || '#home');
+      if (tag === lastSavedVpnKey) return;
+      lastSavedVpnKey = tag;
+      await window.logVpnForensicsAlways?.(d, location.hash || '#home');
+    } catch (e) { clearTimeout(tid); }
+  };
+
+  setTimeout(checkAndRecordVpnNow, 300);
+  window.addEventListener('hashchange', checkAndRecordVpnNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAndRecordVpnNow(); });
+  window.addEventListener('focus', checkAndRecordVpnNow);
+})();

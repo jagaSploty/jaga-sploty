@@ -608,3 +608,44 @@
   const prevFn = window.renderDesktopFullAnalytics;
   window.renderDesktopFullAnalytics = async function() { await prevFn?.(); attachTopDock(); };
 })();
+
+// === NIEZAWODNE PRZYKLEJANIE GORNEGO DOCKA (SUWAK + NAGLOWKI) U SZCZYTU (V62) ===
+(function(){
+  if (window._jagaDesktopDockPinV62) return;
+  window._jagaDesktopDockPinV62 = true;
+
+  setInterval(() => {
+    const wrap = document.querySelector('.jaga-dsk-sticky-wrap');
+    if (!wrap) return;
+    if (!wrap.dataset.did) wrap.dataset.did = 'd_' + Math.random().toString(36).slice(2, 7);
+    const did = wrap.dataset.did;
+    let spacer = wrap.firstElementChild;
+    let dock = wrap.querySelector('.dsk-top-scroll')?.parentElement || document.querySelector('[data-dsk-dock="' + did + '"]');
+    if (!spacer || !dock) return;
+    dock.dataset.dskDock = did;
+
+    const tbl = wrap.querySelector('table');
+    const mirT = dock.querySelector('.dsk-head-mirror table');
+    const topIn = dock.querySelector('.dsk-top-inner');
+    if (tbl && mirT && topIn) {
+      mirT.style.width = tbl.offsetWidth + 'px';
+      topIn.style.width = tbl.scrollWidth + 'px';
+      const oThs = tbl.querySelectorAll('thead th'), mThs = mirT.querySelectorAll('thead th');
+      oThs.forEach((th, i) => { if (mThs[i]) { const w = th.getBoundingClientRect().width + 'px'; mThs[i].style.width = w; mThs[i].style.minWidth = w; mThs[i].style.maxWidth = w; } });
+    }
+
+    const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null;
+    const topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
+    const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || spacer.offsetHeight || 48;
+
+    if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 24) {
+      spacer.style.height = dh + 'px';
+      if (dock.parentElement !== document.body) document.body.appendChild(dock);
+      dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;background:#141110!important;border-bottom:1px solid #C59B48!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;z-index:2147483000!important;';
+    } else {
+      spacer.style.height = '0px';
+      if (dock.parentElement !== wrap) spacer.after(dock);
+      dock.style.cssText = 'position:static!important;width:100%!important;background:#141110!important;border-bottom:1px solid #C59B48!important;border-radius:10px 10px 0 0!important;z-index:950!important;box-shadow:none!important;';
+    }
+  }, 60);
+})();
