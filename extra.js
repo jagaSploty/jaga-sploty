@@ -4775,3 +4775,37 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     window.addEventListener('keydown', onKey);
   };
 })();
+
+// === PRZENIESIENIE PLAKIETKI VPN POD NAZWE KLIENTA + ANALIZA STREFY PL (V56) ===
+(function(){
+  if (window._jagaVpnBadgeUnderNameV56) return;
+  window._jagaVpnBadgeUnderNameV56 = true;
+
+  const isVpnDetected = (v) => {
+    if (!v) return false;
+    if (v.is_vpn) return true;
+    const c = String(v.country || '').trim();
+    const s = String(v.isp || '').toLowerCase();
+    const d = v.device_info || {};
+    const tz = String(d.tz || '');
+    const lg = String(d.lang || '').toLowerCase();
+    if (c && !/poland|polska/i.test(c) && (tz === 'Europe/Warsaw' || lg.startsWith('pl'))) return true;
+    if (/vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(s)) return true;
+    return false;
+  };
+
+  const prevRenderRow = window._renderVisitorRow;
+  if (typeof prevRenderRow === 'function') {
+    window._renderVisitorRow = function(v, isNew, idx) {
+      let html = prevRenderRow(v, isNew, idx);
+      html = html.replace(/<span[^>]*>\s*🛡️\s*VPN\s*<\/span>/g, '');
+      if (isVpnDetected(v)) {
+        const d = v.device_info || {};
+        const tzInfo = (d.tz === 'Europe/Warsaw' || String(d.lang || '').toLowerCase().startsWith('pl')) ? ' • PL' : '';
+        const vpnBadge = '<div style="margin-top:4px;"><span style="display:inline-block;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN' + tzInfo + '</span></div>';
+        html = html.replace(/(<\/span>(?:<span[^>]*🚫 BAN<\/span>)?)(<\/td>)/, '$1' + vpnBadge + '$2');
+      }
+      return html;
+    };
+  }
+})();
