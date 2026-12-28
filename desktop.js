@@ -1294,3 +1294,55 @@
     });
   };
 })();
+
+// === NAPRAWA LICZNIKA WIZYT (2x, 3x...) DLA SCALONYCH SESJI VPN W BAZIE I TABELI (V103) ===
+(function(){
+  if (window._jagaFixVpnVisitCountV103) return;
+  window._jagaFixVpnVisitCountV103 = true;
+
+  const calcRealVisits = (r) => {
+    const dbCnt = Number(r.visit_count || 1);
+    const ipSum = Object.values(r.device_info?.ip_counts || {}).reduce((s, n) => s + Number(n || 0), 0);
+    const devSum = Object.values(r.device_info?.dev_counts || {}).reduce((s, n) => s + Number(n || 0), 0);
+    const pages = Array.isArray(r.pages_visited) ? r.pages_visited : [];
+    const distinctBuckets = new Set();
+    pages.forEach(p => {
+      const m = String(p?.at || '').match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/);
+      if (m) distinctBuckets.add(m[1]);
+    });
+    return Math.max(dbCnt, ipSum, devSum, distinctBuckets.size || 1);
+  };
+
+  const origRpc103 = sb.rpc.bind(sb);
+  sb.rpc = async function(fn, params) {
+    const res = await origRpc103(fn, params);
+    if (fn === 'jaga_get_visitor_logs' && res && Array.isArray(res.data)) {
+      res.data.forEach(r => {
+        const realV = calcRealVisits(r);
+        if (realV > Number(r.visit_count || 1)) {
+          r.visit_count = realV;
+          if (r.id) sb.from('visitor_logs').update({ visit_count: realV }).eq('id', r.id).then(() => {});
+        }
+      });
+    }
+    return res;
+  };
+
+  const origRender103 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender103?.();
+    const tbl = document.querySelector('#admDesktopAnalyticsMount table');
+    const logs = window._lastDesktopLogsCache || [];
+    if (!tbl) return;
+    tbl.querySelectorAll('tbody tr').forEach((tr, idx) => {
+      const sumEl = tr.children[4]?.querySelector('summary');
+      if (!sumEl) return;
+      const m = sumEl.innerHTML.match(/Wizyt:\s*(\d+)x/);
+      const curV = m ? Number(m[1]) : 1;
+      const ipTxt = (tr.children[1]?.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const rec = logs.find(x => String(x.ip_address || '') === ipTxt) || logs[idx];
+      const realV = rec ? calcRealVisits(rec) : curV;
+      if (realV > curV) sumEl.innerHTML = sumEl.innerHTML.replace(/Wizyt:\s*\d+x/, 'Wizyt: ' + realV + 'x');
+    });
+  };
+})();
