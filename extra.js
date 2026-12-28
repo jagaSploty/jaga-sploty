@@ -6041,3 +6041,28 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(readGhCommits, 120000);
   setInterval(pollServer, 10000);
 })();
+
+// === WPINANIE RAMKI AKTUALIZACJA BEZPOSREDNIO W KONTENER KLIENCI AKTYWNI (V91) ===
+(function(){
+  if (window._jagaSameHostPillV91) return;
+  window._jagaSameHostPillV91 = true;
+
+  setInterval(() => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!live || !pill) return;
+    const host = live.parentElement;
+    if (!host) return;
+    host.style.display = 'inline-flex';
+    host.style.flexDirection = 'row';
+    host.style.flexWrap = 'wrap';
+    host.style.alignItems = 'center';
+    host.style.gap = '10px';
+    pill.style.position = 'static';
+    pill.style.margin = '0';
+    pill.style.transform = 'none';
+    if (pill.parentElement !== host || live.nextElementSibling !== pill) {
+      live.insertAdjacentElement('afterend', pill);
+    }
+  }, 150);
+})();
