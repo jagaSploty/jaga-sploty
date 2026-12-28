@@ -5458,3 +5458,44 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     await window.saveAdminReviewReply(id, field ? field.value : '');
   }, true);
 })();
+
+// === UNIWERSALNY ZAPIS ODPOWIEDZI ADMINA POD OPINIA (AUTO-KOLUMNA + DOWOLNY PRZYCISK - V76) ===
+(function(){
+  if (window._jagaAdminReplyUniversalV76) return;
+  window._jagaAdminReplyUniversalV76 = true;
+
+  const commitReviewReply = async (revId, txt) => {
+    if (typeof sb === 'undefined') return alert('Brak połączenia z bazą danych.');
+    const { data: sData } = await sb.auth.getSession();
+    if (!sData?.session) return alert('Zaloguj się ponownie jako Administrator.');
+
+    const { data: row } = await sb.from('reviews').select('*').eq('id', revId).maybeSingle();
+    const col = row && ('admin_reply' in row) ? 'admin_reply' : (row && ('reply' in row) ? 'reply' : (row && ('owner_reply' in row) ? 'owner_reply' : 'admin_reply'));
+    const payload = { [col]: txt || null };
+    if (row && ('replied_at' in row)) payload.replied_at = txt ? new Date().toISOString() : null;
+
+    const { error } = await sb.from('reviews').update(payload).eq('id', revId);
+    if (error) return alert('Błąd zapisu odpowiedzi w bazie (' + col + '): ' + error.message);
+
+    if (typeof window.loadReviews === 'function') await window.loadReviews();
+    alert(txt ? 'Odpowiedź administratora została zapisana!' : 'Odpowiedź administratora została usunięta.');
+  };
+
+  document.addEventListener('click', async function(e) {
+    const btn = e.target?.closest?.('button');
+    if (!btn) return;
+    const label = (btn.textContent || '').trim();
+    const oc = btn.getAttribute('onclick') || '';
+    const isReplyBtn = /zapisz odpowiedź|wyślij odpowiedź|dodaj odpowiedź|odpowiedz/i.test(label) || /reply/i.test(oc);
+    if (!isReplyBtn) return;
+
+    const card = btn.closest('[data-rev-id], [id*="rev"], [class*="review"], div[style*="border"]');
+    const field = btn.parentElement?.querySelector('textarea, input[type="text"]') || card?.querySelector('textarea[id*="reply" i], textarea');
+    const idMatch = (oc + ' ' + (field?.id || '') + ' ' + (card?.id || '') + ' ' + (card?.dataset?.revId || '')).match(/(\d+)/);
+    if (!idMatch || !field) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    await commitReviewReply(Number(idMatch[1]), field.value.trim());
+  }, true);
+})();
