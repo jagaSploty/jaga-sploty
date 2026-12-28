@@ -5811,7 +5811,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === LIVE STATUS AKTUALIZACJI Z WLASNEGO SERWERA (ZERO LIMITOW 403 + NATYCHMIASTOWY SYGNAL - V87) ===
 (function(){
-  if (window._jagaLiveServerVerV87) return;
+  return;
   window._jagaLiveServerVerV87 = true;
 
   const st = document.createElement('style');
@@ -5866,4 +5866,60 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setInterval(() => renderPill(baseNum, document.getElementById('jagaAdminGhVerPill')?.textContent.includes('NOWA')), 300);
   pollLiveDeploy();
   setInterval(pollLiveDeploy, 10000);
+})();
+
+// === RAMKA AKTUALIZACJI TYLKO NA LAPTOPIE + TWARDE ODSWIEZANIE + WSPOLNY LICZNIK (V88) ===
+(function(){
+  if (window._jagaLaptopVerV88) return;
+  window._jagaLaptopVerV88 = true;
+
+  const isPhoneDev = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
+  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
+
+  let latestSrvV = '';
+  const drawLaptopPill = (num, hasNew) => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    if (!live || !isAdm() || isPhoneDev()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let bar = document.getElementById('jagaAdminDualBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'jagaAdminDualBar'; live.parentNode.insertBefore(bar, live); bar.appendChild(live); }
+    else if (live.parentElement !== bar) bar.prepend(live);
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + num + '</strong></span>';
+      pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
+      bar.appendChild(pill);
+    } else {
+      const st = pill.querySelector('strong');
+      const txt = '#' + num + (hasNew ? ' (NOWA! Kliknij)' : '');
+      if (st && st.textContent !== txt) st.textContent = txt;
+      pill.style.borderColor = hasNew ? '#facc15' : '#22c55e';
+    }
+  };
+
+  let curNum = Math.max(460, Number(localStorage.getItem('jaga_ver_num_v88') || '460'));
+  const localV = getCurV();
+  if (localV && localV !== localStorage.getItem('jaga_ver_v_v88')) {
+    if (localStorage.getItem('jaga_ver_v_v88')) curNum++;
+    localStorage.setItem('jaga_ver_v_v88', localV);
+    localStorage.setItem('jaga_ver_num_v88', String(curNum));
+  }
+
+  const checkLiveDeploy = async () => {
+    if (isPhoneDev()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    drawLaptopPill(curNum, !!latestSrvV);
+    try {
+      const r = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const html = await r.text();
+      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      if (srvV && localV && srvV !== localV) { latestSrvV = srvV; drawLaptopPill(curNum + 1, true); }
+    } catch (e) {}
+  };
+
+  setInterval(() => drawLaptopPill(latestSrvV ? curNum + 1 : curNum, !!latestSrvV), 350);
+  checkLiveDeploy();
+  setInterval(checkLiveDeploy, 10000);
 })();
