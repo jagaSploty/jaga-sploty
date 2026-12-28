@@ -5419,3 +5419,42 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setTimeout(renderOnlyDigit, 500);
   setInterval(renderOnlyDigit, 30000);
 })();
+
+// === NIEZAWODNE DODAWANIE I EDYCJA ODPOWIEDZI ADMINA W OPINIACH (V75) ===
+(function(){
+  if (window._jagaAdminReviewReplyFixV75) return;
+  window._jagaAdminReviewReplyFixV75 = true;
+
+  window.saveAdminReviewReply = async function(revId, customText) {
+    if (typeof sb === 'undefined') return alert('Brak połączenia z bazą danych.');
+    const { data: sData } = await sb.auth.getSession();
+    if (!sData?.session) return alert('Sesja administratora wygasła. Zaloguj się ponownie.');
+
+    const box = document.getElementById('replyBox_' + revId) || document.querySelector('[data-rev-id="' + revId + '"]');
+    const inp = document.getElementById('replyInput_' + revId) || box?.querySelector('textarea, input[type="text"]');
+    const replyTxt = (typeof customText === 'string' ? customText : (inp?.value || '')).trim();
+
+    const { error } = await sb.from('reviews').update({ admin_reply: replyTxt || null }).eq('id', revId);
+    if (error) return alert('Błąd zapisu odpowiedzi: ' + error.message);
+
+    if (typeof window.loadReviews === 'function') await window.loadReviews();
+    alert(replyTxt ? 'Odpowiedź administratora została zapisana!' : 'Odpowiedź administratora została usunięta.');
+  };
+
+  window.saveAdminReply = window.saveAdminReviewReply;
+  window.submitAdminReply = window.saveAdminReviewReply;
+
+  document.addEventListener('click', async function(e) {
+    const btn = e.target?.closest?.('button');
+    if (!btn) return;
+    const oc = btn.getAttribute('onclick') || '';
+    const m = oc.match(/(?:saveAdminReply|submitAdminReply|saveReviewReply|replyReview)\s*\(\s*['"]?(\d+)['"]?/);
+    if (!m) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const id = Number(m[1]);
+    const wrap = btn.closest('div');
+    const field = wrap?.querySelector('textarea, input[type="text"]') || document.getElementById('replyInput_' + id);
+    await window.saveAdminReviewReply(id, field ? field.value : '');
+  }, true);
+})();
