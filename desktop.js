@@ -649,3 +649,69 @@
     }
   }, 60);
 })();
+
+// === SCALANIE DUPLIKATOW VPN W WIDOKU + IKONKA SWIEZYCH WPISOW + LIMIT BAZY (V63) ===
+(function(){
+  if (window._jagaDesktopMergeAndQuotaV63) return;
+  window._jagaDesktopMergeAndQuotaV63 = true;
+
+  const paintFullBtnBadge = () => {
+    const btn = document.getElementById('jagaDesktopAnalyticsBtn');
+    if (!btn) return;
+    btn.querySelectorAll('.jaga-full-pill').forEach(x => x.remove());
+    const cnt = Number(window._unreadVisitsCount || 0);
+    if (cnt > 0) {
+      btn.insertAdjacentHTML('beforeend', ' <span class="jaga-full-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>');
+    }
+  };
+  setInterval(paintFullBtnBadge, 600);
+
+  const origRender63 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender63?.();
+    const mount = document.getElementById('admDesktopAnalyticsMount');
+    const tbl = mount?.querySelector('table');
+    if (!mount || !tbl) return;
+
+    const logs = window._lastDesktopLogsCache || [];
+    const approxBytes = new Blob([JSON.stringify(logs)]).size;
+    const approxMb = (approxBytes / (1024 * 1024)).toFixed(2);
+    const pct = Math.min(100, ((approxBytes / (500 * 1024 * 1024)) * 100)).toFixed(3);
+
+    if (!document.getElementById('jagaDbQuotaBar')) {
+      mount.insertAdjacentHTML('afterbegin',
+        '<div id="jagaDbQuotaBar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#1e1916;border:1px solid rgba(197,155,72,0.45);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#C8BFB6;">' +
+          '<div>💾 <strong>Pojemność bazy danych (Supabase):</strong> zajęte ok. <span style="color:#facc15;font-weight:700;">' + approxMb + ' MB / 500 MB</span> (' + pct + '% • ' + logs.length + ' unikalnych profili)</div>' +
+          '<button type="button" id="btnPurgeOldLogs" style="background:transparent;border:1px solid #C59B48;color:#C59B48;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">🧹 Wyczyść wpisy starsze niż 60 dni</button>' +
+        '</div>'
+      );
+      document.getElementById('btnPurgeOldLogs').onclick = async () => {
+        if (!confirm('Usunąć archiwalne wpisy odwiedzin starsze niż 60 dni (z zachowaniem zbanowanych)?')) return;
+        const cut = new Date(Date.now() - 60 * 86400 * 1000).toISOString();
+        const oldIds = logs.filter(x => x.last_seen && x.last_seen < cut).map(x => x.id);
+        for (const id of oldIds) await sb.rpc('jaga_delete_visitor_log', { p_id: id });
+        alert('Wyczyszczono archiwalne wpisy: ' + oldIds.length);
+        window.renderDesktopFullAnalytics();
+      };
+    }
+
+    const seenCid = new Map();
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const ipTxt = (tr.children[3]?.innerText || '').split('\n')[0].trim();
+      const rec = logs.find(x => String(x.ip_address || x.client_id || '') === ipTxt);
+      const cid = rec?.client_id || '';
+      if (!cid) return;
+      if (!seenCid.has(cid)) {
+        seenCid.set(cid, tr);
+      } else {
+        const masterTr = seenCid.get(cid);
+        const mBox = masterTr.querySelector('.td-vpn-forensics div[style*="max-height"]');
+        if (mBox && ipTxt && !mBox.innerHTML.includes(ipTxt)) {
+          mBox.insertAdjacentHTML('beforeend', '<div style="padding:2px 0;color:#fca5a5;border-top:1px dashed rgba(255,255,255,0.12);">• Kolejny adres VPN tego samego urządzenia: <strong>' + ipTxt + '</strong></div>');
+        }
+        tr.remove();
+      }
+    });
+    tbl.querySelectorAll('tbody tr').forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
+  };
+})();
