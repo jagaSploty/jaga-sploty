@@ -174,6 +174,15 @@
       return { isVpn: reasons.length > 0, reason: reasons.join(' • ') };
     };
     let vpnTotalCnt = 0;
+    const cidRealMap = new Map();
+    all.forEach(x => {
+      if (!x.client_id) return;
+      const vi = evalVpn(x);
+      const prev = cidRealMap.get(x.client_id) || { name: '', ip: '', city: '' };
+      if (x.client_name && !prev.name) prev.name = x.client_name;
+      if (!vi.isVpn && x.ip_address && !prev.ip) { prev.ip = x.ip_address; prev.city = x.city || ''; }
+      cidRealMap.set(x.client_id, prev);
+    });
 
     all.forEach(v => {
       const vc = Math.max(1, Number(v.visit_count || 1));
@@ -217,12 +226,16 @@
       const sec = Number(v.active_seconds || 0);
       const tStr = sec < 60 ? (sec + ' sek.') : (Math.round(sec / 60) + ' min');
       const vInfo = evalVpn(v);
+      const matched = v.client_id ? cidRealMap.get(v.client_id) : null;
+      const matchTxt = (vInfo.isVpn && matched && (matched.name || matched.ip))
+        ? ('<br><span style="color:#4ade80;font-weight:700;">👤 Powiązany klient: ' + escHtml(matched.name || 'Gość') + (matched.ip ? (' • IP bez VPN: ' + escHtml(matched.ip) + (matched.city ? ' (' + escHtml(matched.city) + ')' : '')) : '') + '</span>')
+        : '';
       if (vInfo.isVpn) vpnTotalCnt++;
       const vpnTag = vInfo.isVpn ? '<span style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;margin-left:5px;">🛡️ VPN/Proxy</span>' : '';
       const lpNum = i + 1;
 
       const ipCell = '<details style="cursor:pointer;"><summary style="color:#facc15;font-family:monospace;font-weight:700;">' + escHtml(v.ip_address || '-') + vpnTag + '</summary>' +
-        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + (vInfo.isVpn ? ('<br><span style="color:#fca5a5;font-weight:700;">🛡️ Wykryto VPN: ' + escHtml(vInfo.reason) + '</span>') : '') + '</div></details>';
+        '<div style="margin-top:4px;color:#bbb;font-size:11px;">Operator: ' + escHtml(v.isp || 'Nieznany') + '<br>ASN: ' + escHtml(v.asn || '-') + (vInfo.isVpn ? ('<br><span style="color:#fca5a5;font-weight:700;">🛡️ Wykryto VPN: ' + escHtml(vInfo.reason) + '</span>') : '') + matchTxt + '</div></details>';
 
       const gCmp = compareGeoLocation(v.city, v.region, v.postal_code);
       const geoBadge = gCmp.mismatch
@@ -451,4 +464,5 @@
   document.addEventListener('pointerdown', handleBackAction, true);
   document.addEventListener('click', handleBackAction, true);
 })();
+
 
