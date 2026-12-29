@@ -331,7 +331,7 @@ if (sb) startApp();
 
 
 
-// === FIX POWROTU NA PRZYCISK OPIS I KOLAZE (CLOUD V111) ===
+// === FIX ZAMYKANIA RAMKI Z KLAWIATURA I POWROTU NA PRZYCISK (CLOUD V112) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
@@ -361,9 +361,14 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     const latest = String(inp.value ?? liveText).trim();
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
     inp.blur(); ov.remove();
-    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 100);
+    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 90);
   };
-  const onVp = () => { const h = window.visualViewport?.height || 0; if (h < startH - 80) kbdOpened = true; else if (kbdOpened && h >= startH - 40) finish(true); };
+  window._closeInstantFromPop = () => finish(false);
+  const onVp = () => {
+    const h = window.visualViewport?.height || 0;
+    if (h < startH - 80) kbdOpened = true;
+    else if (kbdOpened && h >= startH - 40) finish(false);
+  };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
   frm.addEventListener('submit', e => { e.preventDefault(); finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
