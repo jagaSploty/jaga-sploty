@@ -165,12 +165,11 @@
     const logs = window._lastDesktopLogsCache || [], bSet = window._bannedSet || new Set();
     const byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-      const ipCell = tr.children[1], repCell = tr.children[5];
-      if (!ipCell) return;
-      const ipRaw = (ipCell.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const ipCell = tr.children[1], repCell = tr.children[5]; if (!ipCell || !repCell || tr.dataset.jagaRowDone === '1') return; tr.dataset.jagaRowDone = '1';
+      const ipRaw = (ipCell.textContent || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
       const rec = byIp.get(ipRaw) || {};
       if ((!ipRaw || ipRaw === '-') && (!rec.pages_visited || !rec.pages_visited.length) && (!rec.actions || !rec.actions.length)) { tr.remove(); return; }
-      const rawName = (rec.client_name || (ipCell.innerText.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim();
+      const rawName = (rec.client_name || (ipCell.textContent.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim();
       const dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '';
       const src = rec.source_tag || rec.device_info?.source || '';
       if ((dispName || (src && src !== 'Bezpośrednie')) && !ipCell.querySelector('.jaga-inline-client')) {
@@ -203,18 +202,16 @@
   const paintOnce = () => {
     const mount = document.getElementById('admDesktopAnalyticsMount');
     const tbody = mount?.querySelector('table tbody');
-    if (!mount || !tbody || tbody.dataset.jagaCleanDone === '1') return;
-    tbody.dataset.jagaCleanDone = '1';
+    if (!mount || !tbody) return;
     document.querySelectorAll('th.th-vpn-forensics').forEach(th => { th.innerHTML = '🚨 Alarm'; th.style.color = '#fca5a5'; });
     const logs = window._lastDesktopLogsCache || [], bSet = window._bannedSet || new Set();
     const byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-      const ipCell = tr.children[1], repCell = tr.children[5];
-      if (!ipCell) return;
-      const ipRaw = (ipCell.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const ipCell = tr.children[1], repCell = tr.children[5]; if (!ipCell || !repCell || tr.dataset.jagaRowDone === '1') return; tr.dataset.jagaRowDone = '1';
+      const ipRaw = (ipCell.textContent || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
       const rec = byIp.get(ipRaw) || {};
       if ((!ipRaw || ipRaw === '-') && (!rec.pages_visited || !rec.pages_visited.length) && (!rec.actions || !rec.actions.length)) { tr.remove(); return; }
-      const rawName = (rec.client_name || (ipCell.innerText.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim();
+      const rawName = (rec.client_name || (ipCell.textContent.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim();
       const dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '';
       const src = rec.source_tag || rec.device_info?.source || '';
       if ((dispName || (src && src !== 'Bezpośrednie')) && !ipCell.querySelector('.jaga-inline-client')) {
@@ -237,4 +234,5 @@
   };
   new MutationObserver(paintOnce).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
 
