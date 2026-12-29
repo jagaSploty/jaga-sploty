@@ -331,7 +331,7 @@ if (sb) startApp();
 
 
 
-// === FIX ZAMYKANIA RAMKI RAZEM Z KLAWIATURA (ANULUJ) + POWROT NA KOLAZ (CLOUD V116) ===
+// === FIX ZAMYKANIA RAMKI RAZEM Z KLAWIATURA ZA KAZDYM RAZEM (CLOUD V117) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
@@ -362,27 +362,34 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     window._lockTopScroll?.(1600);
     const latest = String(inp.value ?? liveText).trim();
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
+    window.removeEventListener('resize', onVp);
     inp.blur(); ov.remove();
     setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 90);
   };
   window._closeInstantFromPop = () => finish(false);
 
-  // Wykrycie schowania klawiatury na Androidzie -> natychmiastowe Anuluj razem ze schowaniem klawiatury
-  let startVpH = window.visualViewport ? window.visualViewport.height : window.innerHeight, kbdWasOpen = false;
+  let maxH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0), kbdOpened = false;
   const onVp = () => {
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (h < startVpH - 65) kbdWasOpen = true;
-    else if (kbdWasOpen && h >= startVpH - 35 && !saveClicked) finish(false);
+    if (h > maxH) maxH = h;
+    if (h < maxH - 45) kbdOpened = true;
+    else if (kbdOpened && h >= maxH - 25 && !saveClicked) finish(false);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
+  window.addEventListener('resize', onVp);
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
-  inp.addEventListener('blur', () => { setTimeout(() => { if (!done && !saveClicked) finish(false); }, 110); });
+
+  inp.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (!done && !saveClicked && document.activeElement?.id !== 'jagaInstantSubmit') finish(false);
+    }, 220);
+  });
   inp.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    else if (e.key === 'Escape' || e.key === 'Back' || e.key === 'BrowserBack' || e.keyCode === 4) { e.preventDefault(); finish(false); }
   });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); finish(false); } });
   inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
