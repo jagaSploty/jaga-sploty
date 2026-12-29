@@ -978,7 +978,7 @@
     });
     Array.from(tbl.querySelectorAll('tbody tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' ▼'; });
   };
-  setInterval(cleanDuplicates, 500);
+  
 })();
 
 // === TRWALE SCALANIE DUPLIKATOW W BAZIE SUPABASE + PRZED RENDEROWANIEM TABELI (V98) ===
@@ -1392,4 +1392,5 @@
     });
   };
 })();
+
 

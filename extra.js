@@ -5718,7 +5718,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === ZAPIS WEJSCIA W KONTAKT (ROWNIEZ Z VPN) + SCALANIE WEJSC VPN W HISTORII (V104) ===
 (function(){
-  if (window._jagaHistoryMergeVpnV104) return;
+  return;
   window._jagaHistoryMergeVpnV104 = true;
 
   const logContactEnterNow = async (rawHash) => {
@@ -5772,7 +5772,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === JEDYNY, NATYCHMIASTOWY MODUL VPN (0-400ms BLOKADA + NATYCHMIASTOWY ZAPIS - V105) ===
 (function(){
-  if (window._jagaSingleVpnEngineV105) return;
+  return;
   window._jagaSingleVpnEngineV105 = true;
   let busy = false, lastSavedIp = '';
 
@@ -5827,3 +5827,4 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('focus', () => runInstantVpnCheck(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) runInstantVpnCheck(false); });
 })();
+
