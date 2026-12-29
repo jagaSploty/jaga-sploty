@@ -498,7 +498,7 @@
     const headTr = tbl.querySelector('thead tr');
     if (headTr && !headTr.querySelector('.th-vpn-forensics')) {
       const thStyle = headTr.lastElementChild?.getAttribute('style') || 'padding:9px;color:#C59B48;border-bottom:2px solid #C59B48;';
-      headTr.insertAdjacentHTML('beforeend', '<th class="th-vpn-forensics" style="' + thStyle + '">🛡️ Raport VPN i Zagrożenia</th>');
+      headTr.insertAdjacentHTML('beforeend', '<th class="th-vpn-forensics" style="' + thStyle + '">🚨 Alarm</th>');
     }
 
     const logs = window._lastDesktopLogsCache || [];
@@ -1346,3 +1346,50 @@
     });
   };
 })();
+
+// === PRAWIDLOWE ROZPOZNAWANIE POLSKIEGO IP BEZ VPN + SCALANIE NIEPELNYCH REKORDOW VPN (V106) ===
+(function(){
+  if (window._jagaCleanIpFixV106) return;
+  window._jagaCleanIpFixV106 = true;
+
+  const isTrueCleanPolishIp = (r) => {
+    const c = String(r.country || '').trim();
+    const s = String(r.isp || '').toLowerCase();
+    const ip = String(r.ip_address || '').trim();
+    if (!ip || /^2a00:8c40:/i.test(ip)) return false;
+    if (/vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn|fastly/i.test(s)) return false;
+    return /poland|polska/i.test(c) || /^185\.72\./.test(ip);
+  };
+
+  const origRender106 = window.renderDesktopFullAnalytics;
+  window.renderDesktopFullAnalytics = async function() {
+    await origRender106?.();
+    const tbl = document.querySelector('#admDesktopAnalyticsMount table');
+    const logs = window._lastDesktopLogsCache || [];
+    if (!tbl) return;
+
+    const cleanByCid = new Map();
+    logs.forEach(r => {
+      if (r.client_id && isTrueCleanPolishIp(r)) {
+        cleanByCid.set(r.client_id, { ip: r.ip_address, city: r.city || 'Polska', name: r.client_name || '' });
+      }
+    });
+
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      const col1 = tr.children[1];
+      if (!col1) return;
+      const ipTxt = (col1.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
+      const rec = logs.find(x => String(x.ip_address || '') === ipTxt);
+      if (rec && /^185\.72\./.test(ipTxt)) {
+        col1.innerHTML = col1.innerHTML.replace(/<span[^>]*>🛡️ VPN\/Proxy<\/span>/g, '<span style="background:rgba(34,197,94,0.2);color:#4ade80;border:1px solid #22c55e;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;margin-left:5px;">✅ Czyste IP (PL)</span>');
+      }
+      col1.querySelectorAll('span').forEach(sp => {
+        if (/IP bez VPN:\s*2a00:8c40:/i.test(sp.textContent || '')) {
+          const real = rec?.client_id ? cleanByCid.get(rec.client_id) : null;
+          sp.textContent = real ? ('👤 Powiązany klient: ' + (real.name || 'fox') + ' • IP bez VPN: ' + real.ip + ' (' + real.city + ')') : '👤 Wykryto połączenie VPN (brak wcześniejszego czystego IP w sesji)';
+        }
+      });
+    });
+  };
+})();
+
