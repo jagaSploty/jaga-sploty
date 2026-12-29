@@ -134,6 +134,27 @@
   window.markAnalyticsAsSeen = function() { localStorage.setItem('jaga_ana_ack_ts', String(Date.now())); document.getElementById('jagaAnaAckBar')?.remove(); };
   const stripTech = (s) => String(s || '').replace(/\s*\[pid:[^\]]*\]/gi, '').replace(/\s*\[SES:[^\]]*\]/gi, '').replace(/\b\d{6,}[a-z0-9_-]*\.(jpg|jpeg|png|webp|gif)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
 
+    const enrichedIps = new Set();
+  const autoEnrichMissingGeo = async () => {
+    const db = await waitSb(); if (!db) return;
+    const logs = window._lastDesktopLogsCache || [];
+    const missing = logs.filter(v => v && v.ip_address && (!v.country || v.country === '-' || !v.city || v.city === '-' || v.city === 'Nieznane') && !enrichedIps.has(v.ip_address)).slice(0, 5);
+    if (!missing.length) return;
+    for (const v of missing) {
+      enrichedIps.add(v.ip_address);
+      try {
+        const r = await fetch('https://ipwho.is' + encodeURIComponent(v.ip_address), { cache: 'no-store' });
+        const d = r.ok ? await r.json() : null;
+        if (d && d.success !== false && d.country) {
+          const c = d.connection || {};
+          await db.rpc('jaga_enrich_visitor_geo', { p_ip: v.ip_address, p_country: d.country || '', p_city: d.city || '', p_region: d.region || '', p_postal: d.postal || '', p_isp: c.isp || c.org || '', p_asn: c.asn ? ('AS' + c.asn) : '' });
+          v.country = d.country; v.city = d.city || v.city; v.isp = c.isp || v.isp;
+        }
+      } catch (e) {}
+    }
+    if (document.getElementById('admVisitorsMount')?.style.display !== 'none') window.renderVisitorsHistoryTab?.();
+    if (document.getElementById('admDesktopAnalyticsMount')?.style.display !== 'none') window.renderDesktopFullAnalytics?.();
+  };
   let obs = null;
   const runUI = () => {
     if (obs) obs.disconnect();
@@ -144,7 +165,7 @@
         waitSb().then(db => db && db.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle().then(({ data }) => { if (data?.promo_badge && document.getElementById('admPromoBadgeInp')) document.getElementById('admPromoBadgeInp').value = data.promo_badge; }));
       }
       document.querySelectorAll('#admVisitorsMount .jaga-body-table tbody td:nth-child(6)').forEach(td => { if (td.dataset.jagaClean500 === '1') return; td.dataset.jagaClean500 = '1'; const next = stripTech(td.innerHTML); if (next !== td.innerHTML) td.innerHTML = next; });
-      const aMount = document.getElementById('admDesktopAnalyticsMount'), tbody = aMount?.querySelector('table tbody');
+      if (window._lastDesktopLogsCache?.length) autoEnrichMissingGeo(); const aMount = document.getElementById('admDesktopAnalyticsMount'), tbody = aMount?.querySelector('table tbody');
       if (aMount && tbody) {
         if (!document.getElementById('jagaAnaAckBar')) {
           const ackA = Number(localStorage.getItem('jaga_ana_ack_ts') || '0'), freshA = (window._lastDesktopLogsCache || []).filter(v => new Date(v.last_seen || 0).getTime() > ackA), hdr = aMount.querySelector('h4')?.parentElement;
@@ -174,6 +195,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 
