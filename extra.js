@@ -5560,9 +5560,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
       pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
       pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
-      pill.onclick = () => location.replace(location.origin + '/?upd=' + (srvNewV || Date.now()) + (location.hash || '#home'));
-      const p = live.parentElement; if (p) { if (getComputedStyle(p).position === 'static') p.style.position = 'relative'; if (pill.parentElement !== p) p.appendChild(pill); const pr = p.getBoundingClientRect(), lr = live.getBoundingClientRect(); if (lr.width > 0) { pill.style.cssText = 'position:absolute!important;top:' + Math.round(lr.top - pr.top) + 'px!important;left:' + Math.round(lr.right - pr.left + 10) + 'px!important;height:' + Math.round(lr.height) + 'px!important;margin:0!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;gap:8px!important;background:rgba(21,128,61,0.22)!important;border:1px solid #22c55e!important;color:#4ade80!important;padding:0 14px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;cursor:pointer!important;white-space:nowrap!important;z-index:1200!important;'; } }
-    }
+      pill.onclick = () => location.replace(location.origin + '/?upd=' + (srvNewV || Date.now()) + (location.hash || '#home')); } if (pill.parentElement !== document.body) document.body.appendChild(pill); const lr = live.getBoundingClientRect(), onHome = !location.hash || location.hash === '#home'; if (onHome && lr.width > 0 && lr.height > 0 && lr.bottom > 0) { pill.style.cssText = 'position:fixed!important;top:' + Math.round(lr.top) + 'px!important;left:' + Math.round(lr.right + 10) + 'px!important;height:' + Math.round(lr.height) + 'px!important;margin:0!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;gap:8px!important;background:rgba(21,128,61,0.22)!important;border:1px solid #22c55e!important;color:#4ade80!important;padding:0 14px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;cursor:pointer!important;white-space:nowrap!important;z-index:1200!important;'; } else { pill.style.display = 'none'; }
     const dNum = srvNewV ? (num + 1) : num;
     const txt = '#' + dNum + (srvNewV ? ' (NOWA! Kliknij)' : '');
     const st = pill.querySelector('strong');
@@ -5599,5 +5597,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
+
 
 
