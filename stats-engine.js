@@ -290,68 +290,66 @@ Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]
 
 
 
+
 (function(){
+  const st = document.createElement('style');
+  st.textContent = '.jaga-act-box{max-height:145px;overflow-y:auto;margin-top:5px;padding:6px 8px;background:rgba(0,0,0,0.35);border-radius:6px;font-size:12px;line-height:1.45;} .jaga-top-scrollbar{display:block!important;overflow-x:auto!important;height:16px!important;}';
+  document.head.appendChild(st);
   const fmtD = (iso) => {
     if (!iso) return '-';
-    const d = new Date(iso);
-    if (isNaN(d)) return String(iso);
+    const d = new Date(iso); if (isNaN(d)) return String(iso);
     const p = n => String(n).padStart(2, '0');
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' - ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds());
   };
-  const fixNewBox = () => {
-    const mount = document.getElementById('admVisitorsMount');
-    if (!mount) return;
-    const h4 = Array.from(mount.querySelectorAll('h4')).find(x => x.textContent.includes('Nowe i ponowne odwiedziny'));
-    const box = h4?.closest('div[style*="border-radius:12px"]');
-    const tbody = box?.querySelector('.jaga-body-table tbody');
-    if (!tbody) return;
-    const trs = Array.from(tbody.querySelectorAll('tr'));
-    if (trs.length > 0 && trs.every(tr => tr.style.display === 'none' || tr.offsetHeight === 0)) {
-      trs.forEach(tr => { tr.style.display = ''; });
-    }
-    if (trs.length === 0) {
-      const logs = (window._lastDesktopLogsCache || []).filter(v => !v.hidden_in_history);
-      const ack = Number(localStorage.getItem('jaga_hist_ack_ts') || '0');
-      const fresh = logs.filter(v => new Date(v.last_seen || 0).getTime() > ack);
-      if (fresh.length) {
-        tbody.innerHTML = fresh.map((v, i) => {
-          const acts = Array.isArray(v.actions) ? v.actions.map(a => a.txt || a).join(' • ') : '-';
-          const src = v.source_tag || v.device_info?.source || '';
-          const badges = (v.is_vpn ? '<span style="background:#7f1d1d;color:#fca5a5;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">🛡️ VPN</span> ' : '') + (src && src !== 'Bezpośrednie' ? '<span style="background:#1e3a8a;color:#bfdbfe;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">📘 ' + src + '</span>' : '');
-          return '<tr style="border-bottom:1px solid rgba(197,155,72,0.2);">' +
-            '<td style="padding:8px;">' + (i + 1) + '</td>' +
-            '<td style="padding:8px;"><strong style="color:#4ade80;">' + (v.client_name || 'Gość') + '</strong><div>' + badges + '</div></td>' +
-            '<td style="padding:8px;white-space:nowrap;">' + fmtD(v.last_seen) + '</td>' +
-            '<td style="padding:8px;">' + (v.country || '-') + '</td>' +
-            '<td style="padding:8px;">' + (v.city || '-') + '</td>' +
-            '<td style="padding:8px;font-size:12px;">' + acts + '</td>' +
-            '<td style="padding:8px;">-</td>' +
-            '<td style="padding:8px;">' + (v.contact_clicks ? '📞 ' + v.contact_clicks + '×' : '-') + '</td>' +
-            '<td style="padding:8px;font-family:monospace;font-size:11px;">' + (v.ip_address || v.client_id || '-') + '</td></tr>';
-        }).join('');
+  const stripTech = (s) => String(s || '').replace(/\s*\[pid:[^\]]*\]/gi, '').replace(/\s*\[SES:[^\]]*\]/gi, '').replace(/\b\d{6,}[a-z0-9_-]*\.(jpg|jpeg|png|webp|gif)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const wrapCollapse = (td) => {
+    if (!td || td.dataset.jagaCollapsed === '1') return;
+    td.dataset.jagaCollapsed = '1';
+    const clean = stripTech(td.innerHTML);
+    const items = clean.split(/\s*•\s*|<br\s*\/?>/i).map(x => x.trim()).filter(Boolean);
+    if (items.length <= 1) { td.innerHTML = clean || '-'; return; }
+    td.innerHTML = '<details><summary style="cursor:pointer;color:#facc15;font-weight:700;font-size:12px;user-select:none;">📋 Aktywności (' + items.length + ') – rozwiń</summary><div class="jaga-act-box">' + items.map(x => '<div style="padding:2px 0;border-bottom:1px dashed rgba(197,155,72,0.2);">• ' + x + '</div>').join('') + '</div></details>';
+  };
+  window.markAnalyticsAsSeen = function() {
+    localStorage.setItem('jaga_ana_ack_ts', String(Date.now()));
+    document.querySelectorAll('#admDesktopAnalyticsMount tr.jaga-ana-new').forEach(tr => tr.classList.remove('jaga-ana-new'));
+    const b = document.getElementById('jagaAnaAckBar'); if (b) b.remove();
+  };
+  setInterval(() => {
+    const hMount = document.getElementById('admVisitorsMount');
+    if (hMount) {
+      hMount.querySelectorAll('.jaga-sticky-table-wrap').forEach(w => {
+        const tb = w.querySelector('.jaga-top-scrollbar'), ti = w.querySelector('.jaga-top-scrollbar-inner'), sc = w.querySelector('.jaga-table-scroller'), bt = w.querySelector('.jaga-body-table'), mt = w.querySelector('.jaga-mirror-table');
+        if (!tb || !ti || !sc || !bt) return;
+        const wid = Math.max(bt.scrollWidth, 1180);
+        ti.style.width = wid + 'px'; if (mt) mt.style.width = wid + 'px';
+        if (!tb.dataset.synced) { tb.dataset.synced = '1'; tb.onscroll = () => { sc.scrollLeft = tb.scrollLeft; const hm = w.querySelector('.jaga-head-mirror'); if (hm) hm.scrollLeft = tb.scrollLeft; }; sc.onscroll = () => { tb.scrollLeft = sc.scrollLeft; const hm = w.querySelector('.jaga-head-mirror'); if (hm) hm.scrollLeft = sc.scrollLeft; }; }
+      });
+      hMount.querySelectorAll('.jaga-body-table tbody tr').forEach(tr => { if (tr.children.length >= 9) wrapCollapse(tr.children[5]); });
+      const h4 = Array.from(hMount.querySelectorAll('h4')).find(x => x.textContent.includes('Nowe i ponowne odwiedziny'));
+      const box = h4?.closest('div[style*="border-radius:12px"]'), tbody = box?.querySelector('.jaga-body-table tbody');
+      if (tbody && tbody.querySelectorAll('tr').length === 0) {
+        const ack = Number(localStorage.getItem('jaga_hist_ack_ts') || '0');
+        const fresh = (window._lastDesktopLogsCache || []).filter(v => !v.hidden_in_history && new Date(v.last_seen || 0).getTime() > ack);
+        if (fresh.length) {
+          tbody.innerHTML = fresh.map((v, i) => {
+            const acts = Array.isArray(v.actions) ? v.actions.map(a => stripTech(a.txt || a)).filter(Boolean) : [];
+            const actCell = acts.length ? '<details><summary style="cursor:pointer;color:#facc15;font-weight:700;font-size:12px;">📋 Aktywności (' + acts.length + ') – rozwiń</summary><div class="jaga-act-box">' + acts.map(x => '<div>• ' + x + '</div>').join('') + '</div></details>' : '-';
+            const src = v.source_tag || v.device_info?.source || '';
+            const bdg = (v.is_vpn ? '<span style="background:#7f1d1d;color:#fca5a5;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">🛡️ VPN</span> ' : '') + (src && src !== 'Bezpośrednie' ? '<span style="background:#1e3a8a;color:#bfdbfe;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">📘 ' + src + '</span>' : '');
+            return '<tr style="border-bottom:1px solid rgba(197,155,72,0.2);"><td style="padding:8px;">' + (i + 1) + '</td><td style="padding:8px;"><strong style="color:#4ade80;">' + (v.client_name || 'Gość') + '</strong><div>' + bdg + '</div></td><td style="padding:8px;white-space:nowrap;">' + fmtD(v.last_seen) + '</td><td style="padding:8px;">' + (v.country || '-') + '</td><td style="padding:8px;">' + (v.city || '-') + '</td><td style="padding:8px;">' + actCell + '</td><td style="padding:8px;">-</td><td style="padding:8px;">' + (v.contact_clicks ? '📞 ' + v.contact_clicks + '×' : '-') + '</td><td style="padding:8px;font-family:monospace;font-size:11px;">' + (v.ip_address || v.client_id || '-') + '</td></tr>';
+          }).join('');
+        }
       }
     }
-  };
-  setInterval(fixNewBox, 700);
-})();
-
-(function(){
-  const stripTech = (s) => String(s || '')
-    .replace(/\s*\[pid:[^\]]*\]/gi, '')
-    .replace(/\s*\[SES:[^\]]*\]/gi, '')
-    .replace(/\b\d{6,}[a-z0-9_-]*\.(jpg|jpeg|png|webp|gif)\b/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  const cleanHistoryCells = () => {
-    const mount = document.getElementById('admVisitorsMount');
-    if (!mount) return;
-    mount.querySelectorAll('.jaga-body-table tbody td:nth-child(6)').forEach(td => {
-      if (td.dataset.jagaTxtCleaned === '1') return;
-      const orig = td.innerHTML;
-      const next = stripTech(orig);
-      if (next !== orig) td.innerHTML = next;
-      td.dataset.jagaTxtCleaned = '1';
-    });
-  };
-  setInterval(cleanHistoryCells, 600);
+    const aMount = document.getElementById('admDesktopAnalyticsMount');
+    if (aMount && !document.getElementById('jagaAnaAckBar')) {
+      const ackA = Number(localStorage.getItem('jaga_ana_ack_ts') || '0');
+      const freshA = (window._lastDesktopLogsCache || []).filter(v => new Date(v.last_seen || 0).getTime() > ackA);
+      if (freshA.length) {
+        const hdr = aMount.querySelector('h4')?.parentElement;
+        if (hdr) hdr.insertAdjacentHTML('afterend', '<div id="jagaAnaAckBar" style="background:rgba(250,204,21,0.12);border:1px solid #facc15;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="color:#facc15;font-weight:700;font-size:13px;">🆕 Nowe wpisy w Analizie od ostatniego potwierdzenia: ' + freshA.length + '</span><button type="button" onclick="markAnalyticsAsSeen()" class="btn-card btn-card-gold" style="padding:6px 12px;font-size:12px;cursor:pointer;">✅ Zapoznałem się (Analiza)</button></div>');
+      }
+    }
+  }, 500);
 })();
