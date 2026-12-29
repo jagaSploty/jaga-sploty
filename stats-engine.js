@@ -107,6 +107,10 @@
     else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) window.sendIngestEvent('contact_click', { action: '📞 Kontakt z Adminem (E-mail)', page: 'Kontakt' });
     else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) window.sendIngestEvent('contact_click', { action: '📞 Kontakt z Adminem (WhatsApp)', page: 'Kontakt' });
   }, true);
+    const oLikePh = window.likePhoto;
+  if (oLikePh) window.likePhoto = async function(id) { const had = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(id), ph = (window.allPhotos || []).find(x => x.id === id); await oLikePh.apply(this, arguments); if (!had && ph) window.sendIngestEvent('engagement', { action: '👍 Zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + ')' }); };
+  const oLikeRv = window.likeReview;
+  if (oLikeRv) window.likeReview = async function(raw) { const id = Number(raw), had = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number).includes(id), r = (window._allReviews || []).find(x => Number(x.id) === id); await oLikeRv.apply(this, arguments); if (!had && r) window.sendIngestEvent('engagement', { action: '👍 Polubił(a) opinię od: ' + r.author_name }); };
   const oSub = window.submitReview;
   if (oSub) window.submitReview = async function() { const isEd = !!window._editingRevId, nm = (document.getElementById('revAuthor')?.value || '').trim(); await oSub.apply(this, arguments); if (nm) window.sendIngestEvent('engagement', { action: (isEd ? '✏️ Edytował(a) opinię jako: ' : '💬 Dodał(a) opinię jako: ') + nm, name: nm }); };
   setInterval(() => { if (document.visibilityState === 'visible' && !vpnBlocked) window.sendIngestEvent('heartbeat', { sec: 20 }); }, 20000);
@@ -152,7 +156,7 @@
             tr.classList.add('jaga-danger-row');
             const list = [...(isBan ? ['🚫 Klient znajduje się na Czarnej Liście (BAN)'] : []), ...(ipReason ? ['🛡️ ' + ipReason.trim()] : (isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy'] : [])), ...evts];
             repCell.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;font-size:11px;color:#fecaca;">' + list.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>';
-          } else if (evts.length > 0) { repCell.innerHTML = '<details><summary style="cursor:pointer;color:#9ca3af;font-size:11px;">ℹ️ Historia VPN (' + evts.length + ')</summary><div style="margin-top:4px;font-size:11px;color:#9ca3af;">' + evts.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>'; } else { repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
+          } else if (evts.length > 0) { tr.classList.remove('jaga-danger-row'); tr.style.setProperty('background', 'transparent', 'important'); tr.style.setProperty('box-shadow', 'none', 'important'); repCell.innerHTML = '<details><summary style="cursor:pointer;color:#9ca3af;font-size:11px;">ℹ️ Historia VPN (' + evts.length + ')</summary><div style="margin-top:4px;font-size:11px;color:#9ca3af;">' + evts.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>'; } else { tr.classList.remove('jaga-danger-row'); tr.style.setProperty('background', 'transparent', 'important'); tr.style.setProperty('box-shadow', 'none', 'important'); repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
         });
         Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
         const tbl = aMount.querySelector('table'), topIn = aMount.querySelector('.jaga-top-scroll-inner');
@@ -162,6 +166,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 

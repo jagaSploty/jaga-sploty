@@ -4156,7 +4156,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     let html = oRow(v, isNew, idx);
     const vpnFlag = !!(v && (v.is_vpn || isVpnCountryOrIsp(v.country, v.isp)));
     if (vpnFlag && !html.includes('🛡️ VPN')) {
-      html = html.replace('<button type="button" onclick="deleteVisitorRow', '<span style="display:inline-block;margin-top:4px;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN</span><button type="button" onclick="deleteVisitorRow');
+      html = html.replace('<button type="button" onclick="deleteVisitorRow', '<span style="display:inline-block;margin-top:4px;background:#374151;color:#9ca3af;border:1px solid #4b5563;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN</span><button type="button" onclick="deleteVisitorRow');
     }
     return html;
   };
@@ -4794,7 +4794,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       if (isVpnDetected(v)) {
         const d = v.device_info || {};
         const tzInfo = (d.tz === 'Europe/Warsaw' || String(d.lang || '').toLowerCase().startsWith('pl')) ? ' • PL' : '';
-        const vpnBadge = '<div style="margin-top:4px;"><span style="display:inline-block;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN' + tzInfo + '</span></div>';
+        const vpnBadge = '<div style="margin-top:4px;"><span style="display:inline-block;background:#374151;color:#9ca3af;border:1px solid #4b5563;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN' + tzInfo + '</span></div>';
         html = html.replace(/(<\/span>(?:<span[^>]*🚫 BAN<\/span>)?)(<\/td>)/, '$1' + vpnBadge + '$2');
       }
       return html;
@@ -5597,6 +5597,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
 
 
 
