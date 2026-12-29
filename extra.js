@@ -1100,7 +1100,7 @@ window.applyPromoBadge = function(txt) { try { localStorage.setItem('jaga_promo_
     el.classList.add('promo-pulse');
     el.style.setProperty('white-space', 'nowrap', 'important');
     el.style.setProperty('overflow', 'hidden', 'important');
-    el.style.setProperty('max-width', '100%', 'important');
+    el.style.setProperty('max-width', '100%', 'important'); el.style.setProperty('padding-left', '14px', 'important'); el.style.setProperty('padding-right', '14px', 'important'); el.style.setProperty('box-sizing', 'border-box', 'important');
     el.innerHTML = '<span class="badge-scroll-inner">' + custom.replace(/</g, '&lt;') + '</span>';
   } else {
     el.classList.remove('promo-pulse');
@@ -5561,7 +5561,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
       pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
       pill.onclick = () => location.replace(location.origin + '/?upd=' + (srvNewV || Date.now()) + (location.hash || '#home'));
-      const p = live.parentElement; if (p) { p.style.display = 'flex'; p.style.flexWrap = 'wrap'; p.style.alignItems = 'center'; p.style.gap = '10px'; } live.style.margin = '0'; live.insertAdjacentElement('afterend', pill);
+      const p = live.parentElement; if (p) { if (getComputedStyle(p).position === 'static') p.style.position = 'relative'; if (pill.parentElement !== p) p.appendChild(pill); const pr = p.getBoundingClientRect(), lr = live.getBoundingClientRect(); if (lr.width > 0) { pill.style.cssText = 'position:absolute!important;top:' + Math.round(lr.top - pr.top) + 'px!important;left:' + Math.round(lr.right - pr.left + 10) + 'px!important;height:' + Math.round(lr.height) + 'px!important;margin:0!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;gap:8px!important;background:rgba(21,128,61,0.22)!important;border:1px solid #22c55e!important;color:#4ade80!important;padding:0 14px!important;border-radius:8px!important;font-size:13px!important;font-weight:700!important;cursor:pointer!important;white-space:nowrap!important;z-index:1200!important;'; } }
     }
     const dNum = srvNewV ? (num + 1) : num;
     const txt = '#' + dNum + (srvNewV ? ' (NOWA! Kliknij)' : '');
@@ -5579,7 +5579,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       if (sv && lv && sv !== lv) { srvNewV = sv; draw(); }
     } catch (e) {}
   };
-  setInterval(draw, 300); poll(); setInterval(poll, 8000);
+  draw(); setInterval(draw, 300); poll(); setInterval(poll, 8000);
 })();
 
 // === KURTYNA INICJALIZACJA... PODCZAS LADOWANIA AKTUALIZACJI (V102) ===
@@ -5599,4 +5599,5 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
 
