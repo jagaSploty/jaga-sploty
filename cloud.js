@@ -331,13 +331,15 @@ if (sb) startApp();
 
 
 
-// === FIX ZNIKANIA RAMKI W MIEJSCU BEZ OPOZNIENIA (CLOUD V129) ===
+// === FIX ZAMYKANIA KLAWIATURY I RAMKI OD 1. WEJSCIA (CLOUD V130) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
   const colKey = colCard?.dataset?.colFull || '';
   document.getElementById('jagaInstantBox')?.remove();
   const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false;
+  const fullH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
+  let wasKbdShown = false;
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;top:0;left:0;right:0;height:100vh;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
@@ -369,12 +371,11 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   };
   window._closeInstantFromPop = () => finish(false);
 
-  let minH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   const onVp = () => {
     if (!window.visualViewport) return;
     const h = window.visualViewport.height;
-    if (h < minH) minH = h;
-    else if (h > minH + 55 && !saveClicked) finish(false);
+    if (h < fullH - 85) wasKbdShown = true;
+    else if (wasKbdShown && h >= fullH - 45 && !saveClicked) finish(false);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
 
