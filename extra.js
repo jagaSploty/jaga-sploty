@@ -2023,7 +2023,7 @@ window.loadReviews = async function() {
 
     const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0; window._visitsSeenTs = seenTs;
     const all = logs || [];
-    const newList = all.filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs);
+    localStorage.removeItem('jaga_hidden_hist_ids'); const newList = all.filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs);
     const oldList = all.filter(v => (new Date(v.last_seen).getTime() || 0) <= seenTs);
 
     const col = window._visitorSortCol || 'last_seen', dir = window._visitorSortAsc ? 1 : -1;
@@ -5223,7 +5223,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   if (typeof origRow64 === 'function') {
     window._renderVisitorRow = function(v, isNew, idx) {
       const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
-      if (v && hidden.includes(String(v.id))) return '';
+      if (v && !isNew && hidden.includes(String(v.id))) return '';
       return origRow64(v, isNew, idx);
     };
   }
@@ -5597,6 +5597,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
 
 
 

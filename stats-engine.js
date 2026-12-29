@@ -148,11 +148,11 @@
           const rawName = (rec.client_name || (ipCell.textContent.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim(), dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '', src = rec.source_tag || rec.device_info?.source || '';
           const lastActTxt = Array.isArray(rec.actions) && rec.actions.length ? String(rec.actions[rec.actions.length - 1].txt || '') : ''; const activeVpnNow = /VPN/i.test(lastActTxt) && !/Wejście na stronę|Kontakt/i.test(lastActTxt); const nameCol = activeVpnNow ? '#9ca3af' : '#ffffff'; ipCell.querySelectorAll('span').forEach(sp => { if (/VPN\/Proxy/i.test(sp.textContent)) { sp.style.background = activeVpnNow ? '#991b1b' : '#374151'; sp.style.color = activeVpnNow ? '#fecaca' : '#9ca3af'; sp.style.borderColor = activeVpnNow ? '#ef4444' : '#4b5563'; } }); if (dispName || (src && src !== 'Bezpośrednie')) ipCell.insertAdjacentHTML('beforeend', '<div style="margin-top:4px;">' + (dispName ? '<span style="color:' + nameCol + ';font-weight:800;font-size:12px;">👤 ' + esc(dispName) + '</span>' : '') + ((src && src !== 'Bezpośrednie') ? '<span style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;margin-left:6px;">📘 ' + esc(src) + '</span>' : '') + '</div>');
           const evts = Array.isArray(rec.security_events) ? rec.security_events.map(e => String(e.evt || e.txt || e)) : [], ipReason = (ipCell.textContent.match(/Wykryto VPN:\s*([^\n]+)/) || [])[1] || '', isVpn = !!(rec.is_vpn || ipCell.innerHTML.includes('VPN/Proxy')), isBan = [rec.ip_address, rec.client_id, rawName ? ('AUTOR:' + rawName) : ''].some(k => k && bSet.has(String(k).trim()));
-          if (isVpn || isBan || evts.length > 0) {
+          if (isVpn || isBan) {
             tr.classList.add('jaga-danger-row');
             const list = [...(isBan ? ['🚫 Klient znajduje się na Czarnej Liście (BAN)'] : []), ...(ipReason ? ['🛡️ ' + ipReason.trim()] : (isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy'] : [])), ...evts];
             repCell.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;font-size:11px;color:#fecaca;">' + list.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>';
-          } else { repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
+          } else if (evts.length > 0) { repCell.innerHTML = '<details><summary style="cursor:pointer;color:#9ca3af;font-size:11px;">ℹ️ Historia VPN (' + evts.length + ')</summary><div style="margin-top:4px;font-size:11px;color:#9ca3af;">' + evts.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>'; } else { repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
         });
         Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
         const tbl = aMount.querySelector('table'), topIn = aMount.querySelector('.jaga-top-scroll-inner');
@@ -162,6 +162,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 
