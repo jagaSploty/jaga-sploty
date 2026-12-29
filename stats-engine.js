@@ -143,7 +143,7 @@
     for (const v of missing) {
       enrichedIps.add(v.ip_address);
       try {
-        const r = await fetch('https://ipwho.is' + encodeURIComponent(v.ip_address), { cache: 'no-store' });
+        const r = await fetch(new URL('/' + encodeURIComponent(v.ip_address), 'https://ipwho.is').href, { cache: 'no-store' });
         const d = r.ok ? await r.json() : null;
         if (d && d.success !== false && d.country) {
           const c = d.connection || {};
@@ -195,6 +195,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 
