@@ -3615,7 +3615,7 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       if (!wasOpen && ov) {
         lockBgScroll(true);
         ov.style.overscrollBehavior = 'contain';
-        if (document.documentElement.classList.contains('is-phone')) { try {  } catch (e) {} }
+        
         const cancelBtn = document.getElementById('jagaMoveCancelBtn');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
         ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
@@ -3632,7 +3632,7 @@ setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') w
       if (!wasOpen && ov) {
         lockBgScroll(true);
         ov.style.overscrollBehavior = 'contain';
-        if (document.documentElement.classList.contains('is-phone')) { try {  } catch (e) {} }
+        
         const cancelBtn = document.getElementById('btnDelGroupCancel');
         if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
         ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
@@ -5119,7 +5119,7 @@ window.renameCollageGroup = function(fullColName) {
 
 (function(){
   if (window._jagaTopBarAndCollagesV125) return; window._jagaTopBarAndCollagesV125 = true;
-  let ghNum = Math.max(540, Number(localStorage.getItem('jaga_gh_exact') || '540')), isNewer = false;
+  let ghNum = Math.max(548, Number(localStorage.getItem('jaga_gh_exact') || '548')), isNewer = false;
 
   const placeTopStatus = () => {
     const live = document.getElementById('jagaLiveVisitorsBox');
@@ -5192,7 +5192,7 @@ window.renameCollageGroup = function(fullColName) {
   const autoPollUpdate = async () => {
     const pill = document.getElementById('jagaAdminGhVerPill');
     if (!pill) return;
-    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '542'), foundNew = false;
+    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '548'), foundNew = false;
     try {
       const [rApi, rHtml] = await Promise.all([
         fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }),
@@ -5216,4 +5216,6 @@ window.renameCollageGroup = function(fullColName) {
   setInterval(autoPollUpdate, 10000);
   setTimeout(autoPollUpdate, 2000);
 })();
+
+
 

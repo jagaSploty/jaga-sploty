@@ -331,15 +331,22 @@ if (sb) startApp();
 
 
 
-// === FIX ZAMYKANIA KLAWIATURY I RAMKI OD 1. WEJSCIA (CLOUD V130) ===
+// === FIX ZAMYKANIA KLAWIATURY I RAMKI OD 1. WEJSCIA (CLOUD V131) ===
+window._baseFullScreenH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
+window.addEventListener('resize', () => {
+  if (!document.getElementById('jagaInstantBox')) {
+    const h = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
+    if (h > (window._baseFullScreenH || 0)) window._baseFullScreenH = h;
+  }
+});
+
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
   const colKey = colCard?.dataset?.colFull || '';
   document.getElementById('jagaInstantBox')?.remove();
-  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false;
-  const fullH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
-  let wasKbdShown = false;
+  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false, wasKbd = false;
+  const baseH = Math.max(window._baseFullScreenH || 0, window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;top:0;left:0;right:0;height:100vh;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
@@ -359,33 +366,26 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 360);
   };
 
+  const kbdPoll = setInterval(() => {
+    if (done) { clearInterval(kbdPoll); return; }
+    const curH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (curH < baseH - 70) wasKbd = true;
+    else if (wasKbd && curH >= baseH - 35 && !saveClicked) finish(false);
+  }, 110);
+
   const finish = (saveWanted) => {
-    if (done) return; done = true;
+    if (done) return; done = true; clearInterval(kbdPoll);
     window._lockTopScroll?.(1600);
     const latest = String(inp.value ?? liveText).trim();
-    if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
-    ov.style.display = 'none';
-    inp.blur();
-    ov.remove();
+    ov.style.display = 'none'; inp.blur(); ov.remove();
     setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 70);
   };
   window._closeInstantFromPop = () => finish(false);
 
-  const onVp = () => {
-    if (!window.visualViewport) return;
-    const h = window.visualViewport.height;
-    if (h < fullH - 85) wasKbdShown = true;
-    else if (wasKbdShown && h >= fullH - 45 && !saveClicked) finish(false);
-  };
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
-
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
-  inp.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); }
-    else if (e.key === 'Escape' || e.key === 'Back' || e.keyCode === 4) { e.preventDefault(); finish(false); }
-  });
+  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); } else if (e.key === 'Escape' || e.key === 'Back' || e.keyCode === 4) { e.preventDefault(); finish(false); } });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); finish(false); } });
   inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
 };
