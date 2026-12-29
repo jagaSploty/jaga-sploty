@@ -331,9 +331,11 @@ if (sb) startApp();
 
 
 
-// === FIX POWROTU NA PRZYCISK OPIS (CLOUD V108) ===
+// === FIX POWROTU NA PRZYCISK OPIS I KOLAZE (CLOUD V111) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
+  const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
+  const colKey = colCard?.dataset?.colFull || '';
   document.getElementById('jagaInstantBox')?.remove();
   const orig = String(initialVal ?? ''); let liveText = orig, done = false, kbdOpened = false;
   const startH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -344,19 +346,22 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp'); inp.value = orig;
   inp.addEventListener('input', () => { liveText = String(inp.value ?? ''); });
   const restorePos = () => {
+    window._lockTopScroll?.(1600);
     const go = () => {
-      const t = (returnSelector ? document.querySelector(returnSelector) : null) || triggerBtn;
-      if (t && document.body.contains(t)) { t.scrollIntoView({ behavior: 'auto', block: 'center' }); t.focus({ preventScroll: true }); }
+      const byCol = colKey ? Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === colKey) : null;
+      const t = byCol || (returnSelector ? document.querySelector(returnSelector) : null) || triggerBtn;
+      if (t && document.body.contains(t)) { t.scrollIntoView({ behavior: 'auto', block: 'center' }); t.focus?.({ preventScroll: true }); }
       else window.scrollTo(0, savedScrollY);
     };
-    requestAnimationFrame(go); setTimeout(go, 180); setTimeout(go, 420);
+    go(); requestAnimationFrame(go); setTimeout(go, 160); setTimeout(go, 420);
   };
   const finish = (saveWanted) => {
     if (done) return; done = true;
+    window._lockTopScroll?.(1600);
     const latest = String(inp.value ?? liveText).trim();
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
     inp.blur(); ov.remove();
-    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 110);
+    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 100);
   };
   const onVp = () => { const h = window.visualViewport?.height || 0; if (h < startH - 80) kbdOpened = true; else if (kbdOpened && h >= startH - 40) finish(true); };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
@@ -371,4 +376,3 @@ window.editPhotoDesc = function(id) {
   const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';
   window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => { await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); }, sel);
 };
-
