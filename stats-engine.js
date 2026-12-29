@@ -43,7 +43,20 @@
     if (checking || isAdmOrExcl()) return; checking = true;
     const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 2800);
     try {
-      let d = null; try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (e) {} if (!d || d.success === false || !d.ip) { try { const r2 = await fetch('https://ipapi.co', { cache: 'no-store' }); const j2 = r2.ok ? await r2.json() : null; if (j2 && j2.ip) d = { success: true, ip: j2.ip, city: j2.city, region: j2.region, country: j2.country_name, postal: j2.postal, connection: { isp: j2.org, asn: j2.asn }, security: {} }; } catch (e) {} } clearTimeout(tid);
+      let d = null;
+try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (e) {}
+if (!d || d.success === false || !d.ip) {
+  try {
+    const rCf = await fetch('https://cloudflare.com', { cache: 'no-store' });
+    if (rCf.ok) {
+      const txt = await rCf.text();
+      const ipM = (txt.match(/ip=([^\r\n]+)/) || [])[1] || '';
+      const locM = (txt.match(/loc=([^\r\n]+)/) || [])[1] || '';
+      if (ipM) d = { success: true, ip: ipM.trim(), country: locM === 'PL' ? 'Poland' : locM, city: '', region: '', postal: '', connection: {}, security: {} };
+    }
+  } catch (e) {}
+}
+clearTimeout(tid);
       if (d && d.success !== false && d.ip) {
         const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
@@ -276,3 +289,48 @@ Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]
 
 
 
+
+(function(){
+  const fmtD = (iso) => {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (isNaN(d)) return String(iso);
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' - ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds());
+  };
+  const fixNewBox = () => {
+    const mount = document.getElementById('admVisitorsMount');
+    if (!mount) return;
+    const h4 = Array.from(mount.querySelectorAll('h4')).find(x => x.textContent.includes('Nowe i ponowne odwiedziny'));
+    const box = h4?.closest('div[style*="border-radius:12px"]');
+    const tbody = box?.querySelector('.jaga-body-table tbody');
+    if (!tbody) return;
+    const trs = Array.from(tbody.querySelectorAll('tr'));
+    if (trs.length > 0 && trs.every(tr => tr.style.display === 'none' || tr.offsetHeight === 0)) {
+      trs.forEach(tr => { tr.style.display = ''; });
+    }
+    if (trs.length === 0) {
+      const logs = (window._lastDesktopLogsCache || []).filter(v => !v.hidden_in_history);
+      const ack = Number(localStorage.getItem('jaga_hist_ack_ts') || '0');
+      const fresh = logs.filter(v => new Date(v.last_seen || 0).getTime() > ack);
+      if (fresh.length) {
+        tbody.innerHTML = fresh.map((v, i) => {
+          const acts = Array.isArray(v.actions) ? v.actions.map(a => a.txt || a).join(' • ') : '-';
+          const src = v.source_tag || v.device_info?.source || '';
+          const badges = (v.is_vpn ? '<span style="background:#7f1d1d;color:#fca5a5;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">🛡️ VPN</span> ' : '') + (src && src !== 'Bezpośrednie' ? '<span style="background:#1e3a8a;color:#bfdbfe;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;">📘 ' + src + '</span>' : '');
+          return '<tr style="border-bottom:1px solid rgba(197,155,72,0.2);">' +
+            '<td style="padding:8px;">' + (i + 1) + '</td>' +
+            '<td style="padding:8px;"><strong style="color:#4ade80;">' + (v.client_name || 'Gość') + '</strong><div>' + badges + '</div></td>' +
+            '<td style="padding:8px;white-space:nowrap;">' + fmtD(v.last_seen) + '</td>' +
+            '<td style="padding:8px;">' + (v.country || '-') + '</td>' +
+            '<td style="padding:8px;">' + (v.city || '-') + '</td>' +
+            '<td style="padding:8px;font-size:12px;">' + acts + '</td>' +
+            '<td style="padding:8px;">-</td>' +
+            '<td style="padding:8px;">' + (v.contact_clicks ? '📞 ' + v.contact_clicks + '×' : '-') + '</td>' +
+            '<td style="padding:8px;font-family:monospace;font-size:11px;">' + (v.ip_address || v.client_id || '-') + '</td></tr>';
+        }).join('');
+      }
+    }
+  };
+  setInterval(fixNewBox, 700);
+})();
