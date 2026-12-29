@@ -191,15 +191,14 @@
         repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>';
       }
     });
-    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
-  };
+    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; }); if (_obs) _obs.observe(document.body, { childList: true, subtree: true }); };
 })();
 
 (function(){
   const style = document.createElement('style');
   style.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row { background: rgba(153,27,27,0.34) !important; box-shadow: inset 0 0 0 2px #ef4444 !important; }';
   document.head.appendChild(style);
-  const paintOnce = () => {
+  let _obs = null; const paintOnce = () => { if (_obs) _obs.disconnect();
     const mount = document.getElementById('admDesktopAnalyticsMount');
     const tbody = mount?.querySelector('table tbody');
     if (!mount || !tbody) return;
@@ -230,9 +229,9 @@
         }
       } else if (repCell) { repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
     });
-    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
-  };
-  new MutationObserver(paintOnce).observe(document.documentElement, { childList: true, subtree: true });
+    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; }); if (_obs) _obs.observe(document.body, { childList: true, subtree: true }); };
+  _obs = new MutationObserver(paintOnce); _obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
