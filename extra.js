@@ -5536,93 +5536,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 })();
 
 
-// === CZYSTY, JEDYNY MODUL: KLIENCI AKTYWNI + AKTUALIZACJA W JEDNYM KONTENERZE (LAPTOP - V93) ===
-(function(){
-  if (window._jagaCleanDualPillV93) return;
-  window._jagaCleanDualPillV93 = true;
-
-  const isPhone = () => document.documentElement.classList.contains('is-phone') || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
-  const isAdm = () => Object.keys(localStorage).some(k => k.includes('auth-token'));
-  const getCurV = () => (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
-
-  let exactNum = localStorage.getItem('jaga_gh_v93') || '464';
-  let latestSrvV = '';
-
-  const mountPillOnce = () => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    if (!live || !isAdm() || isPhone()) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.id = 'jagaAdminGhVerPill';
-      pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:10px;vertical-align:middle;';
-      pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;">#' + exactNum + '</strong></span>';
-      pill.onclick = () => { const v = latestSrvV || Date.now(); location.replace(location.origin + '/?upd=' + v + (location.hash || '#home')); };
-    }
-    if (live.nextElementSibling !== pill) live.insertAdjacentElement('afterend', pill);
-    const disp = latestSrvV ? (Number(exactNum) + 1) : exactNum;
-    const txt = '#' + disp + (latestSrvV ? ' (NOWA! Kliknij)' : '');
-    const st = pill.querySelector('strong');
-    if (st && st.textContent !== txt) st.textContent = txt;
-    pill.style.borderColor = latestSrvV ? '#facc15' : '#22c55e';
-  };
-
-  const checkUpdates = async () => {
-    mountPillOnce();
-    if (isPhone() || !isAdm()) return;
-    try {
-      const u = new URL('/repos/JagaSploty/jaga-sploty/commits', 'https://' + 'api.' + 'github.com');
-      u.searchParams.set('per_page', '1');
-      const r = await fetch(u.toString(), { cache: 'no-store' });
-      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      if (m && m[1]) { exactNum = m[1]; localStorage.setItem('jaga_gh_v93', m[1]); }
-    } catch (e) {}
-    try {
-      const r2 = await fetch(location.origin + '/index.html?nocache=' + Date.now(), { cache: 'no-store' });
-      const html = r2.ok ? await r2.text() : '';
-      const srvV = (html.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      if (srvV && getCurV() && srvV !== getCurV()) latestSrvV = srvV;
-    } catch (e) {}
-    mountPillOnce();
-  };
-
-  setTimeout(mountPillOnce, 250);
-  setTimeout(checkUpdates, 600);
-  setInterval(checkUpdates, 15000);
-})();
-
-// === CO DO PIKSELA OBOK KLIENCI AKTYWNI TERAZ (TEN SAM POZIOM + 10PX W PRAWO - V94) ===
-(function(){
-  if (window._jagaPixelAlignV94) return;
-  window._jagaPixelAlignV94 = true;
-
-  const syncExactNextToLive = () => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!live || !pill) return;
-    const parent = live.parentElement;
-    if (!parent) return;
-    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
-    if (pill.parentElement !== parent) parent.appendChild(pill);
-
-    const pRect = parent.getBoundingClientRect();
-    const lRect = live.getBoundingClientRect();
-    if (lRect.width <= 0 || lRect.height <= 0) return;
-
-    const topPx  = Math.round(lRect.top - pRect.top);
-    const leftPx = Math.round(lRect.right - pRect.left + 10);
-    pill.style.setProperty('position', 'absolute', 'important');
-    pill.style.setProperty('top', topPx + 'px', 'important');
-    pill.style.setProperty('left', leftPx + 'px', 'important');
-    pill.style.setProperty('margin', '0', 'important');
-    pill.style.setProperty('height', Math.round(lRect.height) + 'px', 'important');
-    pill.style.setProperty('box-sizing', 'border-box', 'important');
-  };
-
-  setInterval(syncExactNextToLive, 1500);
-  window.addEventListener('resize', syncExactNextToLive);
-})();
-
 // === AKTUALIZACJA LICZNIKA PO KAZDYM WDROZENIU NA LAPTOPIE (V97) ===
 (function(){
   if (window._jagaVerSyncV97) return;
@@ -5648,7 +5561,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       pill.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;';
       pill.innerHTML = '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span><span>Aktualizacja: <strong style="color:#fff;font-size:14px;"></strong></span>';
       pill.onclick = () => location.replace(location.origin + '/?upd=' + (srvNewV || Date.now()) + (location.hash || '#home'));
-      live.insertAdjacentElement('afterend', pill);
+      const p = live.parentElement; if (p) { p.style.display = 'flex'; p.style.flexWrap = 'wrap'; p.style.alignItems = 'center'; p.style.gap = '10px'; } live.style.margin = '0'; live.insertAdjacentElement('afterend', pill);
     }
     const dNum = srvNewV ? (num + 1) : num;
     const txt = '#' + dNum + (srvNewV ? ' (NOWA! Kliknij)' : '');
@@ -5666,7 +5579,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       if (sv && lv && sv !== lv) { srvNewV = sv; draw(); }
     } catch (e) {}
   };
-  setInterval(draw, 1500); poll(); setInterval(poll, 8000);
+  setInterval(draw, 300); poll(); setInterval(poll, 8000);
 })();
 
 // === KURTYNA INICJALIZACJA... PODCZAS LADOWANIA AKTUALIZACJI (V102) ===
@@ -5686,120 +5599,4 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
-
-// === ZAPIS WEJSCIA W KONTAKT (ROWNIEZ Z VPN) + SCALANIE WEJSC VPN W HISTORII (V104) ===
-(function(){
-  return;
-  window._jagaHistoryMergeVpnV104 = true;
-
-  const logContactEnterNow = async (rawHash) => {
-    const k = String(rawHash || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
-    if (k !== 'kontakt' && k !== 'zamowienia') return;
-    if (typeof sb === 'undefined') return;
-    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
-    const label = (k === 'zamowienia') ? '📞 Kontakt z Adminem (Wejście w Zamówienia)' : '📞 Kontakt z Adminem (Wejście w Kontakt)';
-    if (!window.isOwnerDeviceExcluded?.()) window.recordAdminContact?.(false);
-    await window.recordVisitorActivity?.(label + ' [SES:' + Date.now() + ']', '', false, true);
-  };
-
-  window.addEventListener('hashchange', () => logContactEnterNow(location.hash));
-  window.addEventListener('load', () => setTimeout(() => logContactEnterNow(location.hash), 500));
-
-  const origVisTab104 = window.renderVisitorsHistoryTab;
-  window.renderVisitorsHistoryTab = async function() {
-    await origVisTab104?.();
-    const tbl = document.querySelector('#admVisitorsMount .jaga-body-table');
-    if (!tbl) return;
-
-    const seen = new Map();
-    Array.from(tbl.querySelectorAll('tbody tr')).forEach(tr => {
-      const nameTd = tr.children[1], countryTd = tr.children[3], cityTd = tr.children[4], ipTd = tr.children[8];
-      if (!nameTd || !ipTd) return;
-      const rawName = (nameTd.childNodes[0]?.textContent || '').trim();
-      const country = (countryTd?.textContent || '').trim();
-      const city = (cityTd?.textContent || '').trim();
-      const ip = (ipTd.querySelector('div')?.textContent || '').trim();
-      const isVpn = !!(tr.innerHTML.includes('🛡️ VPN') || (country && !/poland|polska/i.test(country)));
-      if (!isVpn) return;
-
-      const key = (rawName && rawName !== 'Gość') ? ('NAME:' + rawName.toLowerCase()) : ('LOC:' + country + '|' + city);
-      if (!seen.has(key)) {
-        seen.set(key, { tr, count: 1 });
-        if (!nameTd.innerHTML.includes('🛡️ VPN')) {
-          nameTd.insertAdjacentHTML('beforeend', '<div style="margin-top:4px;"><span style="display:inline-block;background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN • PL</span></div>');
-        }
-      } else {
-        const m = seen.get(key); m.count++;
-        const mNameTd = m.tr.children[1];
-        if (mNameTd) mNameTd.innerHTML = mNameTd.innerHTML.replace(/<span[^>]*>(?:Nowa|Ponowna \(\d+x\))<\/span>/, '<span style="background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#facc15;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:5px;">Ponowna (' + m.count + 'x)</span>');
-        const mIpDiv = m.tr.children[8]?.querySelector('div');
-        if (mIpDiv && ip && !mIpDiv.innerHTML.includes(ip)) mIpDiv.insertAdjacentHTML('beforeend', '<div style="font-size:11px;color:#fca5a5;">↳ ' + ip + '</div>');
-        tr.remove();
-      }
-    });
-    Array.from(tbl.querySelectorAll('tbody tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
-  };
-})();
-
-// === JEDYNY, NATYCHMIASTOWY MODUL VPN (0-400ms BLOKADA + NATYCHMIASTOWY ZAPIS - V105) ===
-(function(){
-  return;
-  window._jagaSingleVpnEngineV105 = true;
-  let busy = false, lastSavedIp = '';
-
-  const showVpnWall = () => {
-    try { document.activeElement?.blur(); } catch (e) {}
-    if (document.getElementById('jagaGlobalVpnOverlay')) return;
-    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
-    const ov = document.createElement('div'); ov.id = 'jagaGlobalVpnOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
-    ov.innerHTML = '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);"><div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa strona <strong>Jaga-Studio Splotów</strong> nie obsługuje połączeń przez sieci VPN ani serwery Proxy. Wyłącz VPN, aby korzystać ze strony.</p><button type="button" id="btnVpnRecheck105" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>';
-    document.body.appendChild(ov);
-    document.getElementById('btnVpnRecheck105').onclick = () => runInstantVpnCheck(true);
-  };
-
-  const runInstantVpnCheck = async (manual) => {
-    if (busy || typeof sb === 'undefined') return;
-    if (Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
-    busy = true;
-    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 900);
-    try {
-      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(tid);
-      const d = r.ok ? await r.json() : null;
-      if (!d || d.success === false || !d.ip) return;
-      const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
-      const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn|fastly/i.test(isp));
-      if (!isVpn) {
-        lastSavedIp = ''; sessionStorage.removeItem('jaga_vpn_active');
-        document.getElementById('jagaGlobalVpnOverlay')?.remove();
-        document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-        if (manual) alert('Połączenie zweryfikowane poprawnie!');
-        return;
-      }
-      sessionStorage.setItem('jaga_vpn_active', '1');
-      showVpnWall();
-      if (d.ip !== lastSavedIp) {
-        lastSavedIp = d.ip;
-        const cid = window.getJagaClientId?.() || ('KL-' + Date.now().toString(36).toUpperCase());
-        const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
-        const evt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + '] [SES:' + Date.now() + ']';
-        await Promise.all([
-          Promise.resolve(),
-          Promise.resolve()
-        ]);
-      }
-    } catch (e) { clearTimeout(tid); } finally { busy = false; }
-  };
-
-  if (sessionStorage.getItem('jaga_vpn_active') === '1') showVpnWall();
-  runInstantVpnCheck(false);
-  window.addEventListener('hashchange', () => runInstantVpnCheck(false));
-  window.addEventListener('focus', () => runInstantVpnCheck(false));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) runInstantVpnCheck(false); });
-})();
-
-
-
-
 
