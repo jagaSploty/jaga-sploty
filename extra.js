@@ -5164,35 +5164,63 @@ window.renameCollageGroup = function(fullColName) {
   setTimeout(async () => { try { const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null; const n = m ? Number(m[1]) : 0; if (n > 0) { const s = Number(localStorage.getItem('jaga_gh_seen') || String(n)); isNewer = n > s; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n)); placeTopStatus(); } } catch (e) {} }, 500);
 })();
 
-// === OBSLUGA COFNIJ DLA RAMEK USUN I PRZENIES (BEZ WYRZUCANIA NA #HOME - V126) ===
+// === PLYNNE ZAMYKANIE RAMEK (120ms) + AUTO-DETEKCJA NOWEJ AKTUALIZACJI (V127) ===
 (function(){
-  if (window._jagaModalBackOnlyV126) return; window._jagaModalBackOnlyV126 = true;
+  if (window._jagaSmoothAndAutoUpdV127) return; window._jagaSmoothAndAutoUpdV127 = true;
   const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
   let pushed = false;
 
-  const syncModalState = () => {
-    const open = !!document.querySelector(MODAL_SEL);
-    if (open && !pushed) {
-      pushed = true;
-      try { history.pushState({ jagaModalOpen: true }, '', location.href); } catch (e) {}
-    } else if (!open && pushed) {
-      pushed = false;
-    }
+  const smoothCloseModal = (m) => {
+    if (!m) return;
+    m.style.transition = 'opacity 0.14s ease';
+    m.style.opacity = '0';
+    setTimeout(() => {
+      if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
+      else m.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    }, 130);
   };
-  new MutationObserver(syncModalState).observe(document.body, { childList: true, subtree: true });
+
+  new MutationObserver(() => {
+    const open = !!document.querySelector(MODAL_SEL);
+    if (open && !pushed) { pushed = true; try { history.pushState({ jagaModalOpen: true }, '', location.href); } catch (e) {} }
+    else if (!open && pushed) pushed = false;
+  }).observe(document.body, { childList: true, subtree: true });
 
   window.addEventListener('popstate', function(e) {
     const m = document.querySelector(MODAL_SEL);
     if (!m) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    pushed = false;
-    if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') {
-      window._closeInstantFromPop();
-    } else {
-      m.remove();
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
-    }
+    e.preventDefault(); e.stopImmediatePropagation(); pushed = false;
+    smoothCloseModal(m);
   }, true);
+
+  // Automatyczne sprawdzanie nowej wersji na GitHub co 10s bez odswiezania strony
+  const loadedV = (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
+  const autoPollUpdate = async () => {
+    const pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) return;
+    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '541'), foundNew = false;
+    try {
+      const [rApi, rHtml] = await Promise.all([
+        fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }),
+        fetch(location.origin + '/index.html?nc=' + Date.now(), { cache: 'no-store' })
+      ]);
+      const m = rApi.ok ? (rApi.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      const srvN = m ? Number(m[1]) : 0;
+      const htmlTxt = rHtml.ok ? await rHtml.text() : '';
+      const srvV = (htmlTxt.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
+      if (srvN > ghN) { ghN = srvN; localStorage.setItem('jaga_gh_exact', String(srvN)); foundNew = true; }
+      if (srvV && loadedV && srvV !== loadedV) { foundNew = true; if (srvN <= ghN) ghN = Math.max(ghN, Number(localStorage.getItem('jaga_gh_seen') || ghN) + 1); }
+    } catch (e) {}
+    if (foundNew) {
+      const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
+      const st = pill.querySelector('strong');
+      if (st) st.textContent = isPh ? ('#' + ghN + ' Klik') : ('Aktualizacja: #' + ghN + ' (NOWA! Kliknij)');
+      pill.style.borderColor = '#facc15';
+      pill.style.boxShadow = '0 0 12px rgba(250,204,21,0.55)';
+    }
+  };
+  setInterval(autoPollUpdate, 10000);
+  setTimeout(autoPollUpdate, 2500);
 })();
