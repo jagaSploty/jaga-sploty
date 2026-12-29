@@ -4612,74 +4612,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 })();
 
-// === SYNCHRONICZNA KLAWIATURA + WSTECZ DLA OKNA EDYCJI TEKSTU (V46) ===
-(function(){
-  if (window._jagaInstantInputBackFixV46) return;
-  window._jagaInstantInputBackFixV46 = true;
-
-  window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
-    document.getElementById('jagaInstantBox')?.remove();
-    const orig = String(initialVal ?? '');
-    let done = false;
-    const isPhone = document.documentElement.classList.contains('is-phone');
-
-    const ov = document.createElement('div');
-    ov.id = 'jagaInstantBox';
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;touch-action:manipulation;';
-    ov.innerHTML =
-      '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
-        '<div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div>' +
-        '<input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;">' +
-        '<div style="display:flex;gap:8px;margin-top:10px;">' +
-          '<button type="submit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button>' +
-          '<button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button>' +
-        '</div>' +
-      '</form>';
-    document.body.appendChild(ov);
-
-    const frm = document.getElementById('jagaInstantForm');
-    const inp = document.getElementById('jagaInstantInp');
-    inp.value = orig;
-
-    if (isPhone) {
-      try { history.pushState({ jagaAdmSub: window._currentAdmSubTab || 'photos', jagaColFolder: !!window._admCollageFolderOpen, jagaInstant: true }, '', location.href); } catch (e) {}
-    }
-
-    const closeBox = async (saveWanted, fromPop) => {
-      if (done) return;
-      done = true;
-      const latest = String(inp.value ?? '').trim();
-      inp.blur();
-      ov.remove();
-      if (isPhone && !fromPop && history.state && history.state.jagaInstant) {
-        try { history.back(); } catch (e) {}
-      }
-      if (!saveWanted || (!allowEmpty && !latest) || latest === orig.trim()) return;
-      await onSave(latest);
-    };
-
-    window._closeActiveInstantInput = (fromPop) => closeBox(false, fromPop);
-    frm.addEventListener('submit', (e) => { e.preventDefault(); closeBox(true, false); });
-    document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
-    inp.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); closeBox(true, false); }
-      else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); }
-    });
-    ov.addEventListener('pointerdown', (e) => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
-
-    inp.focus();
-    inp.click();
-    if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
-  };
-
-  window.addEventListener('popstate', function(e) {
-    if (document.getElementById('jagaInstantBox')) {
-      e.stopImmediatePropagation();
-      window._closeActiveInstantInput?.(true);
-    }
-  }, true);
-})();
-
 // === UKLAD 50%/2x25%, COFANIE KOLAZY ORAZ ANIMACJA KSIAZKOWA (V55) ===
 (function(){
   if (window._jagaAllInOneV55) return;
@@ -5607,18 +5539,34 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 
 
-// === RESET ADMIN + WSTECZ BEZ WYRZUCANIA ZE STRONY + LICZNIK #529 (V114) ===
+// === CZYSTA OBSLUGA RAMEK + COFNIJ NA TELEFONIE + KOLAZE + LICZNIK (V116) ===
 (function(){
-  if (window._jagaAdminAndBackV114) return;
-  window._jagaAdminAndBackV114 = true;
+  if (window._jagaCleanBackSystemV116) return;
+  window._jagaCleanBackSystemV116 = true;
 
-  // Nadliczenie aktualizacji #529
-  if (Number(localStorage.getItem('jaga_gh_v97') || '0') < 529) {
-    localStorage.setItem('jaga_gh_v97', '529');
-    localStorage.removeItem('jaga_files_sig_v109');
-  }
+  // 1. Prawdziwy licznik commitow z GitHub API
+  const syncTrueGh = async () => {
+    try {
+      const api = 'https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now();
+      const r = await fetch(api, { cache: 'no-store' });
+      if (!r.ok) return;
+      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const exact = m ? Number(m[1]) : 0;
+      if (exact > 0) {
+        const cur = Number(localStorage.getItem('jaga_gh_v97') || '0');
+        localStorage.setItem('jaga_gh_v97', String(exact));
+        const st = document.querySelector('#jagaAdminGhVerPill strong');
+        const pill = document.getElementById('jagaAdminGhVerPill');
+        const isNewer = cur > 0 && exact > cur;
+        if (st) st.textContent = '#' + exact + (isNewer ? ' (NOWA! Kliknij)' : '');
+        if (pill && isNewer) pill.style.borderColor = '#facc15';
+      }
+    } catch (e) {}
+  };
+  setTimeout(syncTrueGh, 500);
+  setInterval(syncTrueGh, 15000);
 
-  // Kazde klikniecie przycisku "Admin" otwiera glowny Panel Admina (hub)
+  // 2. Kazde klikniecie "Admin" otwiera glowny Panel Admina (hub)
   document.addEventListener('click', (e) => {
     const admLink = e.target.closest?.('#nav-admin');
     if (!admLink) return;
@@ -5634,7 +5582,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, true);
 
-  let activeColFull = '', savedY = 0, locked = false, modalPushed = false;
+  let activeColFull = '', savedY = 0, locked = false;
   const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
   const origScrollTo = window.scrollTo.bind(window);
 
@@ -5659,6 +5607,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 400);
   };
 
+  // Zamrazanie przewijania tla BEZ manipulowania historia przegladarki (zero wyrzucania z folderu!)
   const setFreeze = (on) => {
     if (on && !locked) {
       locked = true;
@@ -5666,10 +5615,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       document.documentElement.style.setProperty('overflow', 'hidden', 'important');
       document.body.style.setProperty('overflow', 'hidden', 'important');
       document.documentElement.style.setProperty('touch-action', 'none', 'important');
-      if (!modalPushed) {
-        modalPushed = true;
-        try { history.pushState({ jagaAnyModal: true, hash: location.hash }, '', location.href); } catch (e) {}
-      }
     } else if (!on && locked) {
       locked = false;
       document.documentElement.style.removeProperty('overflow');
@@ -5678,13 +5623,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       window._lockTopScroll(1600);
       origScrollTo({ top: savedY, behavior: 'auto' });
       if (activeColFull) scrollToCollageCard(activeColFull);
-      if (modalPushed) {
-        modalPushed = false;
-        if (history.state?.jagaAnyModal) {
-          window._ignoreNextPopV114 = true;
-          try { history.back(); } catch (e) {}
-        }
-      }
     }
   };
 
@@ -5693,9 +5631,9 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (card) activeColFull = card.dataset.colFull || '';
   }, true);
 
-  const origMgr114 = window.renderCustomAlbumsManager;
+  const origMgr116 = window.renderCustomAlbumsManager;
   window.renderCustomAlbumsManager = function() {
-    if (typeof origMgr114 === 'function') origMgr114();
+    if (typeof origMgr116 === 'function') origMgr116();
     if (!window._admCollageFolderOpen) return;
     document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(c => {
       const m = (c.innerHTML || '').match(/renameCollageGroup\('([^']+)'\)/);
@@ -5729,6 +5667,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 
   window.closeCollageFolderView = function() {
+    if (document.querySelector(MODAL_SEL)) return; // Blokada wyjscia z kolazy gdy ramka jest otwarta!
     window._lockTopScroll(1600);
     window._admCollageFolderOpen = false;
     window.renderCustomAlbumsManager?.();
@@ -5736,14 +5675,20 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     centerCollageBtnNow();
   };
 
+  // Przechwycenie systemowego przycisku Cofnij w fazie capture ZANIM dotrze do starych skryptow
   window.addEventListener('popstate', function(e) {
-    if (window._ignoreNextPopV114) { window._ignoreNextPopV114 = false; e.stopImmediatePropagation(); return; }
     const openModal = document.querySelector(MODAL_SEL);
     if (openModal) {
+      e.preventDefault();
       e.stopImmediatePropagation();
-      modalPushed = false;
-      if (openModal.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
-      else { openModal.remove(); setFreeze(false); }
+      // Przywracamy aktualny hash w historii, zeby nie cofnac widoku kolazy pod spodem
+      try { history.pushState({ adm: window._admCollageFolderOpen ? 'collages' : 'photos' }, '', location.href); } catch (err) {}
+      if (openModal.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') {
+        window._closeInstantFromPop();
+      } else {
+        openModal.remove();
+        setFreeze(false);
+      }
       return;
     }
     if (window._admCollageFolderOpen && location.hash !== '#admin-collages') {
@@ -5751,31 +5696,4 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       window.closeCollageFolderView();
     }
   }, true);
-})();
-
-// === PRAWDZIWY LICZNIK COMMITOW Z API GITHUB (JAGASPLOTY/JAGA-SPLOTY - V115) ===
-(function(){
-  if (window._jagaTrueGhCounterV115) return;
-  window._jagaTrueGhCounterV115 = true;
-  localStorage.setItem('jaga_gh_v97', '530');
-  const syncTrueGh = async () => {
-    try {
-      const api = 'https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now();
-      const r = await fetch(api, { cache: 'no-store' });
-      if (!r.ok) return;
-      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const exact = m ? Number(m[1]) : 0;
-      if (exact > 0) {
-        const cur = Number(localStorage.getItem('jaga_gh_v97') || '0');
-        localStorage.setItem('jaga_gh_v97', String(exact));
-        const st = document.querySelector('#jagaAdminGhVerPill strong');
-        const pill = document.getElementById('jagaAdminGhVerPill');
-        const isNewer = cur > 0 && exact > cur;
-        if (st) st.textContent = '#' + exact + (isNewer ? ' (NOWA! Kliknij)' : '');
-        if (pill && isNewer) pill.style.borderColor = '#facc15';
-      }
-    } catch (e) {}
-  };
-  setTimeout(syncTrueGh, 600);
-  setInterval(syncTrueGh, 15000);
 })();
