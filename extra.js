@@ -5540,16 +5540,17 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 
 
-// === STABILNY WSKAZNIK AKTUALIZACJI BEZ MIGANIA (V121-A) ===
+
+// === WIDOCZNY WSKAZNIK AKTUALIZACJI TELEFON + LAPTOP (V122-A) ===
 (function(){
-  if (window._jagaStableGhV121) return; window._jagaStableGhV121 = true;
-  let ghNum = Number(localStorage.getItem('jaga_gh_exact') || '0'), isNewer = false;
+  if (window._jagaGhVisibleV122) return; window._jagaGhVisibleV122 = true;
+  let ghNum = Math.max(536, Number(localStorage.getItem('jaga_gh_exact') || '536')), isNewer = false;
   const renderPill = () => {
     const live = document.getElementById('jagaLiveVisitorsBox');
     const isAdm = Object.keys(localStorage).some(k => k.includes('auth-token'));
     const onHome = !location.hash || location.hash === '#home';
     let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!live || !isAdm || !onHome || !ghNum) { if (pill) pill.style.display = 'none'; return; }
+    if (!live || !isAdm || !onHome) { if (pill) pill.style.display = 'none'; return; }
     if (!pill) {
       pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
       pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
@@ -5572,19 +5573,19 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
         const seen = Number(localStorage.getItem('jaga_gh_seen') || String(n));
         if (!localStorage.getItem('jaga_gh_seen')) localStorage.setItem('jaga_gh_seen', String(n));
         isNewer = n > seen; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n));
-        renderPill();
       }
     } catch (e) {}
+    renderPill();
   };
   new MutationObserver(renderPill).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', renderPill); window.addEventListener('hashchange', renderPill);
-  setTimeout(checkGh, 400); setInterval(checkGh, 15000);
+  renderPill(); setTimeout(checkGh, 500); setInterval(checkGh, 15000);
 })();
 
-// === BEZPIECZNE EDYTUJ NA KOLAZACH + COFNIJ BEZ WYRZUCANIA (V121-B) ===
+// === NIEZAWODNE EDYTUJ I COFNIJ BEZ WYRZUCANIA ZE STRONY (V122-B) ===
 (function(){
-  if (window._jagaSafeEditV121) return; window._jagaSafeEditV121 = true;
-  let activeCol = '', activePid = '', savedY = 0, locked = false;
+  if (window._jagaSafeEditV122) return; window._jagaSafeEditV122 = true;
+  let activeCol = '', savedY = 0, locked = false;
   const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox', origScroll = window.scrollTo.bind(window);
   window.scrollTo = function(a, b) {
     const topVal = (typeof a === 'object' && a !== null) ? Number(a.top) : Number(b);
@@ -5595,7 +5596,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   const restoreCard = () => {
     window._lockTopScroll(1800);
     const go = () => {
-      const c = activeCol ? Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === activeCol) : (activePid ? document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + activePid + '"]') : null);
+      const c = activeCol ? Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === activeCol) : null;
       if (c) { const r = c.getBoundingClientRect(); origScroll({ top: Math.max(0, r.top + window.pageYOffset - Math.max(90, (window.innerHeight - r.height) / 2)), behavior: 'auto' }); }
       else origScroll({ top: savedY, behavior: 'auto' });
     };
@@ -5603,6 +5604,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
   window.renameCollageGroup = function(fullColName) {
     activeCol = fullColName; window._lockTopScroll(2000);
+    try { history.pushState({ jagaColEdit: true }, '', location.href); } catch (e) {}
     const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), oldSub = (parts[1] || '').trim();
     window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
       const cleanSub = newSub.replace(/\//g, '-').trim();
@@ -5618,8 +5620,15 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     else if (!on && locked) { locked = false; document.documentElement.style.removeProperty('overflow'); document.body.style.removeProperty('overflow'); restoreCard(); }
   };
   new MutationObserver(() => setFreeze(!!document.querySelector(MODAL_SEL))).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('touchmove', (e) => { if (locked && !e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) e.preventDefault(); }, { passive: false, capture: true });
-  document.addEventListener('wheel', (e) => { if (locked && !e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) e.preventDefault(); }, { passive: false, capture: true });
+  window.addEventListener('popstate', (e) => {
+    const m = document.querySelector(MODAL_SEL);
+    if (m) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { history.pushState({ adm: 'collages' }, '', location.href); } catch (err) {}
+      if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
+      else { m.remove(); setFreeze(false); }
+    }
+  }, true);
   document.addEventListener('click', (e) => {
     if (!e.target.closest?.('#nav-admin')) return;
     e.preventDefault(); e.stopImmediatePropagation();
