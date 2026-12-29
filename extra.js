@@ -5753,3 +5753,51 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   setTimeout(checkFilesChange, 2500);
   setInterval(checkFilesChange, 12000);
 })();
+
+// === BLOKADA PRZEWIJANIA TLA POD OKNEM PRZENIES / USUN (TELEFON + LAPTOP - V110) ===
+(function(){
+  if (window._jagaModalScrollFreezeV110) return;
+  window._jagaModalScrollFreezeV110 = true;
+
+  let savedY = 0, locked = false;
+  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
+
+  const setFreeze = (on) => {
+    if (on && !locked) {
+      locked = true;
+      savedY = window.scrollY || window.pageYOffset || 0;
+      document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+      document.body.style.setProperty('overflow', 'hidden', 'important');
+      document.body.style.setProperty('position', 'fixed', 'important');
+      document.body.style.setProperty('top', '-' + savedY + 'px', 'important');
+      document.body.style.setProperty('left', '0', 'important');
+      document.body.style.setProperty('right', '0', 'important');
+      document.body.style.setProperty('width', '100%', 'important');
+    } else if (!on && locked) {
+      locked = false;
+      document.documentElement.style.removeProperty('overflow');
+      document.body.style.removeProperty('overflow');
+      document.body.style.removeProperty('position');
+      document.body.style.removeProperty('top');
+      document.body.style.removeProperty('left');
+      document.body.style.removeProperty('right');
+      document.body.style.removeProperty('width');
+      window.scrollTo({ top: savedY, behavior: 'auto' });
+    }
+  };
+
+  const preventBgScroll = (e) => {
+    if (!locked) return;
+    const modal = document.querySelector(MODAL_SEL);
+    if (!modal) { setFreeze(false); return; }
+    const scrollable = e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]');
+    if (!scrollable) e.preventDefault();
+  };
+
+  document.addEventListener('touchmove', preventBgScroll, { passive: false, capture: true });
+  document.addEventListener('wheel', preventBgScroll, { passive: false, capture: true });
+
+  new MutationObserver(() => {
+    setFreeze(!!document.querySelector(MODAL_SEL));
+  }).observe(document.body, { childList: true, subtree: true });
+})();
