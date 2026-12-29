@@ -1,4 +1,4 @@
-window.escHtml = function(s) {
+﻿window.escHtml = function(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
 window.validateImageFile = function(f) {
@@ -8,7 +8,7 @@ window.validateImageFile = function(f) {
 };
 const SB_URL = 'https://' + 'fycguvqnsqcolygidike' + '.supabase.co';
 const SB_KEY = 'sb_publishable_4iyk3EuBWiX42GZfk5dOTQ_AP7MNAKt';
-const sb = window.supabase.createClient(SB_URL, SB_KEY);
+var sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 window.allPhotos = []; window.currentAlbum = 'Ogólny'; window.lbList = []; window.lbIdx = 0; window.visibleCount = 24; window.activeSearchQuery = '';
 
 window.unlockAdminBtn = function() {
@@ -106,7 +106,7 @@ window.uploadAdminPhotos = async function() {
 window.renderAdminPhotos = function() {
   const box = document.getElementById('adminPhotoGrid'); if (!box) return;
   const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
-  box.innerHTML = srt.map(p => `<div class="admin-photo-card"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${escHtml(p.album_name)}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description ? escHtml(p.description) : '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
+  box.innerHTML = srt.map(p => `<div class="admin-photo-card" data-photo-id="${p.id}"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${escHtml(p.album_name)}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description ? escHtml(p.description) : '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
 };
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
   document.getElementById('jagaInstantBox')?.remove();
@@ -160,8 +160,7 @@ window.editPhotoDesc = function(id) {
   const p = allPhotos.find(x => x.id === id);
   if (!p) return;
   window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => {
-    await sb.from('photos').update({ description: clean }).eq('id', id);
-    await loadPhotos();
+    const savedY = window.scrollY; await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); window.scrollTo(0, savedY); document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' });
   });
 };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
@@ -315,7 +314,16 @@ const isA=!!sess?.session;
 if(st){try{localStorage.setItem('jaga_promo_cache',(st.promo_badge||'').trim());}catch(x){}window.applyPromoBadge?.(st.promo_badge||'');const i=document.getElementById('lockMsgInput');if(i)i.value=st.lock_message||'';const p=document.getElementById('admPhoneInput');if(p&&st.contact_phone)p.value=st.contact_phone;const e=document.getElementById('admEmailInput');if(e&&st.contact_email)e.value=st.contact_email;applyContactData(st.contact_phone,st.contact_email);if(st.is_locked&&!isA){document.getElementById('siteLockText').innerText=st.lock_message;document.getElementById('siteLockOverlay')?.classList.add('active');}}
 updateAdminUI(isA);await loadPhotos();
 }
-startApp();
+var _jagaWaitSupabase = setInterval(function(){
+  if (!sb && window.supabase && window.supabase.createClient) {
+    sb = window.supabase.createClient(SB_URL, SB_KEY);
+    clearInterval(_jagaWaitSupabase);
+    if (typeof startApp === 'function') startApp();
+  }
+}, 100);
+if (sb) startApp();
+
+
 
 
 
