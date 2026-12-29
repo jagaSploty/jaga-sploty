@@ -5175,7 +5175,7 @@ window.renameCollageGroup = function(fullColName) {
     m.style.transition = 'opacity 0.14s ease';
     m.style.opacity = '0';
     setTimeout(() => {
-      if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
+      if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') { window._closeInstantFromPop(); return; }
       else m.remove();
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
@@ -5224,3 +5224,4 @@ window.renameCollageGroup = function(fullColName) {
   setInterval(autoPollUpdate, 10000);
   setTimeout(autoPollUpdate, 2500);
 })();
+
