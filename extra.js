@@ -1936,7 +1936,7 @@ window.loadReviews = async function() {
         }
       } else if (/opini|wątk/i.test(rawTxt)) {
         revItems.push('<div style="padding:2px 0;border-bottom:1px dashed rgba(255,255,255,0.08);">' + timeStr + escHtml(cleanTxt) + '</div>');
-      } else if (/kontakt z adminem/i.test(rawTxt)) {
+      } else if (/🛡️\s*VPN/i.test(rawTxt)) { contactItems.push('<div style="padding:2px 0;color:#fca5a5;font-weight:700;">' + timeStr + escHtml(cleanTxt) + '</div>'); } else if (/kontakt z adminem/i.test(rawTxt)) {
         let actTs = 0;
         const mAt = String(a.at || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
         if (mAt) actTs = new Date(Number(mAt[1]), Number(mAt[2]) - 1, Number(mAt[3]), Number(mAt[4]), Number(mAt[5])).getTime();
@@ -5597,6 +5597,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
 
 
 
