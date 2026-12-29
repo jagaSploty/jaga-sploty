@@ -334,3 +334,24 @@ Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]
   };
   setInterval(fixNewBox, 700);
 })();
+
+(function(){
+  const stripTech = (s) => String(s || '')
+    .replace(/\s*\[pid:[^\]]*\]/gi, '')
+    .replace(/\s*\[SES:[^\]]*\]/gi, '')
+    .replace(/\b\d{6,}[a-z0-9_-]*\.(jpg|jpeg|png|webp|gif)\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  const cleanHistoryCells = () => {
+    const mount = document.getElementById('admVisitorsMount');
+    if (!mount) return;
+    mount.querySelectorAll('.jaga-body-table tbody td:nth-child(6)').forEach(td => {
+      if (td.dataset.jagaTxtCleaned === '1') return;
+      const orig = td.innerHTML;
+      const next = stripTech(orig);
+      if (next !== orig) td.innerHTML = next;
+      td.dataset.jagaTxtCleaned = '1';
+    });
+  };
+  setInterval(cleanHistoryCells, 600);
+})();
