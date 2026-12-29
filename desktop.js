@@ -352,13 +352,6 @@
     if (window.innerWidth < 769) return;
     const bar = document.getElementById('jagaHeroSocialBar');
     const heroBox = document.querySelector('#page-home .hero-image-box');
-    const liveBox = document.getElementById('jagaLiveVisitorsBox');
-    const headerEl = document.querySelector('header');
-    if (liveBox && headerEl && liveBox.parentNode !== headerEl) {
-      headerEl.style.position = 'sticky';
-      headerEl.appendChild(liveBox);
-      liveBox.style.cssText = 'position:absolute;bottom:-14px;left:52px;display:inline-flex;align-items:center;gap:7px;background:rgba(16,24,18,0.95);border:1.5px solid #22c55e;color:#4ade80;padding:3px 11px;border-radius:8px;font-size:12px;font-weight:700;z-index:1050;';
-    }
     if (!bar || !heroBox) return;
     let col = heroBox.closest('.hero-right-col');
     if (!col) {
@@ -1392,6 +1385,7 @@
     });
   };
 })();
+
 
 
 

@@ -382,11 +382,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
 
-  inp.addEventListener('focusout', () => {
-    setTimeout(() => {
-      if (!done && !saveClicked && document.activeElement?.id !== 'jagaInstantSubmit') finish(false);
-    }, 220);
-  });
+  
   inp.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); }
     else if (e.key === 'Escape' || e.key === 'Back' || e.key === 'BrowserBack' || e.keyCode === 4) { e.preventDefault(); finish(false); }
@@ -399,3 +395,4 @@ window.editPhotoDesc = function(id) {
   const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';
   window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => { await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); }, sel);
 };
+
