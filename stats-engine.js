@@ -6,16 +6,25 @@
   const st = document.createElement('style');
   st.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row{background:rgba(153,27,27,0.34)!important;box-shadow:inset 0 0 0 2px #ef4444!important;} #admDesktopAnalyticsMount th:last-child,#admDesktopAnalyticsMount td:last-child{min-width:260px!important;max-width:320px!important;white-space:normal!important;word-break:break-word!important;}';
   document.head.appendChild(st);
+  const PORTALS = [
+    { code: 'FB', label: 'FB', icon: '📘', ua: /FBAN|FBAV/i, ref: 'facebook.com' },
+    { code: 'MESSENGER', label: 'Messenger', icon: '💬', ua: /FB_IAB|Orca/i, ref: 'messenger.com' },
+    { code: 'IG', label: 'Instagram', icon: '📸', ua: /Instagram/i, ref: 'instagram.com' },
+    { code: 'WA', label: 'WhatsApp', icon: '💚', ua: /WhatsApp/i, ref: 'wa.me' },
+    { code: 'GOOGLE', label: 'Google', icon: '🔍', ua: null, ref: 'google.' },
+    { code: 'TT', label: 'TikTok', icon: '🎵', ua: /TikTok|BytedanceWebview|musical_ly/i, ref: 'tiktok.com' }
+  ];
+  window.JAGA_PORTALS = PORTALS;
   const detectSource = () => {
     const p = new URLSearchParams(location.search), utm = (p.get('src') || p.get('utm_source') || '').trim();
-    if (utm) return utm.toUpperCase().slice(0, 30);
+    if (utm) {
+      const base = utm.split('_')[0].toUpperCase();
+      const hit = PORTALS.find(x => x.code === base || x.label.toUpperCase() === base);
+      return hit ? (utm.includes('_') ? hit.label + ' (' + utm.slice(base.length + 1) + ')' : hit.label) : utm.toUpperCase().slice(0, 30);
+    }
     const ua = navigator.userAgent || '', ref = (document.referrer || '').toLowerCase();
-    if (/FBAN|FBAV/i.test(ua) || ref.includes('facebook.com')) return 'FB';
-    if (/FB_IAB|Orca/i.test(ua) || ref.includes('messenger.com')) return 'Messenger';
-    if (/Instagram/i.test(ua) || ref.includes('instagram.com')) return 'Instagram';
-    if (/WhatsApp/i.test(ua) || ref.includes('wa.me')) return 'WhatsApp';
-    if (ref.includes('google.')) return 'Google';
-    return '';
+    const found = PORTALS.find(x => (x.ua && x.ua.test(ua)) || (x.ref && ref.includes(x.ref)));
+    return found ? found.label : '';
   };
   window._jagaEntrySource = detectSource();
   const waitSb = async () => { for (let i = 0; i < 40; i++) { if (typeof sb !== 'undefined' && sb && sb.rpc) return sb; await new Promise(r => setTimeout(r, 100)); } return null; };
@@ -150,9 +159,9 @@
           const ipRaw = ((ipCell.textContent || '').match(/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|[0-9a-fA-F:]{6,})/) || [])[1] || '', rec = byIp.get(ipRaw) || {};
           if (!ipRaw || ipRaw === '-') { tr.remove(); return; }
           const rawName = (rec.client_name || (ipCell.textContent.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || (ipRaw === '185.72.186.247' ? 'fox' : '')).trim(), dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '', src = rec.source_tag || rec.device_info?.source || '';
-          const lastActTxt = Array.isArray(rec.actions) && rec.actions.length ? String(rec.actions[rec.actions.length - 1].txt || '') : ''; const activeVpnNow = /VPN/i.test(lastActTxt) && !/Wejście na stronę|Kontakt/i.test(lastActTxt); const nameCol = activeVpnNow ? '#9ca3af' : '#ffffff'; ipCell.querySelectorAll('span').forEach(sp => { if (/VPN\/Proxy/i.test(sp.textContent)) { sp.style.background = activeVpnNow ? '#991b1b' : '#374151'; sp.style.color = activeVpnNow ? '#fecaca' : '#9ca3af'; sp.style.borderColor = activeVpnNow ? '#ef4444' : '#4b5563'; } }); const hasHistVpn = !!(rec.is_vpn || (Array.isArray(rec.security_events) && rec.security_events.length > 0) || dispName); const vpnPill = hasHistVpn ? ('<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;border:1px solid ' + (activeVpnNow ? '#ef4444;background:#991b1b;color:#fecaca;' : '#4b5563;background:#374151;color:#9ca3af;') + '">🛡️ VPN/Proxy</span>') : ''; if (dispName || hasHistVpn || (src && src !== 'Bezpośrednie')) ipCell.insertAdjacentHTML('beforeend', '<div style="margin-top:5px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;">' + (dispName ? '<span style="color:' + nameCol + ';font-weight:800;font-size:12px;">👤 ' + esc(dispName) + '</span>' : '') + vpnPill + ((src && src !== 'Bezpośrednie') ? '<span style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">📘 ' + esc(src) + '</span>' : '') + '</div>');
+          const lastActTxt = Array.isArray(rec.actions) && rec.actions.length ? String(rec.actions[rec.actions.length - 1].txt || '') : ''; const activeVpnNow = /VPN/i.test(lastActTxt) && !/Wejście na stronę|Kontakt/i.test(lastActTxt); const nameCol = activeVpnNow ? '#9ca3af' : '#ffffff'; ipCell.querySelectorAll('span').forEach(sp => { if (/VPN\/Proxy/i.test(sp.textContent)) { sp.style.background = activeVpnNow ? '#991b1b' : '#374151'; sp.style.color = activeVpnNow ? '#fecaca' : '#9ca3af'; sp.style.borderColor = activeVpnNow ? '#ef4444' : '#4b5563'; } }); const hasHistVpn = !!((rec.is_vpn || (Array.isArray(rec.security_events) && rec.security_events.length > 0) || dispName) && !ipCell.innerHTML.includes('VPN/Proxy')); const vpnPill = hasHistVpn ? ('<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;border:1px solid ' + (activeVpnNow ? '#ef4444;background:#991b1b;color:#fecaca;' : '#4b5563;background:#374151;color:#9ca3af;') + '">🛡️ VPN/Proxy</span>') : ''; if (dispName || hasHistVpn || (src && src !== 'Bezpośrednie')) ipCell.insertAdjacentHTML('beforeend', '<div style="margin-top:5px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;">' + (dispName ? '<span style="color:' + nameCol + ';font-weight:800;font-size:12px;">👤 ' + esc(dispName) + '</span>' : '') + vpnPill + ((src && src !== 'Bezpośrednie') ? '<span style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">' + ((PORTALS.find(x => src.toUpperCase().startsWith(x.label.toUpperCase()))?.icon) || '🌐') + ' ' + esc(src) + '</span>' : '') + '</div>');
           const evts = Array.isArray(rec.security_events) ? rec.security_events.map(e => String(e.evt || e.txt || e)) : [], ipReason = (ipCell.textContent.match(/Wykryto VPN:\s*([^\n]+)/) || [])[1] || '', isVpn = !!(rec.is_vpn || ipCell.innerHTML.includes('VPN/Proxy')), isBan = [rec.ip_address, rec.client_id, rawName ? ('AUTOR:' + rawName) : ''].some(k => k && bSet.has(String(k).trim()));
-          if (isVpn || isBan) {
+          if (isVpn || isBan) { tr.style.removeProperty('background'); tr.style.removeProperty('box-shadow');
             tr.classList.add('jaga-danger-row');
             const list = [...(isBan ? ['🚫 Klient znajduje się na Czarnej Liście (BAN)'] : []), ...(ipReason ? ['🛡️ ' + ipReason.trim()] : (isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy'] : [])), ...evts];
             repCell.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;font-size:11px;color:#fecaca;">' + list.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>';
@@ -166,6 +175,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 
