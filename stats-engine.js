@@ -64,7 +64,7 @@
   if (sessionStorage.getItem('jaga_vpn_active') === '1') showVpnWall();
   verifyLive(false).then(() => { if (!vpnBlocked && !sessionStorage.getItem('jaga_ses_logged')) { sessionStorage.setItem('jaga_ses_logged', '1'); window.sendUnifiedEvent({ action: 'Wejście na stronę', page: 'Wizytówka', isNewSession: true }); } });
   navigator.connection?.addEventListener?.('change', () => verifyLive(false)); window.addEventListener('online', () => verifyLive(false)); window.addEventListener('focus', () => verifyLive(false)); document.addEventListener('visibilitychange', () => { if (!document.hidden) verifyLive(false); });
-  ['pointerdown', 'submit'].forEach(ev => document.addEventListener(ev, e => { if ((vpnBlocked || checking) && !e.target?.closest?.('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); verifyLive(false); } }, true));
+  ['pointerdown', 'submit'].forEach(ev => document.addEventListener(ev, e => { if (vpnBlocked && !e.target?.closest?.('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); verifyLive(false); } }, true));
 })();
 (function(){
   const visitedTabs = new Set(['Wizytówka']);
@@ -152,3 +152,4 @@
     });
   };
 })();
+
