@@ -5539,203 +5539,124 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 
 
-// === UNIWERSALNA OBSLUGA WSZYSTKICH PRZYCISKOW I RAMEK + COFNIJ (V118) ===
+// === RAMKA AKTUALIZACJI NA TELEFONIE ADMINA (V120-A) ===
 (function(){
-  if (window._jagaAllButtonsBackV118) return;
-  window._jagaAllButtonsBackV118 = true;
-
-  // 1. Prawdziwy licznik commitow z GitHub API
-  const syncTrueGh = async () => {
-    try {
-      const api = 'https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now();
-      const r = await fetch(api, { cache: 'no-store' });
-      if (!r.ok) return;
-      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
-      const exact = m ? Number(m[1]) : 0;
-      if (exact > 0) {
-        const cur = Number(localStorage.getItem('jaga_gh_v97') || '0');
-        localStorage.setItem('jaga_gh_v97', String(exact));
-        const st = document.querySelector('#jagaAdminGhVerPill strong');
-        const pill = document.getElementById('jagaAdminGhVerPill');
-        const isNewer = cur > 0 && exact > cur;
-        if (st) st.textContent = '#' + exact + (isNewer ? ' (NOWA! Kliknij)' : '');
-        if (pill && isNewer) pill.style.borderColor = '#facc15';
-      }
-    } catch (e) {}
+  if (window._jagaGhPillV120) return; window._jagaGhPillV120 = true;
+  let exactNum = Math.max(534, Number(localStorage.getItem('jaga_gh_v97') || '534')), hasNew = false;
+  const drawPill = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox'), isAdm = Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (!live || !isAdm) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
+      pill.onclick = () => { location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')); };
+    }
+    if (pill.parentElement !== document.body) document.body.appendChild(pill);
+    const lr = live.getBoundingClientRect(), onHome = !location.hash || location.hash === '#home';
+    const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
+    if (onHome && lr.width > 0 && lr.bottom > 0) {
+      const txt = isPh ? ('#' + exactNum + (hasNew ? ' Klik' : '')) : ('Aktualizacja: #' + exactNum + (hasNew ? ' (NOWA! Kliknij)' : ''));
+      const st = pill.querySelector('strong'); if (st && st.textContent !== txt) st.textContent = txt;
+      pill.style.cssText = 'position:fixed!important;top:' + Math.round(lr.top) + 'px!important;left:' + Math.round(lr.right + 8) + 'px!important;height:' + Math.round(lr.height) + 'px!important;display:inline-flex!important;align-items:center!important;gap:6px!important;background:rgba(21,128,61,0.26)!important;border:1.5px solid ' + (hasNew ? '#facc15' : '#22c55e') + '!important;color:#4ade80!important;padding:0 10px!important;border-radius:8px!important;font-size:12px!important;font-weight:800!important;cursor:pointer!important;z-index:1200!important;';
+    } else pill.style.display = 'none';
   };
-  setTimeout(syncTrueGh, 500);
-  setInterval(syncTrueGh, 15000);
+  const pollGh = async () => {
+    try {
+      const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' });
+      const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
+      const n = m ? Number(m[1]) : 0;
+      if (n > 0) { if (n > exactNum) hasNew = true; exactNum = n; localStorage.setItem('jaga_gh_v97', String(n)); drawPill(); }
+    } catch (x) {}
+  };
+  setInterval(drawPill, 250); setTimeout(pollGh, 500); setInterval(pollGh, 12000);
+})();
 
-  // 2. Kazde klikniecie "Admin" otwiera glowny Panel Admina (hub)
-  document.addEventListener('click', (e) => {
-    const admLink = e.target.closest?.('#nav-admin');
-    if (!admLink) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    window._admCollageFolderOpen = false;
-    window._currentAdmSubTab = 'hub';
-    window._jagaBlockTopScrollUntil = 0;
-    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
-    window.syncActiveNavLink?.('admin');
-    window.syncTopBackButton?.('admin');
-    if (location.hash !== '#admin') history.pushState({ page: 'admin' }, '', '#admin');
-    window.switchAdmTab?.('hub', true);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, true);
-
-  let activeColFull = '', activePhotoId = '', savedY = 0, locked = false, hasGuardState = false;
-  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
-  const origScrollTo = window.scrollTo.bind(window);
-
+// === FIX EDYTUJ NA KOLAZACH + RESET ADMIN (V120-B) ===
+(function(){
+  if (window._jagaEditCollageFixV120) return; window._jagaEditCollageFixV120 = true;
+  let activeCol = '', activePid = '', savedY = 0, locked = false, guardPushed = false;
+  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox', origScroll = window.scrollTo.bind(window);
   window.scrollTo = function(a, b) {
     const topVal = (typeof a === 'object' && a !== null) ? Number(a.top) : Number(b);
     if (topVal === 0 && (window._jagaBlockTopScrollUntil || 0) > Date.now()) return;
-    return origScrollTo(a, b);
+    return origScroll(a, b);
   };
-  window._lockTopScroll = (ms) => { window._jagaBlockTopScrollUntil = Date.now() + (ms || 1600); };
-
-  const restoreTargetCard = () => {
-    window._lockTopScroll(1600);
+  window._lockTopScroll = (ms) => { window._jagaBlockTopScrollUntil = Date.now() + (ms || 1800); };
+  const backToCard = () => {
+    window._lockTopScroll(1800);
     const go = () => {
-      if (activeColFull) {
-        const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card'))
-          .find(c => c.dataset.colFull === activeColFull || (c.innerHTML || '').includes(activeColFull));
-        if (card) {
-          const r = card.getBoundingClientRect();
-          origScrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(90, (window.innerHeight - r.height) / 2)), behavior: 'auto' });
-          return;
-        }
-      }
-      if (activePhotoId) {
-        const pCard = document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + activePhotoId + '"]');
-        if (pCard) {
-          const r = pCard.getBoundingClientRect();
-          origScrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(90, (window.innerHeight - r.height) / 2)), behavior: 'auto' });
-          return;
-        }
-      }
-      origScrollTo({ top: savedY, behavior: 'auto' });
+      const c = activeCol ? Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === activeCol) : (activePid ? document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + activePid + '"]') : null);
+      if (c) { const r = c.getBoundingClientRect(); origScroll({ top: Math.max(0, r.top + window.pageYOffset - Math.max(90, (window.innerHeight - r.height) / 2)), behavior: 'auto' }); }
+      else origScroll({ top: savedY, behavior: 'auto' });
     };
-    go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 400);
+    go(); requestAnimationFrame(go); setTimeout(go, 160); setTimeout(go, 420);
   };
+  window.renameCollageGroup = function(fullColName) {
+    activeCol = fullColName; window._lockTopScroll(2000);
+    const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), oldSub = (parts[1] || '').trim();
+    window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
+      const cleanSub = newSub.replace(/\//g, '-').trim();
+      if (!cleanSub || cleanSub === oldSub) return;
+      activeCol = base + ' / ' + cleanSub;
+      await sb.from('photos').update({ album_name: activeCol }).eq('album_name', fullColName);
+      if (typeof loadPhotos === 'function') await loadPhotos(base);
+      window._admCollageFolderOpen = true; window.renderCustomAlbumsManager?.(); backToCard();
+    });
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('#nav-admin')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    window._admCollageFolderOpen = false; window._currentAdmSubTab = 'hub'; window._jagaBlockTopScrollUntil = 0;
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
+    window.syncActiveNavLink?.('admin'); window.syncTopBackButton?.('admin');
+    if (location.hash !== '#admin') history.pushState({ page: 'admin' }, '', '#admin');
+    window.switchAdmTab?.('hub', true); origScroll({ top: 0, behavior: 'auto' });
+  }, true);
+  window._jagaBackToCardV120 = backToCard;
+})();
 
-  const closeAllModalsNow = (fromPop) => {
-    const inst = document.getElementById('jagaInstantBox');
-    if (inst && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
-    else if (inst) inst.remove();
+// === OBSLUGA COFNIJ DLA WSZYSTKICH RAMEK I ZAMROZENIE TLA (V120-C) ===
+(function(){
+  if (window._jagaModalGuardV120) return; window._jagaModalGuardV120 = true;
+  let locked = false, guardPushed = false;
+  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
+  const closeModals = (fromPop) => {
+    if (document.getElementById('jagaInstantBox') && typeof window._closeInstantFromPop === 'function') window._closeInstantFromPop();
+    else document.getElementById('jagaInstantBox')?.remove();
     document.getElementById('jagaMoveModal')?.remove();
     document.getElementById('jagaDelGroupModal')?.remove();
     setFreeze(false, fromPop);
   };
-
   const setFreeze = (on, fromPop) => {
     if (on && !locked) {
       locked = true;
-      savedY = window.scrollY || window.pageYOffset || 0;
       document.documentElement.style.setProperty('overflow', 'hidden', 'important');
       document.body.style.setProperty('overflow', 'hidden', 'important');
-      document.documentElement.style.setProperty('touch-action', 'none', 'important');
-      if (!hasGuardState) {
-        hasGuardState = true;
-        try { history.pushState({ jagaModalGuard: true }, '', location.href); } catch (e) {}
-      }
+      if (!guardPushed) { guardPushed = true; try { history.pushState({ jagaModalGuard: true, adm: window._admCollageFolderOpen ? 'collages' : 'photos' }, '', location.href); } catch (e) {} }
     } else if (!on && locked) {
       locked = false;
       document.documentElement.style.removeProperty('overflow');
       document.body.style.removeProperty('overflow');
-      document.documentElement.style.removeProperty('touch-action');
-      restoreTargetCard();
-      if (hasGuardState) {
-        hasGuardState = false;
-        if (!fromPop && history.state?.jagaModalGuard) {
-          window._skipPopOnceV118 = true;
-          try { history.back(); } catch (e) {}
-        }
-      }
+      window._jagaBackToCardV120?.();
+      if (guardPushed) { guardPushed = false; if (!fromPop && history.state?.jagaModalGuard) { window._skipPopV120 = true; try { history.back(); } catch (e) {} } }
     }
   };
-
-  // Zapamietanie kliknietego kolazu lub zdjecia przed otwarciem jakiejkolwiek ramki
-  document.addEventListener('pointerdown', (e) => {
-    const colCard = e.target.closest?.('#admCustomAlbumsBox .admin-photo-card');
-    if (colCard) { activeColFull = colCard.dataset.colFull || ''; activePhotoId = ''; return; }
-    const phCard = e.target.closest?.('#adminPhotoGrid .admin-photo-card');
-    if (phCard) { activePhotoId = phCard.getAttribute('data-photo-id') || ''; activeColFull = ''; }
-  }, true);
-
-  // Jesli wewnatrz ramki (np. Przenies) uzytkownik otworzy klawiature i nacisnie Cofnij -> zamyka ramke razem z klawiatura
-  document.addEventListener('focusout', (e) => {
-    const inp = e.target;
-    if (!inp || (inp.tagName !== 'INPUT' && inp.tagName !== 'TEXTAREA')) return;
-    const modal = inp.closest?.('#jagaMoveModal, #jagaDelGroupModal');
-    if (!modal) return;
-    setTimeout(() => {
-      const stillOpen = document.getElementById(modal.id);
-      if (stillOpen && !stillOpen.contains(document.activeElement)) {
-        closeAllModalsNow(false);
-      }
-    }, 240);
-  }, true);
-
-  const origMgr118 = window.renderCustomAlbumsManager;
+  const origMgr = window.renderCustomAlbumsManager;
   window.renderCustomAlbumsManager = function() {
-    if (typeof origMgr118 === 'function') origMgr118();
+    if (typeof origMgr === 'function') origMgr();
     if (!window._admCollageFolderOpen) return;
     document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(c => {
       const m = (c.innerHTML || '').match(/renameCollageGroup\('([^']+)'\)/);
       if (m) c.dataset.colFull = m[1].replace(/\\\\/g, '\\').replace(/\\'/g, "'");
     });
-    if (activeColFull) restoreTargetCard();
   };
-
-  const preventBg = (e) => {
-    if (!locked) return;
-    if (!document.querySelector(MODAL_SEL)) { setFreeze(false, false); return; }
-    if (!e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) e.preventDefault();
-  };
-  document.addEventListener('touchmove', preventBg, { passive: false, capture: true });
-  document.addEventListener('wheel', preventBg, { passive: false, capture: true });
+  document.addEventListener('touchmove', (e) => { if (locked && !e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) e.preventDefault(); }, { passive: false, capture: true });
+  document.addEventListener('wheel', (e) => { if (locked && !e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) e.preventDefault(); }, { passive: false, capture: true });
   new MutationObserver(() => setFreeze(!!document.querySelector(MODAL_SEL), false)).observe(document.body, { childList: true, subtree: true });
-
-  const centerCollageBtnNow = () => {
-    activeColFull = ''; activePhotoId = '';
-    window._lockTopScroll(1600);
-    const go = () => {
-      const colBtn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
-      if (!colBtn) return;
-      window._jagaKeepFocusBtn = colBtn;
-      window.resetPhotosActionButtonsStyle?.(colBtn);
-      colBtn.focus({ preventScroll: true });
-      const r = colBtn.getBoundingClientRect();
-      origScrollTo({ top: Math.max(0, r.top + window.pageYOffset - Math.max(95, (window.innerHeight - r.height) / 2)), behavior: 'auto' });
-    };
-    go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 380);
-  };
-
-  window.closeCollageFolderView = function() {
-    if (document.querySelector(MODAL_SEL)) { closeAllModalsNow(false); return; }
-    window._lockTopScroll(1600);
-    window._admCollageFolderOpen = false;
-    window.renderCustomAlbumsManager?.();
-    if (location.hash === '#admin-collages') { try { history.replaceState({ adm: 'photos' }, '', '#admin-photos'); } catch (e) {} }
-    centerCollageBtnNow();
-  };
-
-  window.addEventListener('popstate', function(e) {
-    if (window._skipPopOnceV118) {
-      window._skipPopOnceV118 = false;
-      e.stopImmediatePropagation();
-      return;
-    }
-    if (document.querySelector(MODAL_SEL)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      hasGuardState = false;
-      closeAllModalsNow(true);
-      return;
-    }
-    if (window._admCollageFolderOpen && location.hash !== '#admin-collages') {
-      e.stopImmediatePropagation();
-      window.closeCollageFolderView();
-    }
+  window.addEventListener('popstate', (e) => {
+    if (window._skipPopV120) { window._skipPopV120 = false; e.stopImmediatePropagation(); return; }
+    if (document.querySelector(MODAL_SEL)) { e.preventDefault(); e.stopImmediatePropagation(); guardPushed = false; closeModals(true); return; }
+    if (window._admCollageFolderOpen && location.hash !== '#admin-collages') { e.stopImmediatePropagation(); window.closeCollageFolderView?.(); }
   }, true);
 })();
