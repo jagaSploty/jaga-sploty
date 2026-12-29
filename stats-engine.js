@@ -35,20 +35,18 @@
     document.body.appendChild(ov);
     document.getElementById('btnVpnCheck300').onclick = () => verifyLive(true);
   };
-  let _lastEvtSig = '', _lastEvtAt = 0; window.sendUnifiedEvent = async function(opts) { const sig = (opts.action || '') + '|' + (opts.page || ''); if (sig !== '|' && sig === _lastEvtSig && (Date.now() - _lastEvtAt) < 4000) return; _lastEvtSig = sig; _lastEvtAt = Date.now();
-    if (typeof sb === 'undefined' || isAdmOrExcl()) return;
+  const waitSb = async () => { for (let i = 0; i < 40; i++) { if (typeof sb !== 'undefined' && sb && sb.rpc) return sb; await new Promise(r => setTimeout(r, 100)); } return null; }; let _lastEvtSig = '', _lastEvtAt = 0; window.sendUnifiedEvent = async function(opts) { const sig = (opts.action || '') + '|' + (opts.page || ''); if (sig !== '|' && sig === _lastEvtSig && (Date.now() - _lastEvtAt) < 4000) return; _lastEvtSig = sig; _lastEvtAt = Date.now(); const db = await waitSb(); if (!db || isAdmOrExcl()) return;
     const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
     const act = opts.action ? (src && opts.isNewSession ? '[' + src + '] ' + opts.action : opts.action) : '';
-    try { await sb.rpc('jaga_record_unified_visit', { p_cid: cid, p_ip: g.ip || '', p_name: name, p_city: g.city || '', p_region: g.region || '', p_country: g.country || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_source: src, p_device: getDev(), p_action: act, p_page: opts.page || '', p_is_new_session: !!opts.isNewSession, p_is_contact: !!opts.isContact, p_add_seconds: opts.sec || 0, p_sec_event: opts.secEvent || '' }); } catch (e) {}
+    try { await db.rpc('jaga_record_unified_visit', { p_cid: cid, p_ip: g.ip || '', p_name: name, p_city: g.city || '', p_region: g.region || '', p_country: g.country || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_source: src, p_device: getDev(), p_action: act, p_page: opts.page || '', p_is_new_session: !!opts.isNewSession, p_is_contact: !!opts.isContact, p_add_seconds: opts.sec || 0, p_sec_event: opts.secEvent || '' }); } catch (e) {}
   };
-  const verifyLive = async (manual) => {
-    if (checking || isAdmOrExcl()) return; checking = true;
+  const verifyLive = async (manual) => { if (checking || isAdmOrExcl()) return; checking = true; const db = await waitSb();
     const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 2800);
     try {
       let d = null;
       try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (e) {}
       if (!d || d.success === false || !d.ip) {
-        try { const { data: sbIp } = await sb.rpc('jaga_get_client_ip'); if (sbIp && sbIp.ip) d = { success: true, ip: sbIp.ip, country: sbIp.country_code === 'PL' ? 'Poland' : (sbIp.country_code || ''), city: '', region: '', postal: '', connection: {}, security: {} }; } catch (e) {}
+        try { const { data: sbIp } = await db.rpc('jaga_get_client_ip'); if (sbIp && sbIp.ip) d = { success: true, ip: sbIp.ip, country: sbIp.country_code === 'PL' ? 'Poland' : (sbIp.country_code || ''), city: '', region: '', postal: '', connection: {}, security: {} }; } catch (e) {}
       }
       clearTimeout(tid);
       if (d && d.success !== false && d.ip) {
@@ -73,7 +71,7 @@
   document.addEventListener('pointerdown', e => { if (vpnBlocked && !e.target?.closest?.('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); verifyLive(false); } }, true);
   window.savePromoBadgeText = async function(clear) {
     const inp = document.getElementById('admPromoBadgeInp'), val = clear ? '' : (inp?.value || '').trim();
-    const { error } = await sb.from('site_settings').update({ promo_badge: val }).eq('id', 1);
+    const db = await waitSb(); if (!db) return; const { error } = await db.from('site_settings').update({ promo_badge: val }).eq('id', 1);
     if (error) return alert('Błąd zapisu ramki: ' + error.message);
     if (inp) inp.value = val; window.applyPromoBadge?.(val);
     alert(val ? 'Zapisano nową treść złotej ramki!' : 'Przywrócono domyślny napis adresowy!');
@@ -87,7 +85,7 @@
       const lockTab = document.getElementById('admTab-lock');
       if (lockTab && !document.getElementById('admPromoBadgeInp')) {
         lockTab.insertAdjacentHTML('afterbegin', '<div style="margin-bottom:20px;"><h3 style="color:#d4af37;margin-bottom:10px;">✨ Złota ramka promocyjna na wizytówce</h3><div class="form-group"><label>Tekst w ramce (zostaw puste, aby wyświetlać adres 58-260 Bielawa):</label><input type="text" id="admPromoBadgeInp" placeholder="np. PROMOCJA -20% NA WARKOCZE DO KOŃCA MIESIĄCA!"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button type="button" onclick="savePromoBadgeText(false)" class="btn-card btn-card-gold" style="justify-content:center;cursor:pointer;">💾 Zapisz złotą ramkę</button><button type="button" onclick="savePromoBadgeText(true)" class="btn-card btn-card-outline" style="justify-content:center;cursor:pointer;">🔄 Przywróć domyślny</button></div><hr style="border-color:rgba(212,175,55,0.3);margin:22px 0;"></div>');
-        sb.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle().then(({ data }) => { if (data?.promo_badge && document.getElementById('admPromoBadgeInp')) document.getElementById('admPromoBadgeInp').value = data.promo_badge; });
+        waitSb().then(db => db && db.from('site_settings').select('promo_badge').eq('id', 1).maybeSingle().then(({ data }) => { if (data?.promo_badge && document.getElementById('admPromoBadgeInp')) document.getElementById('admPromoBadgeInp').value = data.promo_badge; }));
       }
       document.querySelectorAll('#admVisitorsMount .jaga-body-table tbody td:nth-child(6)').forEach(td => { if (td.dataset.jagaClean300 === '1') return; td.dataset.jagaClean300 = '1'; const next = stripTech(td.innerHTML); if (next !== td.innerHTML) td.innerHTML = next; });
       const aMount = document.getElementById('admDesktopAnalyticsMount'), tbody = aMount?.querySelector('table tbody');
@@ -120,5 +118,8 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
+
+
 
 
