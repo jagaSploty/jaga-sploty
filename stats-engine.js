@@ -52,7 +52,7 @@
     const db = await waitSb(); if (!db || await isAdmOrExcl(db)) return;
     const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
     const act = opts.action ? (src && evType === 'visit_start' ? '[' + src + '] ' + opts.action : opts.action) : '';
-    try { await db.rpc('jaga_ingest_event', { p_event_id: uuid(), p_event_type: evType, p_cid: cid, p_name: name, p_page: opts.page || '', p_action: act, p_device: getDev(), p_source: src, p_city: g.city || '', p_region: g.region || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_add_seconds: opts.sec || 0 }); } catch (e) {}
+    try { await db.rpc('jaga_ingest_event', { p_event_id: uuid(), p_event_type: evType, p_cid: cid, p_name: name, p_page: opts.page || '', p_action: act, p_device: getDev(), p_source: src, p_ip: g.ip || '', p_country: g.country || '', p_city: g.city || '', p_region: g.region || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_add_seconds: opts.sec || 0 }); } catch (e) {}
   };
   const probeGeo = async () => {
     const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 2000);
@@ -154,3 +154,4 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
