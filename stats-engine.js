@@ -50,14 +50,14 @@
     if (evType !== 'security_alert' && sig === lastSig && (Date.now() - lastAt) < 3500) return;
     lastSig = sig; lastAt = Date.now();
     const db = await waitSb(); if (!db || await isAdmOrExcl(db)) return;
-    const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
+    if (!curGeo && !checking) await verifyLive(false); const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
     const act = opts.action ? (src && evType === 'visit_start' ? '[' + src + '] ' + opts.action : opts.action) : '';
     try { await db.rpc('jaga_ingest_event', { p_event_id: uuid(), p_event_type: evType, p_cid: cid, p_name: name, p_page: opts.page || '', p_action: act, p_device: getDev(), p_source: src, p_ip: g.ip || '', p_country: g.country || '', p_city: g.city || '', p_region: g.region || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_add_seconds: opts.sec || 0 }); } catch (e) {}
   };
   const probeGeo = async () => {
     const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 2000);
     try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d && d.success !== false && d.ip) return d; } } catch (e) {} finally { clearTimeout(tid); }
-    try { const r2 = await fetch('https://freeipapi.com', { cache: 'no-store' }); if (r2.ok) { const j = await r2.json(); if (j && j.ipAddress) return { success: true, ip: j.ipAddress, city: j.cityName || '', region: j.regionName || '', country: j.countryName || '', postal: j.zipCode || '', connection: { asn: j.asn || '', isp: j.asnOrganization || '' }, security: { proxy: !!j.isProxy } }; } } catch (e) {}
+    try { const r2 = await fetch('https://freeipapi.com' + '/api/json', { cache: 'no-store' }); if (r2.ok) { const j = await r2.json(); if (j && j.ipAddress) return { success: true, ip: j.ipAddress, city: j.cityName || '', region: j.regionName || '', country: j.countryName || '', postal: j.zipCode || '', connection: { asn: j.asn || '', isp: j.asnOrganization || '' }, security: { proxy: !!j.isProxy } }; } } catch (e) {}
     return null;
   };
   const verifyLive = async (manual) => {
@@ -94,7 +94,7 @@
     const k = String(raw || location.hash || 'home').replace(/^#?(page-)?/, '').toLowerCase() || 'home';
     if (k === 'admin') return;
     const lbl = pNames[k] || k;
-    if (k === 'kontakt' || k === 'zamowienia') { window.recordAdminContact?.(false); window.sendIngestEvent('contact_click', { action: '📞 Kontakt z Adminem (' + lbl + ')', page: lbl }); }
+    if (k === 'kontakt' || k === 'zamowienia') { window.sendIngestEvent('contact_click', { action: '📞 Kontakt z Adminem (' + lbl + ')', page: lbl }); }
     else if (!visitedTabs.has(lbl)) { visitedTabs.add(lbl); window.sendIngestEvent('page_view', { page: lbl }); }
   };
   const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); logTab(id); };
@@ -130,7 +130,7 @@
           if (freshA.length && hdr) hdr.insertAdjacentHTML('afterend', '<div id="jagaAnaAckBar" style="background:rgba(250,204,21,0.12);border:1px solid #facc15;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="color:#facc15;font-weight:700;font-size:13px;">🆕 Nowe wpisy w Analizie: ' + freshA.length + '</span><button type="button" onclick="markAnalyticsAsSeen()" class="btn-card btn-card-gold" style="padding:6px 12px;font-size:12px;cursor:pointer;">✅ Zapoznałem się (Analiza)</button></div>');
         }
         document.querySelectorAll('th.th-vpn-forensics').forEach(th => { th.innerHTML = '🚨 Alarm'; th.style.color = '#fca5a5'; });
-        const logs = window._lastDesktopLogsCache || [], bSet = window._bannedSet || new Set(), byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
+        const logs = (window._lastDesktopLogsCache || []).filter(x => x && x.ip_address && String(x.ip_address).trim() !== '-'), bSet = window._bannedSet || new Set(), byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
         Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
           const ipCell = tr.children[1], repCell = tr.children[5];
           if (!ipCell || !repCell || tr.dataset.jagaDone500 === '1') return;
@@ -154,4 +154,6 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
+
 

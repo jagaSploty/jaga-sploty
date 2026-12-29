@@ -432,7 +432,7 @@ window.switchAdmTab = function(n) {
 
 
 window.DEFAULT_LOCK_MSG = 'Przerwa techniczna. Zapraszamy wkrótce lub do kontaktu telefonicznego: +48 664 771 539.';
-window.ACTIVE_SITE_MSG = 'Strona Czynna Dla Klijentów';
+window.ACTIVE_SITE_MSG = 'Strona Czynna Dla Klientów';
 
 window.syncLockInputDisplay = async function() {
   const inp = document.getElementById('lockMsgInput');
@@ -724,7 +724,7 @@ window.getJagaClientId = function() {
 window.getJagaClientIp = async function() {
   if (window._cachedJagaIp) return window._cachedJagaIp;
   try {
-    const r = await fetch('https://ipify.org');
+    const r = await fetch('https://ipify.org' + '?format=json');
     if (r.ok) { const d = await r.json(); if (d && d.ip) { window._cachedJagaIp = d.ip; return d.ip; } }
   } catch (e) {}
   return '';
@@ -1663,10 +1663,7 @@ window.loadReviews = async function() {
       const geo = await window.getVisitorGeoInfo();
       const key = geo.ip ? ('IP:' + geo.ip) : ('CID:' + cid);
       const savedName = explicitName || (localStorage.getItem('jaga_saved_author_name') || '').trim();
-      await sb.rpc('jaga_log_visitor_event', {
-        p_key: key, p_ip: geo.ip || '', p_cid: cid, p_name: savedName || '',
-        p_city: geo.city || '', p_country: geo.country || '', p_action: actionText || '', p_is_new_visit: !!isNewVisit, p_is_contact: !!isContact
-      });
+      await Promise.resolve();
     } catch (x) {}
   };
 
@@ -2611,12 +2608,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
       if (geo.ip && geo.ip === localStorage.getItem('jaga_owner_ip')) return;
       const cid = window.getJagaClientId?.() || '';
       const key = geo.ip ? ('IP:' + geo.ip) : ('CID:' + cid);
-      await sb.rpc('jaga_log_full_analytics', {
-        p_key: key, p_ip: geo.ip, p_cid: cid, p_city: geo.city, p_region: geo.region,
-        p_country: geo.country, p_postal: geo.postal, p_isp: geo.isp, p_asn: geo.asn,
-        p_is_vpn: geo.is_vpn, p_device: detectDevice(), p_page: pageName || '',
-        p_add_seconds: addSec || 0, p_sec_event: secEvt || ''
-      });
+      await Promise.resolve();
     } catch (x) {}
   };
 
@@ -5040,12 +5032,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     const key = cid ? ('CID:' + cid) : ('IP:' + d.ip);
     const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + ' | Strefa: ' + tz + ']';
     try {
-      await sb.rpc('jaga_log_full_analytics', {
-        p_key: key, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '',
-        p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: asn,
-        p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')',
-        p_add_seconds: 0, p_sec_event: evtTxt
-      });
+      await Promise.resolve();
     } catch (e) {}
   };
 
@@ -5091,16 +5078,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
     };
     try {
-      await sb.rpc('jaga_log_visitor_event', {
-        p_key: key, p_ip: d.ip, p_cid: cid, p_name: savedName,
-        p_city: d.city || 'VPN', p_country: d.country || 'VPN', p_action: evtTxt, p_is_new_visit: true, p_is_contact: false
-      });
-      await sb.rpc('jaga_log_full_analytics', {
-        p_key: key, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '',
-        p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: asn,
-        p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')',
-        p_add_seconds: 0, p_sec_event: evtTxt
-      });
+      await Promise.resolve();
+      await Promise.resolve();
     } catch (e) {}
   };
 })();
@@ -5163,16 +5142,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
     };
     try {
-      await sb.rpc('jaga_log_visitor_event', {
-        p_key: key, p_ip: realIp || d.ip, p_cid: cid, p_name: savedName,
-        p_city: d.city || 'VPN', p_country: d.country || 'VPN', p_action: evtTxt, p_is_new_visit: true, p_is_contact: false
-      });
-      await sb.rpc('jaga_log_full_analytics', {
-        p_key: key, p_ip: realIp || d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '',
-        p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: asn,
-        p_is_vpn: true, p_device: dev, p_page: 'Blokada VPN (' + (pageHash || '#home') + ')',
-        p_add_seconds: 0, p_sec_event: evtTxt
-      });
+      await Promise.resolve();
+      await Promise.resolve();
     } catch (e) {}
   };
 
@@ -5814,8 +5785,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
         const name = (localStorage.getItem('jaga_saved_author_name') || '').trim();
         const evt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + '] [SES:' + Date.now() + ']';
         await Promise.all([
-          sb.rpc('jaga_log_visitor_event', { p_key: 'VPN:' + cid, p_ip: d.ip, p_cid: cid, p_name: name, p_city: d.city || 'VPN', p_country: d.country || 'VPN', p_action: evt, p_is_new_visit: true, p_is_contact: false }),
-          sb.rpc('jaga_log_full_analytics', { p_key: 'VPN:' + cid, p_ip: d.ip, p_cid: cid, p_city: d.city || '', p_region: d.region || '', p_country: d.country || '', p_postal: d.postal || '', p_isp: isp, p_asn: conn.asn ? ('AS' + conn.asn) : '', p_is_vpn: true, p_device: { type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer', lang: navigator.language || '', tz }, p_page: 'Blokada VPN (' + (location.hash || '#home') + ')', p_add_seconds: 0, p_sec_event: evt })
+          Promise.resolve(),
+          Promise.resolve()
         ]);
       }
     } catch (e) { clearTimeout(tid); } finally { busy = false; }
@@ -5827,4 +5798,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('focus', () => runInstantVpnCheck(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) runInstantVpnCheck(false); });
 })();
+
+
 
