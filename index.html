@@ -1,7 +1,6 @@
 ﻿<!DOCTYPE html>
 <html lang="pl">
 <head>
-<script>if(!Object.keys(localStorage).some(k=>k.includes("auth-token"))&&localStorage.getItem("jaga_owner_device")!=="1"){document.documentElement.style.visibility="hidden";}</script>
 <script id="jaga-head-device">
 (function(){
   var ph = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -14,7 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaga-Studio Splotów | Braiderstwo 58-260 Bielawa, dolnośląskie</title>
-    <link rel="stylesheet" href="style.css?v=1798537191">
+    <link rel="stylesheet" href="style.css?v=1798537764">
 <style id="jaga-clean-phone-fix">
   .page-view:not(.active), #page-home:not(.active) { display: none !important; }
   footer { position: static !important; bottom: auto !important; left: auto !important; right: auto !important; width: 100% !important; }
@@ -127,6 +126,7 @@
 </style>
 </head>
 <body>
+<div id="jagaVpnBootGate" style="position:fixed;inset:0;background:#141110;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;"><div style="font-family:Georgia,serif;font-size:1.35rem;font-weight:700;color:#C59B48;">Jaga-Studio Splotów</div><div style="display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:999px;border:1px solid rgba(197,155,72,0.45);background:rgba(197,155,72,0.1);color:#F9F6F0;font-size:13px;font-weight:600;"><span style="width:10px;height:10px;border-radius:50%;background:#facc15;box-shadow:0 0 10px #facc15;"></span><span>Inicjalizacja...</span></div></div>
   <div id="jagaBootCurtain" style="position:fixed;inset:0;background:#141110;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.2s ease;">
     <div style="font-family:'Playfair Display',Georgia,serif;font-size:1.35rem;font-weight:700;color:#C59B48;letter-spacing:0.6px;">Jaga-Studio Splotów</div>
     <div style="display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:999px;border:1px solid rgba(197,155,72,0.45);background:rgba(197,155,72,0.1);color:#F9F6F0;font-size:13px;font-weight:600;">
@@ -149,7 +149,6 @@
   </script>
   <div id="siteLockOverlay" class="lock-overlay"><span class="badge">Jaga-Studio Splotów</span><h2 style="font-family:var(--font-serif);font-size:2rem;margin:14px 0;color:var(--gold);">Strona tymczasowo zablokowana</h2><p id="siteLockText" style="max-width:520px;color:var(--text-muted-light);margin-bottom:24px;"></p><button onclick="document.getElementById('siteLockOverlay').classList.remove('active');showPage('admin');" class="btn-card btn-card-outline">Logowanie Admina</button></div>
 <header>
-<script>if(!Object.keys(localStorage).some(k=>k.includes("auth-token"))&&localStorage.getItem("jaga_owner_device")!=="1"){document.documentElement.style.visibility="hidden";}</script>
 <div class="container nav-wrapper">
         <a onclick="showPage('home')" class="logo">Jaga-Studio Splotów</a>
         <ul class="nav-links">
@@ -424,17 +423,18 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>if(!window.supabase){document.write('<script src="https://unpkg.com"><\/script>');}</script>
-<script src="cloud.js?v=1798537191"></script>
-<script src="extra.js?v=1798537191"></script>
-<script src="stats-engine.js?v=1798537191"></script>
-<script src="phone.js?v=1798537191"></script>
-<script src="desktop.js?v=1798537191"></script>
+<script src="cloud.js?v=1798537764"></script>
+<script src="extra.js?v=1798537764"></script>
+<script src="stats-engine.js?v=1798537764"></script>
+<script src="phone.js?v=1798537764"></script>
+<script src="desktop.js?v=1798537764"></script>
 
   
 
   
 </body>
 </html>
+
 
 
 
