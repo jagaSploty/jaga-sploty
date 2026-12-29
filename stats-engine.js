@@ -4,7 +4,7 @@
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const uuid = () => (crypto?.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==='x'?r:(r&0x3|0x8)).toString(16); }));
   const st = document.createElement('style');
-  st.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row{background:rgba(153,27,27,0.34)!important;box-shadow:inset 0 0 0 2px #ef4444!important;} #admDesktopAnalyticsMount th:last-child,#admDesktopAnalyticsMount td:last-child{min-width:260px!important;max-width:320px!important;white-space:normal!important;word-break:break-word!important;}';
+  st.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row{background:rgba(153,27,27,0.34)!important;box-shadow:inset 0 0 0 2px #ef4444!important;} #admDesktopAnalyticsMount tbody tr:not(.jaga-danger-row){background:transparent!important;box-shadow:none!important;} #admDesktopAnalyticsMount th:last-child,#admDesktopAnalyticsMount td:last-child{min-width:260px!important;max-width:320px!important;white-space:normal!important;word-break:break-word!important;}';
   document.head.appendChild(st);
   const PORTALS = [
     { code: 'FB', label: 'FB', icon: '📘', ua: /FBAN|FBAV/i, ref: 'facebook.com' },
@@ -165,7 +165,7 @@
             tr.classList.add('jaga-danger-row');
             const list = [...(isBan ? ['🚫 Klient znajduje się na Czarnej Liście (BAN)'] : []), ...(ipReason ? ['🛡️ ' + ipReason.trim()] : (isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy'] : [])), ...evts];
             repCell.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;font-size:11px;color:#fecaca;">' + list.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>';
-          } else if (evts.length > 0) { tr.classList.remove('jaga-danger-row'); tr.style.setProperty('background', 'transparent', 'important'); tr.style.setProperty('box-shadow', 'none', 'important'); repCell.innerHTML = '<details><summary style="cursor:pointer;color:#9ca3af;font-size:11px;">ℹ️ Historia VPN (' + evts.length + ')</summary><div style="margin-top:4px;font-size:11px;color:#9ca3af;">' + evts.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>'; } else { tr.classList.remove('jaga-danger-row'); tr.style.setProperty('background', 'transparent', 'important'); tr.style.setProperty('box-shadow', 'none', 'important'); repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
+          } else if (evts.length > 0) { tr.classList.remove('jaga-danger-row'); tr.style.setProperty('background', 'transparent', 'important'); tr.style.setProperty('box-shadow', 'none', 'important'); repCell.innerHTML = '<details><summary style="cursor:pointer;color:#9ca3af;font-size:11px;">ℹ️ Historia VPN (' + evts.length + ')</summary><div style="margin-top:4px;font-size:11px;color:#9ca3af;">' + evts.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div></details>'; } else { tr.classList.remove('jaga-danger-row'); tr.removeAttribute('style'); repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
         });
         Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
         const tbl = aMount.querySelector('table'), topIn = aMount.querySelector('.jaga-top-scroll-inner');
@@ -175,6 +175,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 
