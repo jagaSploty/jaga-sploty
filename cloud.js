@@ -331,7 +331,7 @@ if (sb) startApp();
 
 
 
-// === FIX ZAMYKANIA RAMKI RAZEM Z KLAWIATURA ZA KAZDYM RAZEM (CLOUD V117) ===
+// === FIX ZNIKANIA RAMKI W MIEJSCU BEZ OPOZNIENIA (CLOUD V129) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
@@ -340,7 +340,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false;
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;';
+  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;height:100vh;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
   ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><div style="display:flex;gap:8px;margin-top:10px;"><button type="submit" id="jagaInstantSubmit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button><button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button></div></form>';
   document.body.appendChild(ov);
   const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp'); inp.value = orig;
@@ -354,7 +354,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
       if (t && document.body.contains(t)) { t.scrollIntoView({ behavior: 'auto', block: 'center' }); t.focus?.({ preventScroll: true }); }
       else window.scrollTo(0, savedScrollY);
     };
-    go(); requestAnimationFrame(go); setTimeout(go, 160); setTimeout(go, 420);
+    go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 360);
   };
 
   const finish = (saveWanted) => {
@@ -362,30 +362,28 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     window._lockTopScroll?.(1600);
     const latest = String(inp.value ?? liveText).trim();
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
-    window.removeEventListener('resize', onVp);
-    inp.blur(); ov.remove();
-    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 90);
+    ov.style.display = 'none';
+    inp.blur();
+    ov.remove();
+    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 70);
   };
   window._closeInstantFromPop = () => finish(false);
 
-  let maxH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0), kbdOpened = false;
+  let minH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   const onVp = () => {
-    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (h > maxH) maxH = h;
-    if (h < maxH - 45) kbdOpened = true;
-    else if (kbdOpened && h >= maxH - 25 && !saveClicked) finish(false);
+    if (!window.visualViewport) return;
+    const h = window.visualViewport.height;
+    if (h < minH) minH = h;
+    else if (h > minH + 55 && !saveClicked) finish(false);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
-  window.addEventListener('resize', onVp);
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
-
-  
   inp.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); }
-    else if (e.key === 'Escape' || e.key === 'Back' || e.key === 'BrowserBack' || e.keyCode === 4) { e.preventDefault(); finish(false); }
+    else if (e.key === 'Escape' || e.key === 'Back' || e.keyCode === 4) { e.preventDefault(); finish(false); }
   });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); finish(false); } });
   inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
@@ -395,4 +393,3 @@ window.editPhotoDesc = function(id) {
   const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';
   window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => { await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); }, sel);
 };
-

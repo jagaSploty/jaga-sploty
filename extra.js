@@ -5164,35 +5164,27 @@ window.renameCollageGroup = function(fullColName) {
   setTimeout(async () => { try { const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null; const n = m ? Number(m[1]) : 0; if (n > 0) { const s = Number(localStorage.getItem('jaga_gh_seen') || String(n)); isNewer = n > s; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n)); placeTopStatus(); } } catch (e) {} }, 500);
 })();
 
-// === PLYNNE ZAMYKANIE RAMEK (120ms) + AUTO-DETEKCJA NOWEJ AKTUALIZACJI (V127) ===
+// === ZERO NABIJANIA HISTORII COFNIJ + AUTO-DETEKCJA AKTUALIZACJI (V129) ===
 (function(){
-  if (window._jagaSmoothAndAutoUpdV127) return; window._jagaSmoothAndAutoUpdV127 = true;
+  if (window._jagaNoHistoryStackV129) return; window._jagaNoHistoryStackV129 = true;
   const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
-  let pushed = false;
 
-  const smoothCloseModal = (m) => {
-    if (!m) return;
-    m.style.transition = 'opacity 0.14s ease';
-    m.style.opacity = '0';
-    setTimeout(() => {
-      if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') { window._closeInstantFromPop(); return; }
-      else m.remove();
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
-    }, 130);
-  };
-
-  new MutationObserver(() => {
-    const open = !!document.querySelector(MODAL_SEL);
-    if (open && !pushed) { pushed = true; try { history.pushState({ jagaModalOpen: true }, '', location.href); } catch (e) {} }
-    else if (!open && pushed) pushed = false;
-  }).observe(document.body, { childList: true, subtree: true });
-
+  // Przechwycenie systemowego Cofnij gdy jakakolwiek ramka jest otwarta (BEZ nabijania pushState!)
   window.addEventListener('popstate', function(e) {
     const m = document.querySelector(MODAL_SEL);
     if (!m) return;
-    e.preventDefault(); e.stopImmediatePropagation(); pushed = false;
-    smoothCloseModal(m);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const backHash = window._admCollageFolderOpen ? '#admin-collages' : (location.hash || '#admin');
+    try { history.replaceState({ adm: backHash.replace('#', '') }, '', backHash); } catch (err) {}
+    if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') {
+      window._closeInstantFromPop();
+    } else {
+      m.style.display = 'none';
+      m.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    }
   }, true);
 
   // Automatyczne sprawdzanie nowej wersji na GitHub co 10s bez odswiezania strony
@@ -5200,7 +5192,7 @@ window.renameCollageGroup = function(fullColName) {
   const autoPollUpdate = async () => {
     const pill = document.getElementById('jagaAdminGhVerPill');
     if (!pill) return;
-    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '541'), foundNew = false;
+    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '542'), foundNew = false;
     try {
       const [rApi, rHtml] = await Promise.all([
         fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }),
@@ -5212,7 +5204,7 @@ window.renameCollageGroup = function(fullColName) {
       const srvV = (htmlTxt.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
       if (srvN > ghN) { ghN = srvN; localStorage.setItem('jaga_gh_exact', String(srvN)); foundNew = true; }
       if (srvV && loadedV && srvV !== loadedV) { foundNew = true; if (srvN <= ghN) ghN = Math.max(ghN, Number(localStorage.getItem('jaga_gh_seen') || ghN) + 1); }
-    } catch (e) {}
+    } catch (x) {}
     if (foundNew) {
       const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
       const st = pill.querySelector('strong');
@@ -5222,6 +5214,5 @@ window.renameCollageGroup = function(fullColName) {
     }
   };
   setInterval(autoPollUpdate, 10000);
-  setTimeout(autoPollUpdate, 2500);
+  setTimeout(autoPollUpdate, 2000);
 })();
-
