@@ -35,7 +35,7 @@
     document.body.appendChild(ov);
     document.getElementById('btnVpnCheck300').onclick = () => verifyLive(true);
   };
-  window.sendUnifiedEvent = async function(opts) {
+  let _lastEvtSig = '', _lastEvtAt = 0; window.sendUnifiedEvent = async function(opts) { const sig = (opts.action || '') + '|' + (opts.page || ''); if (sig !== '|' && sig === _lastEvtSig && (Date.now() - _lastEvtAt) < 4000) return; _lastEvtSig = sig; _lastEvtAt = Date.now();
     if (typeof sb === 'undefined' || isAdmOrExcl()) return;
     const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
     const act = opts.action ? (src && opts.isNewSession ? '[' + src + '] ' + opts.action : opts.action) : '';
@@ -68,7 +68,7 @@
     } catch (e) { clearTimeout(tid); } finally { checking = false; }
   };
   if (sessionStorage.getItem('jaga_vpn_active') === '1') showVpnWall();
-  verifyLive(false).then(() => { if (!vpnBlocked && !sessionStorage.getItem('jaga_ses_logged')) { sessionStorage.setItem('jaga_ses_logged', '1'); window.sendUnifiedEvent({ action: 'Wejście na stronę', page: 'Wizytówka', isNewSession: true }); } });
+  verifyLive(false).then(() => { if (!vpnBlocked && curGeo?.ip && !sessionStorage.getItem('jaga_ses_logged')) { sessionStorage.setItem('jaga_ses_logged', '1'); window.sendUnifiedEvent({ action: 'Wejście na stronę', page: 'Wizytówka', isNewSession: true }); } });
   navigator.connection?.addEventListener?.('change', () => verifyLive(false)); window.addEventListener('online', () => verifyLive(false)); window.addEventListener('focus', () => verifyLive(false)); document.addEventListener('visibilitychange', () => { if (!document.hidden) verifyLive(false); });
   document.addEventListener('pointerdown', e => { if (vpnBlocked && !e.target?.closest?.('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); verifyLive(false); } }, true);
   window.savePromoBadgeText = async function(clear) {
@@ -103,7 +103,7 @@
           if (!ipCell || !repCell || tr.dataset.jagaDone300 === '1') return;
           tr.dataset.jagaDone300 = '1';
           const ipRaw = (ipCell.textContent || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim(), rec = byIp.get(ipRaw) || {};
-          if ((!ipRaw || ipRaw === '-') && (!rec.pages_visited?.length) && (!rec.actions?.length)) { tr.remove(); return; }
+          if (!ipRaw || ipRaw === '-') { tr.remove(); return; }
           const rawName = (rec.client_name || (ipCell.textContent.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim(), dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '', src = rec.source_tag || rec.device_info?.source || '';
           if (dispName || (src && src !== 'Bezpośrednie')) ipCell.insertAdjacentHTML('beforeend', '<div style="margin-top:4px;">' + (dispName ? '<span style="color:#4ade80;font-weight:800;font-size:12px;">👤 ' + dispName + '</span>' : '') + ((src && src !== 'Bezpośrednie') ? '<span style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;margin-left:6px;">📘 ' + src + '</span>' : '') + '</div>');
           const evts = Array.isArray(rec.security_events) ? rec.security_events.map(e => String(e.evt || e.txt || e)) : [], ipReason = (ipCell.textContent.match(/Wykryto VPN:\s*([^\n]+)/) || [])[1] || '', isVpn = !!(rec.is_vpn || ipCell.innerHTML.includes('VPN/Proxy')), isBan = [rec.ip_address, rec.client_id, rawName ? ('AUTOR:' + rawName) : ''].some(k => k && bSet.has(String(k).trim()));
@@ -120,3 +120,4 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
