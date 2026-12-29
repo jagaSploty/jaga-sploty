@@ -3943,7 +3943,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (Array.isArray(copy.actions)) {
       let list = copy.actions.map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
       if (isNew && cut > 0) {
-        list = copy.actions.filter(a => getSesTs(a.txt) > cut).map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
+        list = copy.actions.filter(a => !getSesTs(a.txt) || getSesTs(a.txt) > cut).map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
         if (list.some(a => /kontakt z adminem \((sms|whatsapp|e-mail|telefon|facebook)\)/i.test(a.txt))) list = list.filter(a => !/wejście w (kontakt|zamówienia)/i.test(a.txt));
       }
       copy.actions = list; copy.contact_clicks = list.filter(a => /kontakt z adminem/i.test(a.txt)).length;
@@ -5798,6 +5798,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('focus', () => runInstantVpnCheck(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) runInstantVpnCheck(false); });
 })();
+
 
 
 
