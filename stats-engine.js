@@ -1,0 +1,112 @@
+﻿(function(){
+  if (window._jagaUnifiedStatsV200) return;
+  window._jagaUnifiedStatsV200 = true;
+  const detectSource = () => {
+    const p = new URLSearchParams(location.search);
+    const utm = (p.get('src') || p.get('utm_source') || '').trim();
+    if (utm) return utm.toUpperCase();
+    const ua = navigator.userAgent || '', ref = (document.referrer || '').toLowerCase();
+    if (/FBAN|FBAV/i.test(ua) || ref.includes('facebook.com')) return 'FB';
+    if (/FB_IAB|Orca/i.test(ua) || ref.includes('messenger.com')) return 'Messenger';
+    if (/Instagram/i.test(ua) || ref.includes('instagram.com')) return 'Instagram';
+    if (/WhatsApp/i.test(ua) || ref.includes('wa.me')) return 'WhatsApp';
+    if (ref.includes('google.')) return 'Google';
+    return '';
+  };
+  window._jagaEntrySource = detectSource();
+  const isAdmOrExcl = () => !!(window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token')));
+  const getDev = () => {
+    const ua = navigator.userAgent || '';
+    const type = /iPad|Tablet/i.test(ua) ? 'Tablet' : (/Android|iPhone|Mobile/i.test(ua) ? 'Telefon' : 'Komputer');
+    const os = /Windows/i.test(ua) ? 'Windows' : (/Android/i.test(ua) ? 'Android' : (/iPhone|iPad/i.test(ua) ? 'iOS' : 'Inny'));
+    const br = /Edg\//i.test(ua) ? 'Edge' : (/Chrome\//i.test(ua) ? 'Chrome' : (/Firefox\//i.test(ua) ? 'Firefox' : (/Safari\//i.test(ua) ? 'Safari' : 'Inna')));
+    return { type, os, browser: br, screen: screen.width + 'x' + screen.height, lang: navigator.language || '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '', source: window._jagaEntrySource || 'Bezpośrednie' };
+  };
+  let curGeo = null, vpnBlocked = false, checking = false, lastVpnIp = '';
+  const showVpnWall = () => {
+    try { document.activeElement?.blur(); } catch (e) {}
+    if (document.getElementById('jagaGlobalVpnOverlay')) return;
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    const ov = document.createElement('div'); ov.id = 'jagaGlobalVpnOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    ov.innerHTML = '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);"><div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Wyłącz połączenie VPN lub Proxy, aby korzystać ze strony <strong>Jaga-Studio Splotów</strong>.</p><button type="button" id="btnVpnCheck200" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnVpnCheck200').onclick = () => verifyLive(true);
+  };
+  window.sendUnifiedEvent = async function(opts) {
+    if (typeof sb === 'undefined' || isAdmOrExcl()) return;
+    const g = curGeo || {}, cid = window.getJagaClientId?.() || '', name = (opts.name || localStorage.getItem('jaga_saved_author_name') || '').trim(), src = window._jagaEntrySource || '';
+    const act = opts.action ? (src && opts.isNewSession ? '[' + src + '] ' + opts.action : opts.action) : '';
+    try { await sb.rpc('jaga_record_unified_visit', { p_cid: cid, p_ip: g.ip || '', p_name: name, p_city: g.city || '', p_region: g.region || '', p_country: g.country || '', p_postal: g.postal || '', p_isp: g.isp || '', p_asn: g.asn || '', p_is_vpn: !!g.is_vpn, p_source: src, p_device: getDev(), p_action: act, p_page: opts.page || '', p_is_new_session: !!opts.isNewSession, p_is_contact: !!opts.isContact, p_add_seconds: opts.sec || 0, p_sec_event: opts.secEvent || '' }); } catch (e) {}
+  };
+  const verifyLive = async (manual) => {
+    if (checking || isAdmOrExcl()) return; checking = true;
+    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 1100);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(tid);
+      const d = r.ok ? await r.json() : null;
+      if (d && d.success !== false && d.ip) {
+        const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+        const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn|fastly/i.test(isp));
+        curGeo = { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn: conn.asn ? ('AS' + conn.asn) : '', is_vpn: isVpn };
+        if (isVpn) {
+          vpnBlocked = true; sessionStorage.setItem('jaga_vpn_active', '1'); showVpnWall();
+          if (d.ip !== lastVpnIp) { lastVpnIp = d.ip; await window.sendUnifiedEvent({ action: '🛡️ Próba wejścia z VPN (' + d.ip + ')', page: 'Blokada VPN', isNewSession: true, secEvent: '🛡️ VPN: ' + d.ip + ' (' + (d.country || '?') + ', ' + (d.city || '?') + ')' }); }
+          return;
+        }
+      }
+      vpnBlocked = false; lastVpnIp = ''; sessionStorage.removeItem('jaga_vpn_active');
+      document.getElementById('jagaGlobalVpnOverlay')?.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+      if (manual) alert('Połączenie zweryfikowane poprawnie!');
+    } catch (e) { clearTimeout(tid); } finally { checking = false; }
+  };
+  if (sessionStorage.getItem('jaga_vpn_active') === '1') showVpnWall();
+  verifyLive(false).then(() => { if (!vpnBlocked && !sessionStorage.getItem('jaga_ses_logged')) { sessionStorage.setItem('jaga_ses_logged', '1'); window.sendUnifiedEvent({ action: 'Wejście na stronę', page: 'Wizytówka', isNewSession: true }); } });
+  navigator.connection?.addEventListener?.('change', () => verifyLive(false)); window.addEventListener('online', () => verifyLive(false)); window.addEventListener('focus', () => verifyLive(false)); document.addEventListener('visibilitychange', () => { if (!document.hidden) verifyLive(false); });
+  ['pointerdown', 'submit'].forEach(ev => document.addEventListener(ev, e => { if ((vpnBlocked || checking) && !e.target?.closest?.('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); verifyLive(false); } }, true));
+})();
+(function(){
+  const visitedTabs = new Set(['Wizytówka']);
+  const pNames = { home: 'Wizytówka', oferta: 'Oferta', album: 'Album', opinie: 'Opinie', kontakt: 'Kontakt', zamowienia: 'Zamówienia' };
+  const logPage = (raw) => {
+    const k = String(raw || location.hash || 'home').replace(/^#?(page-)?/, '').toLowerCase() || 'home';
+    if (k === 'admin') return;
+    const lbl = pNames[k] || k;
+    if (k === 'kontakt' || k === 'zamowienia') {
+      window.recordAdminContact?.(false);
+      window.sendUnifiedEvent?.({ action: '📞 Kontakt z Adminem (' + lbl + ')', page: lbl, isContact: true });
+    } else if (!visitedTabs.has(lbl)) {
+      visitedTabs.add(lbl);
+      window.sendUnifiedEvent?.({ page: lbl });
+    }
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); logPage(id); };
+  window.addEventListener('hashchange', () => logPage());
+
+  const oLikeSite = window.toggleWholeSiteLike;
+  if (oLikeSite) window.toggleWholeSiteLike = async function() { const had = localStorage.getItem('jaga_site_liked') === '1'; await oLikeSite.apply(this, arguments); if (!had && localStorage.getItem('jaga_site_liked') === '1') window.sendUnifiedEvent?.({ action: '❤️ Polubił(a) aplikację' }); };
+  const oLikePh = window.likePhoto;
+  if (oLikePh) window.likePhoto = async function(id) { const had = JSON.parse(localStorage.getItem('jaga_likes') || '[]').includes(id); const ph = (window.allPhotos || []).find(x => x.id === id); await oLikePh.apply(this, arguments); if (!had && ph) window.sendUnifiedEvent?.({ action: '👍 Zdjęcie Nr ' + ph.photo_number + ' (' + ph.album_name + ')' }); };
+  const oLikeRv = window.likeReview;
+  if (oLikeRv) window.likeReview = async function(raw) { const id = Number(raw), had = JSON.parse(localStorage.getItem('jaga_liked_reviews') || '[]').map(Number).includes(id); const r = (window._allReviews || []).find(x => Number(x.id) === id); await oLikeRv.apply(this, arguments); if (!had && r) window.sendUnifiedEvent?.({ action: '👍 Polubił(a) opinię od: ' + r.author_name }); };
+  const oSub = window.submitReview;
+  if (oSub) window.submitReview = async function() { const isEd = !!window._editingRevId; const nm = (document.getElementById('revAuthor')?.value || '').trim(); await oSub.apply(this, arguments); if (nm) window.sendUnifiedEvent?.({ action: (isEd ? '✏️ Edytował(a) opinię jako: ' : '💬 Dodał(a) opinię jako: ') + nm, name: nm }); };
+
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (h.startsWith('tel:') || /zadzwoń/i.test(t)) window.sendUnifiedEvent?.({ action: '📞 Kontakt (Telefon)', isContact: true });
+    else if (h.startsWith('sms:') || /wyślij sms/i.test(t)) window.sendUnifiedEvent?.({ action: '📞 Kontakt (SMS)', isContact: true });
+    else if (h.startsWith('mailto:') || /wyślij e-?mail/i.test(t)) window.sendUnifiedEvent?.({ action: '📞 Kontakt (E-mail)', isContact: true });
+    else if (h.includes('wa.me') || h.includes('whatsapp') || /whatsapp/i.test(t)) window.sendUnifiedEvent?.({ action: '📞 Kontakt (WhatsApp)', isContact: true });
+  }, true);
+
+  setInterval(() => { if (document.visibilityState === 'visible') window.sendUnifiedEvent?.({ sec: 20 }); }, 20000);
+  setInterval(() => {
+    const b = document.getElementById('jagaDesktopAnalyticsBtn');
+    if (b && b.textContent.includes('Pełna analityka')) b.innerHTML = b.innerHTML.replace(/Pełna analityka[^<]*/g, '📊 Analiza');
+    const h = document.querySelector('#admDesktopAnalyticsMount h4');
+    if (h && h.textContent.includes('Pełna analityka')) h.textContent = '📊 Analiza ruchu, urządzeń i bezpieczeństwa';
+  }, 500);
+})();
