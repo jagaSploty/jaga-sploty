@@ -5088,10 +5088,38 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 
 
-// === JEDYNY CZYSTY MODUL: AKTUALIZACJA OBOK KLIENCI AKTYWNI + KOLAZE + EDYTUJ ===
+// === KOPIA PRZYCISKU OPIS 1:1 DLA EDYTUJ W KOLAZACH + AKTUALIZACJA (V125) ===
+window.editCollageDescription = function(fullColName) {
+  const items = (window.allPhotos || []).filter(p => String(p.album_name || '').trim() === fullColName);
+  if (!items.length) return;
+  const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), sub = (parts[1] || '').trim();
+  const curDesc = (items.find(x => x.description && x.description.trim())?.description || '').trim();
+  window.openJagaInstantInput('Opis dla kolażu "' + sub + '":', curDesc, true, async (clean) => {
+    for (const p of items) await sb.from('photos').update({ description: clean }).eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos(base);
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+  });
+};
+
+window.renameCollageGroup = function(fullColName) {
+  const items = (window.allPhotos || []).filter(p => String(p.album_name || '').trim() === fullColName);
+  if (!items.length) return;
+  const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), oldSub = (parts[1] || '').trim();
+  window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
+    const cleanSub = newSub.replace(/\//g, '-').trim();
+    if (!cleanSub || cleanSub === oldSub) return;
+    const nextFull = base + ' / ' + cleanSub;
+    for (const p of items) await sb.from('photos').update({ album_name: nextFull }).eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos(base);
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+  });
+};
+
 (function(){
-  if (window._jagaCleanCoreV124) return; window._jagaCleanCoreV124 = true;
-  let ghNum = Math.max(538, Number(localStorage.getItem('jaga_gh_exact') || '538')), isNewer = false, activeCol = '';
+  if (window._jagaTopBarAndCollagesV125) return; window._jagaTopBarAndCollagesV125 = true;
+  let ghNum = Math.max(540, Number(localStorage.getItem('jaga_gh_exact') || '540')), isNewer = false;
 
   const placeTopStatus = () => {
     const live = document.getElementById('jagaLiveVisitorsBox');
@@ -5117,19 +5145,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(21,128,61,0.22);border:1.5px solid ' + (isNewer ? '#facc15' : '#22c55e') + ';color:#4ade80;padding:5px 12px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;margin:0;';
   };
 
-  window.renameCollageGroup = function(fullColName) {
-    activeCol = fullColName;
-    const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), oldSub = (parts[1] || '').trim();
-    window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
-      const cleanSub = newSub.replace(/\//g, '-').trim();
-      if (!cleanSub || cleanSub === oldSub) return;
-      activeCol = base + ' / ' + cleanSub;
-      await sb.from('photos').update({ album_name: activeCol }).eq('album_name', fullColName);
-      if (typeof loadPhotos === 'function') await loadPhotos(base);
-      window._admCollageFolderOpen = true; window.renderCustomAlbumsManager?.();
-    });
-  };
-
   const origMgr = window.renderCustomAlbumsManager;
   window.renderCustomAlbumsManager = function() {
     if (typeof origMgr === 'function') origMgr();
@@ -5143,8 +5158,6 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (!isOpen) {
       const cnt = (mgr.textContent.match(/Kolaże\s*\((\d+)\)/) || [0, '0'])[1];
       mgr.innerHTML = '<button type="button" onclick="openCollageFolderView()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;border-color:#38bdf8;color:#e0f2fe;">🧩 Zarządzaj Kolażami (' + cnt + ')</button>';
-    } else if (activeCol) {
-      setTimeout(() => { Array.from(mgr.querySelectorAll('.admin-photo-card')).find(c => (c.innerHTML || '').includes(activeCol))?.scrollIntoView({ block: 'center' }); }, 80);
     }
   };
   new MutationObserver(placeTopStatus).observe(document.body, { childList: true, subtree: true });
