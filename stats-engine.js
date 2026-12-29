@@ -48,7 +48,7 @@
       let d = null;
       try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (e) {}
       if (!d || d.success === false || !d.ip) {
-        try { const rCf = await fetch('https://cloudflare.com', { cache: 'no-store' }); if (rCf.ok) { const t = await rCf.text(), ip = (t.match(/ip=([^\r\n]+)/) || [])[1] || '', loc = (t.match(/loc=([^\r\n]+)/) || [])[1] || ''; if (ip) d = { success: true, ip: ip.trim(), country: loc === 'PL' ? 'Poland' : loc, city: '', region: '', postal: '', connection: {}, security: {} }; } } catch (e) {}
+        try { const { data: sbIp } = await sb.rpc('jaga_get_client_ip'); if (sbIp && sbIp.ip) d = { success: true, ip: sbIp.ip, country: sbIp.country_code === 'PL' ? 'Poland' : (sbIp.country_code || ''), city: '', region: '', postal: '', connection: {}, security: {} }; } catch (e) {}
       }
       clearTimeout(tid);
       if (d && d.success !== false && d.ip) {
@@ -120,4 +120,5 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
