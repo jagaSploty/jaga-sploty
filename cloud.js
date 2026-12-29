@@ -108,7 +108,7 @@ window.renderAdminPhotos = function() {
   const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
   box.innerHTML = srt.map(p => `<div class="admin-photo-card" data-photo-id="${p.id}"><img src="${p.image_url}"><div style="font-size:0.85rem;margin-bottom:4px;"><strong>Nr ${p.photo_number}</strong> (${escHtml(p.album_name)}) • ♥ ${p.likes}</div><div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">${p.description ? escHtml(p.description) : '<em>Brak legendy</em>'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button onclick="replacePhotoFile(${p.id},'${p.storage_path}',${p.photo_number})" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:600;cursor:pointer;">Wymień</button><button onclick="editPhotoDesc(${p.id})" style="padding:6px;cursor:pointer;">Opis</button><button onclick="movePhoto(${p.id},'${p.album_name.replace(/'/g,"\\'")}')" style="padding:6px;cursor:pointer;">Przenieś</button><button onclick="deletePhoto(${p.id},'${p.storage_path}')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button></div></div>`).join('');
 };
-window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
+window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) { const triggerBtn = document.activeElement;
   document.getElementById('jagaInstantBox')?.remove();
   const orig = String(initialVal ?? '');
   let liveText = orig, done = false, kbdOpened = false;
@@ -135,8 +135,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) {
       if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
       inp.blur();
       ov.remove();
-      if (!saveWanted || (!allowEmpty && !latest) || latest === origTrim) return;
-      await onSave(latest);
+      if (saveWanted && (allowEmpty || latest) && latest !== origTrim) await onSave(latest); setTimeout(() => { if (triggerBtn && document.body.contains(triggerBtn)) triggerBtn.scrollIntoView({ block: 'center' }); }, 140);
     }, 90);
   };
 
@@ -160,7 +159,7 @@ window.editPhotoDesc = function(id) {
   const p = allPhotos.find(x => x.id === id);
   if (!p) return;
   window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => {
-    const savedY = window.scrollY; await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); window.scrollTo(0, savedY); document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' });
+    await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); setTimeout(() => { const btn = document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]'); if (btn) btn.scrollIntoView({ block: 'center' }); }, 150);
   });
 };
 window.replacePhotoFile = function(id, oldP, num) { const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = async () => { const f=i.files[0]; if(!f)return; const path=Date.now()+'_'+num+'.'+(f.name.split('.').pop()||'jpg'); const {error:e}=await sb.storage.from('album-photos').upload(path,f); if(e)return alert(e.message); const {data:pub}=sb.storage.from('album-photos').getPublicUrl(path); await sb.from('photos').update({image_url:pub.publicUrl,storage_path:path}).eq('id',id); if(oldP&&oldP!==path)await sb.storage.from('album-photos').remove([oldP]); await loadPhotos(); alert('Zdjęcie Nr '+num+' wymienione!'); }; i.click(); };
@@ -322,6 +321,7 @@ var _jagaWaitSupabase = setInterval(function(){
   }
 }, 100);
 if (sb) startApp();
+
 
 
 

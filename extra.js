@@ -2284,7 +2284,7 @@ window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?'
 
   window.openSinglePhotoZoom = function(url, title) {
     if (!url) return;
-    document.getElementById('jagaZoomOverlay')?.remove();
+    document.getElementById('jagaZoomOverlay')?.remove(); setTimeout(() => { if (window._lastCollageTrigger && document.body.contains(window._lastCollageTrigger)) window._lastCollageTrigger.scrollIntoView({ block: 'center' }); }, 120);
     const ov = document.createElement('div');
     ov.id = 'jagaZoomOverlay';
     ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100dvh;max-height:100dvh;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;touch-action:manipulation;user-select:none;';
@@ -3394,10 +3394,10 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   document.addEventListener('pointerup', registerHeroTap, true);
 })();
 // === MODUŁ KOLAŻY (CZĘŚĆ 1: PEŁNY ZOOM 5X + PRZEWIJANIE + OSOBNY LAJK DLA KAŻDEGO ZDJĘCIA) ===
-window.openCollageLightbox = function(itemsData, startIdx, titleBase) {
+window.openCollageLightbox = function(itemsData, startIdx, titleBase) { window._lastCollageTrigger = document.activeElement;
   if (!Array.isArray(itemsData) || !itemsData.length) return;
   let idx = Math.max(0, Math.min(itemsData.length - 1, Number(startIdx) || 0));
-  document.getElementById('jagaZoomOverlay')?.remove();
+  document.getElementById('jagaZoomOverlay')?.remove(); setTimeout(() => { if (window._lastCollageTrigger && document.body.contains(window._lastCollageTrigger)) window._lastCollageTrigger.scrollIntoView({ block: 'center' }); }, 120);
   const ov = document.createElement('div');
   ov.id = 'jagaZoomOverlay';
   ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:rgba(10,9,8,0.97);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;touch-action:none;user-select:none;';
@@ -3731,7 +3731,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 
   const origOpenCol = window.openCollageLightbox;
-  window.openCollageLightbox = function(itemsData, startIdx, titleBase) {
+  window.openCollageLightbox = function(itemsData, startIdx, titleBase) { window._lastCollageTrigger = document.activeElement;
     origOpenCol?.(itemsData, startIdx, titleBase);
     const ov = document.getElementById('jagaZoomOverlay');
     const img = document.getElementById('jagaZoomTarget');
@@ -4731,7 +4731,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('hashchange', onAdminNav, true); window.addEventListener('popstate', onAdminNav, true);
 
   const oColLb = window.openCollageLightbox;
-  window.openCollageLightbox = function(itemsData, startIdx, titleBase) {
+  window.openCollageLightbox = function(itemsData, startIdx, titleBase) { window._lastCollageTrigger = document.activeElement;
     oColLb?.(itemsData, startIdx, titleBase);
     const vp = document.getElementById('jagaZoomViewport'), img = document.getElementById('jagaZoomTarget');
     if (!vp || !img || !Array.isArray(itemsData) || itemsData.length < 2) return;
@@ -5597,6 +5597,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     setTimeout(() => location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')), 180);
   }, true);
 })();
+
 
 
 
