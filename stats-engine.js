@@ -200,13 +200,13 @@ Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
   if (ipExtra && ipExtra !== '-') m.children[1].insertAdjacentHTML('beforeend', '<div style="font-family:monospace;font-size:11px;color:#facc15;">↳ ' + ipExtra + '</div>');
   tr.remove();
 });
-Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; }); if (_obs) _obs.observe(document.body, { childList: true, subtree: true }); };
+Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; }); const tbl = mount.querySelector('table'), topIn = mount.querySelector('.jaga-top-scroll-inner'); if (tbl && topIn) topIn.style.width = tbl.scrollWidth + 'px'; if (_obs) _obs.observe(document.body, { childList: true, subtree: true }); };
 })();
 
 
 (function(){
   const st = document.createElement('style');
-  st.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row { background: rgba(153,27,27,0.34) !important; box-shadow: inset 0 0 0 2px #ef4444 !important; }';
+  st.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row { background: rgba(153,27,27,0.34) !important; box-shadow: inset 0 0 0 2px #ef4444 !important; } #admDesktopAnalyticsMount th:last-child, #admDesktopAnalyticsMount td:last-child { min-width: 260px !important; max-width: 310px !important; white-space: normal !important; word-break: break-word !important; padding-right: 16px !important; }';
   document.head.appendChild(st);
   window.savePromoBadgeText = async function(clear) {
     const inp = document.getElementById('admPromoBadgeInp');
@@ -268,10 +268,11 @@ Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
   if (ipExtra && ipExtra !== '-') m.children[1].insertAdjacentHTML('beforeend', '<div style="font-family:monospace;font-size:11px;color:#facc15;">↳ ' + ipExtra + '</div>');
   tr.remove();
 });
-Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
+Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; }); const tbl = mount.querySelector('table'), topIn = mount.querySelector('.jaga-top-scroll-inner'); if (tbl && topIn) topIn.style.width = tbl.scrollWidth + 'px';
     } finally { if (obs) obs.observe(document.body, { childList: true, subtree: true }); }
   };
   obs = new MutationObserver(runUI);
   obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
