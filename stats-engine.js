@@ -14,7 +14,7 @@
     return '';
   };
   window._jagaEntrySource = detectSource();
-  const isAdmOrExcl = () => !!(window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token')));
+  const isAdmOrExcl = () => !location.search.includes('testvpn=1') && !!(window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token')));
   const getDev = () => {
     const ua = navigator.userAgent || '';
     const type = /iPad|Tablet/i.test(ua) ? 'Tablet' : (/Android|iPhone|Mobile/i.test(ua) ? 'Telefon' : 'Komputer');
@@ -41,10 +41,9 @@
   };
   const verifyLive = async (manual) => {
     if (checking || isAdmOrExcl()) return; checking = true;
-    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 1100);
+    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 2800);
     try {
-      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); clearTimeout(tid);
-      const d = r.ok ? await r.json() : null;
+      let d = null; try { const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (e) {} if (!d || d.success === false || !d.ip) { try { const r2 = await fetch('https://ipapi.co', { cache: 'no-store' }); const j2 = r2.ok ? await r2.json() : null; if (j2 && j2.ip) d = { success: true, ip: j2.ip, city: j2.city, region: j2.region, country: j2.country_name, postal: j2.postal, connection: { isp: j2.org, asn: j2.asn }, security: {} }; } catch (e) {} } clearTimeout(tid);
       if (d && d.success !== false && d.ip) {
         const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
@@ -274,5 +273,6 @@ Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]
   obs = new MutationObserver(runUI);
   obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
