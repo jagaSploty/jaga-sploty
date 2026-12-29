@@ -331,18 +331,17 @@ if (sb) startApp();
 
 
 
-// === FIX ZAMYKANIA RAMKI Z KLAWIATURA JAKO ANULUJ (CLOUD V113) ===
+// === FIX ZAMYKANIA RAMKI Z KLAWIATURA JAKO ANULUJ (CLOUD V114) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
   const colKey = colCard?.dataset?.colFull || '';
   document.getElementById('jagaInstantBox')?.remove();
-  const orig = String(initialVal ?? ''); let liveText = orig, done = false, kbdOpened = false;
-  let maxVpH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
+  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false;
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;';
-  ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><div style="display:flex;gap:8px;margin-top:10px;"><button type="submit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button><button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button></div></form>';
+  ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><div style="display:flex;gap:8px;margin-top:10px;"><button type="submit" id="jagaInstantSubmit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button><button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button></div></form>';
   document.body.appendChild(ov);
   const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp'); inp.value = orig;
   inp.addEventListener('input', () => { liveText = String(inp.value ?? ''); });
@@ -363,24 +362,32 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     window._lockTopScroll?.(1600);
     const latest = String(inp.value ?? liveText).trim();
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
-    window.removeEventListener('resize', onVp);
     inp.blur(); ov.remove();
     setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 90);
   };
   window._closeInstantFromPop = () => finish(false);
 
+  // Wykrycie schowania klawiatury (Android Wstecz) -> natychmiastowe Anuluj
+  let startVpH = window.visualViewport ? window.visualViewport.height : window.innerHeight, kbdWasOpen = false;
   const onVp = () => {
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (h > maxVpH) maxVpH = h;
-    if (h < maxVpH - 95) kbdOpened = true;
-    else if (kbdOpened && h >= maxVpH - 55) finish(false);
+    if (h < startVpH - 70) kbdWasOpen = true;
+    else if (kbdWasOpen && h >= startVpH - 40 && !saveClicked) finish(false);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
-  window.addEventListener('resize', onVp);
 
-  frm.addEventListener('submit', e => { e.preventDefault(); finish(true); });
+  document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
+  frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
   document.getElementById('jagaInstantCancel').onclick = () => finish(false);
-  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
+
+  // Gdy uzytkownik kliknie Wstecz na telefonie i klawiatura zdejmuje fokus z pola -> Anuluj
+  inp.addEventListener('blur', () => {
+    setTimeout(() => { if (!done && !saveClicked) finish(false); }, 140);
+  });
+  inp.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); finish(false); } });
   inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
 };

@@ -5607,17 +5607,22 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 
 
-// === RESET PRZYCISKU ADMIN + WSTECZ Z KLAWIATURA (ANULUJ) + KOLAZE (V113) ===
+// === RESET ADMIN + WSTECZ BEZ WYRZUCANIA ZE STRONY + LICZNIK #529 (V114) ===
 (function(){
-  if (window._jagaAdminAndBackV113) return;
-  window._jagaAdminAndBackV113 = true;
+  if (window._jagaAdminAndBackV114) return;
+  window._jagaAdminAndBackV114 = true;
 
-  // 1. Kazde klikniecie przycisku "Admin" otwiera na nowo glowny Panel Admina (hub)
+  // Nadliczenie aktualizacji #529
+  if (Number(localStorage.getItem('jaga_gh_v97') || '0') < 529) {
+    localStorage.setItem('jaga_gh_v97', '529');
+    localStorage.removeItem('jaga_files_sig_v109');
+  }
+
+  // Kazde klikniecie przycisku "Admin" otwiera glowny Panel Admina (hub)
   document.addEventListener('click', (e) => {
     const admLink = e.target.closest?.('#nav-admin');
     if (!admLink) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    e.preventDefault(); e.stopImmediatePropagation();
     window._admCollageFolderOpen = false;
     window._currentAdmSubTab = 'hub';
     window._jagaBlockTopScrollUntil = 0;
@@ -5661,9 +5666,9 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       document.documentElement.style.setProperty('overflow', 'hidden', 'important');
       document.body.style.setProperty('overflow', 'hidden', 'important');
       document.documentElement.style.setProperty('touch-action', 'none', 'important');
-      if (!modalPushed && !history.state?.jagaAnyModal) {
+      if (!modalPushed) {
         modalPushed = true;
-        try { history.pushState(Object.assign({}, history.state || {}, { jagaAnyModal: true }), '', location.href); } catch (e) {}
+        try { history.pushState({ jagaAnyModal: true, hash: location.hash }, '', location.href); } catch (e) {}
       }
     } else if (!on && locked) {
       locked = false;
@@ -5673,12 +5678,13 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       window._lockTopScroll(1600);
       origScrollTo({ top: savedY, behavior: 'auto' });
       if (activeColFull) scrollToCollageCard(activeColFull);
-      if (modalPushed && history.state?.jagaAnyModal) {
+      if (modalPushed) {
         modalPushed = false;
-        window._ignoreNextPopV113 = true;
-        try { history.back(); } catch (e) {}
+        if (history.state?.jagaAnyModal) {
+          window._ignoreNextPopV114 = true;
+          try { history.back(); } catch (e) {}
+        }
       }
-      modalPushed = false;
     }
   };
 
@@ -5687,9 +5693,9 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (card) activeColFull = card.dataset.colFull || '';
   }, true);
 
-  const origMgr113 = window.renderCustomAlbumsManager;
+  const origMgr114 = window.renderCustomAlbumsManager;
   window.renderCustomAlbumsManager = function() {
-    if (typeof origMgr113 === 'function') origMgr113();
+    if (typeof origMgr114 === 'function') origMgr114();
     if (!window._admCollageFolderOpen) return;
     document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(c => {
       const m = (c.innerHTML || '').match(/renameCollageGroup\('([^']+)'\)/);
@@ -5731,7 +5737,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 
   window.addEventListener('popstate', function(e) {
-    if (window._ignoreNextPopV113) { window._ignoreNextPopV113 = false; e.stopImmediatePropagation(); return; }
+    if (window._ignoreNextPopV114) { window._ignoreNextPopV114 = false; e.stopImmediatePropagation(); return; }
     const openModal = document.querySelector(MODAL_SEL);
     if (openModal) {
       e.stopImmediatePropagation();
