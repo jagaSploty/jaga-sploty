@@ -5163,3 +5163,36 @@ window.renameCollageGroup = function(fullColName) {
   new MutationObserver(placeTopStatus).observe(document.body, { childList: true, subtree: true });
   setTimeout(async () => { try { const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null; const n = m ? Number(m[1]) : 0; if (n > 0) { const s = Number(localStorage.getItem('jaga_gh_seen') || String(n)); isNewer = n > s; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n)); placeTopStatus(); } } catch (e) {} }, 500);
 })();
+
+// === OBSLUGA COFNIJ DLA RAMEK USUN I PRZENIES (BEZ WYRZUCANIA NA #HOME - V126) ===
+(function(){
+  if (window._jagaModalBackOnlyV126) return; window._jagaModalBackOnlyV126 = true;
+  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
+  let pushed = false;
+
+  const syncModalState = () => {
+    const open = !!document.querySelector(MODAL_SEL);
+    if (open && !pushed) {
+      pushed = true;
+      try { history.pushState({ jagaModalOpen: true }, '', location.href); } catch (e) {}
+    } else if (!open && pushed) {
+      pushed = false;
+    }
+  };
+  new MutationObserver(syncModalState).observe(document.body, { childList: true, subtree: true });
+
+  window.addEventListener('popstate', function(e) {
+    const m = document.querySelector(MODAL_SEL);
+    if (!m) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pushed = false;
+    if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') {
+      window._closeInstantFromPop();
+    } else {
+      m.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    }
+  }, true);
+})();
