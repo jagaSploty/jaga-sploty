@@ -33,7 +33,7 @@
     return { type, os, browser: br, screen: screen.width + 'x' + screen.height, lang: navigator.language || '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '', source: window._jagaEntrySource || 'Bezpośrednie' };
   };
   let curGeo = null, vpnBlocked = false, checking = false, wasCleanSession = false, lastVpnIp = '', lastSig = '', lastAt = 0;
-  const kickOutOfApp = () => { try { sessionStorage.clear(); } catch (e) {} location.replace('about:blank'); };
+  const kickOutOfApp = () => { try { sessionStorage.removeItem('jaga_ses_logged'); } catch (e) {} showVpnWall(); };
   const showVpnWall = () => {
     document.getElementById('jagaVpnBootGate')?.remove();
     try { document.activeElement?.blur(); } catch (e) {}
@@ -101,7 +101,7 @@
   window.addEventListener('hashchange', () => logTab());
   const oSub = window.submitReview;
   if (oSub) window.submitReview = async function() { const isEd = !!window._editingRevId, nm = (document.getElementById('revAuthor')?.value || '').trim(); await oSub.apply(this, arguments); if (nm) window.sendIngestEvent('engagement', { action: (isEd ? '✏️ Edytował(a) opinię jako: ' : '💬 Dodał(a) opinię jako: ') + nm, name: nm }); };
-  setInterval(() => { if (document.visibilityState === 'visible' && !vpnBlocked) window.sendIngestEvent('page_view', { sec: 20 }); }, 20000);
+  setInterval(() => { if (document.visibilityState === 'visible' && !vpnBlocked) window.sendIngestEvent('heartbeat', { sec: 20 }); }, 20000);
 
   window.savePromoBadgeText = async function(clear) {
     const inp = document.getElementById('admPromoBadgeInp'), val = clear ? '' : (inp?.value || '').trim();
@@ -154,6 +154,7 @@
   };
   obs = new MutationObserver(runUI); obs.observe(document.body, { childList: true, subtree: true });
 })();
+
 
 
 

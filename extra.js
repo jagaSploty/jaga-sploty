@@ -5619,7 +5619,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     pill.style.setProperty('box-sizing', 'border-box', 'important');
   };
 
-  setInterval(syncExactNextToLive, 120);
+  setInterval(syncExactNextToLive, 1500);
   window.addEventListener('resize', syncExactNextToLive);
 })();
 
@@ -5666,7 +5666,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       if (sv && lv && sv !== lv) { srvNewV = sv; draw(); }
     } catch (e) {}
   };
-  setInterval(draw, 250); poll(); setInterval(poll, 8000);
+  setInterval(draw, 1500); poll(); setInterval(poll, 8000);
 })();
 
 // === KURTYNA INICJALIZACJA... PODCZAS LADOWANIA AKTUALIZACJI (V102) ===
@@ -5798,6 +5798,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.addEventListener('focus', () => runInstantVpnCheck(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) runInstantVpnCheck(false); });
 })();
+
 
 
 
