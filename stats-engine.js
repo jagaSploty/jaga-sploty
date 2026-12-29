@@ -110,3 +110,45 @@
     if (h && h.textContent.includes('Pełna analityka')) h.textContent = '📊 Analiza ruchu, urządzeń i bezpieczeństwa';
   }, 500);
 })();
+(function(){
+  const fmtPlDate = (iso) => {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (isNaN(d)) return String(iso);
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' - ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds());
+  };
+  const oVis = window.renderVisitorsHistoryTab;
+  if (oVis) window.renderVisitorsHistoryTab = async function() {
+    await oVis.apply(this, arguments);
+    const logs = window._lastDesktopLogsCache || [];
+    const byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
+    document.querySelectorAll('#admVisitorsMount .jaga-body-table tbody tr').forEach(tr => {
+      const nameTd = tr.children[1], dtTd = tr.children[2], cTd = tr.children[3], ipTd = tr.children[8];
+      if (!nameTd || !ipTd) return;
+      const ip = (ipTd.querySelector('div')?.textContent || '').trim();
+      const rec = byIp.get(ip) || {};
+      const country = (cTd?.textContent || '').trim();
+      if ((!country || country === '-') && !rec.is_vpn) {
+        nameTd.querySelectorAll('span').forEach(sp => { if (/VPN/i.test(sp.textContent)) sp.parentElement?.remove(); });
+        ipTd.querySelectorAll('span').forEach(sp => { if (/VPN/i.test(sp.textContent)) sp.remove(); });
+      }
+      const src = rec.source_tag || rec.device_info?.source || '';
+      if (src && src !== 'Bezpośrednie' && !nameTd.innerHTML.includes('📘 ' + src)) {
+        nameTd.insertAdjacentHTML('beforeend', '<div style="margin-top:4px;"><span style="display:inline-block;background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">📘 ' + src + '</span></div>');
+      }
+      if (dtTd && rec.last_seen && !dtTd.querySelector('details')) dtTd.textContent = fmtPlDate(rec.last_seen);
+    });
+  };
+  const oAna = window.renderDesktopFullAnalytics;
+  if (oAna) window.renderDesktopFullAnalytics = async function() {
+    await oAna.apply(this, arguments);
+    const tbody = document.querySelector('#admDesktopAnalyticsMount table tbody');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    rows.reverse().forEach((tr, i) => {
+      if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>';
+      tbody.appendChild(tr);
+    });
+  };
+})();
