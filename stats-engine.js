@@ -195,17 +195,20 @@
     Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
   };
 })();
+
 (function(){
-  const applyAlarmAndName = () => {
+  const style = document.createElement('style');
+  style.textContent = '#admDesktopAnalyticsMount tr.jaga-danger-row { background: rgba(153,27,27,0.34) !important; box-shadow: inset 0 0 0 2px #ef4444 !important; }';
+  document.head.appendChild(style);
+  const paintOnce = () => {
     const mount = document.getElementById('admDesktopAnalyticsMount');
     const tbody = mount?.querySelector('table tbody');
-    if (!mount || !tbody) return;
+    if (!mount || !tbody || tbody.dataset.jagaCleanDone === '1') return;
+    tbody.dataset.jagaCleanDone = '1';
     document.querySelectorAll('th.th-vpn-forensics').forEach(th => { th.innerHTML = '🚨 Alarm'; th.style.color = '#fca5a5'; });
     const logs = window._lastDesktopLogsCache || [], bSet = window._bannedSet || new Set();
     const byIp = new Map(logs.map(x => [String(x.ip_address || x.client_id || ''), x]));
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-      if (tr.dataset.jagaAlarmDone === '1') return;
-      tr.dataset.jagaAlarmDone = '1';
       const ipCell = tr.children[1], repCell = tr.children[5];
       if (!ipCell) return;
       const ipRaw = (ipCell.innerText || '').split('\n')[0].replace(/^[▼▶\s]+/, '').split(/\s+/)[0].trim();
@@ -214,23 +217,23 @@
       const rawName = (rec.client_name || (ipCell.innerText.match(/Powiązany klient:\s*([^\n•]+)/) || [])[1] || '').trim();
       const dispName = rawName ? (rawName.charAt(0).toUpperCase() + rawName.slice(1)) : '';
       const src = rec.source_tag || rec.device_info?.source || '';
-      if (dispName || (src && src !== 'Bezpośrednie')) {
+      if ((dispName || (src && src !== 'Bezpośrednie')) && !ipCell.querySelector('.jaga-inline-client')) {
         const bName = dispName ? '<span style="color:#4ade80;font-weight:800;font-size:12px;">👤 ' + dispName + '</span>' : '';
         const bSrc = (src && src !== 'Bezpośrednie') ? '<span style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;margin-left:6px;">📘 ' + src + '</span>' : '';
-        ipCell.insertAdjacentHTML('beforeend', '<div class="jaga-inline-client" style="margin-top:5px;">' + bName + bSrc + '</div>');
+        ipCell.insertAdjacentHTML('beforeend', '<div class="jaga-inline-client" style="margin-top:4px;">' + bName + bSrc + '</div>');
       }
       const evts = Array.isArray(rec.security_events) ? rec.security_events.map(e => String(e.evt || e.txt || e)) : [];
       const isVpn = !!(rec.is_vpn || ipCell.innerHTML.includes('VPN/Proxy'));
       const isBanned = [rec.ip_address, rec.client_id, rawName ? ('AUTOR:' + rawName) : ''].some(k => k && bSet.has(String(k).trim()));
       if (isVpn || isBanned || evts.length > 0) {
-        tr.style.cssText = 'background:rgba(153,27,27,0.32)!important;outline:2px solid #ef4444!important;box-shadow:inset 0 0 14px rgba(239,68,68,0.45)!important;';
+        tr.classList.add('jaga-danger-row');
         if (repCell) {
-          const list = [...(isBanned ? ['🚫 Klient znajduje się na Czarnej Liście (BAN)'] : []), ...(isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy / maskowanie lokalizacji'] : []), ...evts];
-          repCell.innerHTML = '<details open><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:130px;overflow-y:auto;font-size:11px;color:#fecaca;line-height:1.4;">' + list.map(x => '<div style="padding:2px 0;border-bottom:1px dashed rgba(239,68,68,0.3);">• ' + x + '</div>').join('') + '</div></details>';
+          const list = [...(isBanned ? ['🚫 Klient na Czarnej Liście (BAN)'] : []), ...(isVpn ? ['🛡️ Wykryto połączenie VPN / Proxy'] : []), ...evts];
+          repCell.innerHTML = '<details><summary style="cursor:pointer;color:#fca5a5;font-weight:800;">🚨 ZAGROŻENIE (' + list.length + ')</summary><div style="margin-top:5px;max-height:110px;overflow-y:auto;font-size:11px;color:#fecaca;">' + list.map(x => '<div>• ' + x + '</div>').join('') + '</div></details>';
         }
       } else if (repCell) { repCell.innerHTML = '<span style="color:#4ade80;font-size:11px;">✅ Brak zagrożeń</span>'; }
     });
     Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => { if (tr.children[0]) tr.children[0].innerHTML = (i + 1) + ' <span style="font-size:10px;">▶</span>'; });
   };
-  setInterval(applyAlarmAndName, 400);
+  new MutationObserver(paintOnce).observe(document.documentElement, { childList: true, subtree: true });
 })();
