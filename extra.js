@@ -5752,3 +5752,30 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     }
   }, true);
 })();
+
+// === PRAWDZIWY LICZNIK COMMITOW Z API GITHUB (JAGASPLOTY/JAGA-SPLOTY - V115) ===
+(function(){
+  if (window._jagaTrueGhCounterV115) return;
+  window._jagaTrueGhCounterV115 = true;
+  localStorage.setItem('jaga_gh_v97', '530');
+  const syncTrueGh = async () => {
+    try {
+      const api = 'https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now();
+      const r = await fetch(api, { cache: 'no-store' });
+      if (!r.ok) return;
+      const m = (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/);
+      const exact = m ? Number(m[1]) : 0;
+      if (exact > 0) {
+        const cur = Number(localStorage.getItem('jaga_gh_v97') || '0');
+        localStorage.setItem('jaga_gh_v97', String(exact));
+        const st = document.querySelector('#jagaAdminGhVerPill strong');
+        const pill = document.getElementById('jagaAdminGhVerPill');
+        const isNewer = cur > 0 && exact > cur;
+        if (st) st.textContent = '#' + exact + (isNewer ? ' (NOWA! Kliknij)' : '');
+        if (pill && isNewer) pill.style.borderColor = '#facc15';
+      }
+    } catch (e) {}
+  };
+  setTimeout(syncTrueGh, 600);
+  setInterval(syncTrueGh, 15000);
+})();
