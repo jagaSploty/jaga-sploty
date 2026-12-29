@@ -5635,30 +5635,3 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   }, true);
 })();
 
-// === FIX POWROTU NA PRZYCISK KOLAZE NA TELEFONIE (EXTRA V108) ===
-(function(){
-  if (window._jagaCollageBackCenterV108) return;
-  window._jagaCollageBackCenterV108 = true;
-  const focusCollageBtn = () => {
-    const run = () => {
-      const colBtn = document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]');
-      if (!colBtn) return;
-      window._jagaKeepFocusBtn = colBtn;
-      window.resetPhotosActionButtonsStyle?.(colBtn);
-      colBtn.focus({ preventScroll: true });
-      const rect = colBtn.getBoundingClientRect();
-      window.scrollTo({ top: Math.max(0, rect.top + window.pageYOffset - Math.max(95, (window.innerHeight - rect.height) / 2)), behavior: 'smooth' });
-    };
-    requestAnimationFrame(run); setTimeout(run, 160); setTimeout(run, 380);
-  };
-  window.closeCollageFolderView = function() {
-    window._admCollageFolderOpen = false;
-    window.renderCustomAlbumsManager?.();
-    if (location.hash === '#admin-collages') { try { history.replaceState({ adm: 'photos' }, '', '#admin-photos'); } catch (e) {} }
-    focusCollageBtn();
-  };
-  window.addEventListener('popstate', function(e) {
-    if (document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal') || document.getElementById('jagaInstantBox')) return;
-    if (window._admCollageFolderOpen) { e.stopImmediatePropagation(); window.closeCollageFolderView(); }
-  }, true);
-})();
