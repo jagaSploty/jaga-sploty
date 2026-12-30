@@ -5596,15 +5596,51 @@ window.renameCollageGroup = function(fullColName) {
   new MutationObserver(() => {
     const m = document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal');
     if (m) window._injectPreviewIntoModal?.(m);
-    document.querySelectorAll('#adminPhotoGrid .admin-photo-card').forEach(card => {
-      const pid = Number(card.getAttribute('data-photo-id') || 0), btnGrid = card.children[3];
-      if (pid && btnGrid && !btnGrid.querySelector('button[onclick*="openPhotoSettingsMenu"]')) {
-        btnGrid.style.cssText = 'display:block;margin-top:auto;';
-        btnGrid.innerHTML = '<button type="button" onclick="openPhotoSettingsMenu(this, ' + pid + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
-      }
-    });
-  }).observe(document.body, { childList: true, subtree: true });
+    }).observe(document.body, { childList: true, subtree: true });
 
   const prevCloseAdm = window.closeJagaAdminModal;
   window.closeJagaAdminModal = function(fromPop) { prevCloseAdm?.(fromPop); window._reopenSettingsAfterAction?.(); };
 })();
+
+// === FIX PRZYCISKU USTAWIENIA NA ZDJECIACH + ZOLTA STRZALKA WSTECZ (V141) ===
+(function(){
+  if (window._jagaFixPhotoBtnAndArrowV141) return; window._jagaFixPhotoBtnAndArrowV141 = true;
+
+  // 1. Niezawodne delegowanie klikniecia przycisku "Ustawienia" na zdjeciach (bez przerywania przez observer)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('#adminPhotoGrid button[data-photo-settings]');
+    if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    const pid = Number(btn.getAttribute('data-photo-settings') || 0);
+    if (pid && typeof window.openPhotoSettingsMenu === 'function') window.openPhotoSettingsMenu(btn, pid);
+  }, true);
+
+  const applySinglePhotoSettingsBtn = () => {
+    document.querySelectorAll('#adminPhotoGrid .admin-photo-card').forEach(card => {
+      if (card.dataset.hasSettingsBtn === '1') return;
+      const pid = Number(card.getAttribute('data-photo-id') || 0);
+      const btnGrid = card.children[3];
+      if (!pid || !btnGrid) return;
+      card.dataset.hasSettingsBtn = '1';
+      btnGrid.style.cssText = 'display:block;margin-top:auto;';
+      btnGrid.innerHTML = '<button type="button" data-photo-settings="' + pid + '" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+    });
+  };
+  const prevAdmPh = window.renderAdminPhotos;
+  window.renderAdminPhotos = function() { if (typeof prevAdmPh === 'function') prevAdmPh(); applySinglePhotoSettingsBtn(); };
+  setTimeout(applySinglePhotoSettingsBtn, 300);
+
+  // 2. Zolta strzalka (#btnBackTop) cofa stopniowo: Kolaze -> Zdjecia i Albumy -> Panel Admina -> Wizytowka
+  document.addEventListener('click', (e) => {
+    const backBtn = e.target.closest?.('#btnBackTop');
+    if (!backBtn) return;
+    const admPage = document.getElementById('page-admin');
+    if (!admPage || !admPage.classList.contains('active')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._admCollageFolderOpen) { window.closeCollageFolderView?.(false); return; }
+    if (window._currentAdmSubTab && window._currentAdmSubTab !== 'hub') { window.switchAdmTab?.('hub', false); return; }
+    window.showPage?.('home');
+  }, true);
+})();
+
