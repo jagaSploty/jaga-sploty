@@ -1410,7 +1410,7 @@ window.loadReviews = async function() {
     btn.style.cssText = 'display:inline-flex!important;position:fixed!important;top:86px!important;left:24px!important;z-index:1100!important;visibility:visible!important;opacity:1!important;';
   };
 
-  const renderPage = (id) => {
+  const renderPage = (id) => { if (sessionStorage.getItem('jaga_force_home_after_upd') === '1') { sessionStorage.removeItem('jaga_force_home_after_upd'); id = 'home'; try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {} }
     const k = norm(id);
     if(typeof currentPage !== 'undefined') { try { currentPage = k; } catch(x) {} }
     document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + k));
@@ -5132,7 +5132,7 @@ window.renameCollageGroup = function(fullColName) {
     if (!pill) {
       pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
       pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
-      pill.onclick = () => { localStorage.setItem('jaga_gh_seen', String(ghNum)); location.replace(location.origin + '/?upd=' + Date.now() + '#home'); };
+      pill.onclick = () => { try { sessionStorage.setItem('jaga_force_home_after_upd', '1'); } catch (e) {} localStorage.setItem('jaga_gh_seen', String(ghNum)); location.replace(location.origin + '/?upd=' + Date.now() + '#home'); };
       row.appendChild(pill);
     }
     const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
@@ -5263,4 +5263,5 @@ window.renameCollageGroup = function(fullColName) {
     if (h === '#admin') { e.stopImmediatePropagation(); window.switchAdmTab('hub', true); return; }
   }, true);
 })();
+
 
