@@ -5694,7 +5694,7 @@ window.moveCollageGroup = function(fullColName) {
 
 
 
-// === DUZA LEWA RAMKA (3 ZDJECIA + NUMER Z BOKU PO LEWEJ) + ANIMACJA KARTKOWA (V159-A) ===
+// === KREATOR KOLAZY: PROPORCJE KOLUMN + KSIAZKOWE PRZEWRACANIE KARTEK 3D (V160-A) ===
 (function(){
   window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
     if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
@@ -5702,7 +5702,7 @@ window.moveCollageGroup = function(fullColName) {
     modalEl.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:stretch;justify-content:center;padding:18px 20px;overflow:hidden;';
     const centerBox = modalEl.firstElementChild;
     if (!centerBox) return;
-    centerBox.style.padding = '14px 16px'; centerBox.style.maxWidth = '385px'; centerBox.style.margin = '0';
+    centerBox.style.padding = '14px 16px'; centerBox.style.maxWidth = '380px'; centerBox.style.margin = '0';
 
     const rawAll = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
     const ogolnyList = rawAll.filter(p => String(p.album_name || 'Ogólny').trim() === 'Ogólny');
@@ -5711,61 +5711,64 @@ window.moveCollageGroup = function(fullColName) {
     let selected = startPh ? [startPh] : [];
 
     const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:1fr minmax(345px,385px) 255px;gap:18px;align-items:stretch;width:100%;max-width:1180px;height:calc(100vh - 36px);margin:0 auto;';
+    shell.style.cssText = 'display:grid;grid-template-columns:285px minmax(340px,380px) 1fr;gap:16px;align-items:stretch;width:100%;max-width:1220px;height:calc(100vh - 36px);margin:0 auto;';
 
     const leftCol = document.createElement('div');
-    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:12px;display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;';
-    leftCol.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-shrink:0;"><strong style="color:#facc15;font-size:13px;">📁 Ogólny (' + carouselList.length + ' zdj.)</strong><span style="font-size:11px;color:#9ca3af;">Kółko = przewiń • Klik = dodaj</span></div><div id="jcsLeftViewport" style="flex:1;min-height:0;overflow:hidden;position:relative;border-radius:10px;"><div id="jcsLeftTrack" style="height:100%;display:flex;flex-direction:column;gap:10px;will-change:transform;"></div></div>';
+    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:10px;display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;';
+    leftCol.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-shrink:0;"><strong style="color:#facc15;font-size:12px;">📁 Ogólny (' + carouselList.length + ')</strong><span style="font-size:10px;color:#9ca3af;">Kółko = kartkuj • Klik = dodaj</span></div><div id="jcsLeftViewport" style="flex:1;min-height:0;position:relative;perspective:950px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow:hidden;"></div>';
 
     const centerWrap = document.createElement('div');
     centerWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:center;padding-top:1vh;';
     centerWrap.appendChild(centerBox);
 
     const rightCol = document.createElement('div');
-    rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:12px;display:flex;flex-direction:column;align-self:flex-start;margin-top:1vh;';
-    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:13px;font-weight:800;margin-bottom:2px;">🧩 Kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">Klik = wycofaj • Kółko = kolejność</div><div id="jcsRightList" style="display:flex;flex-direction:column;gap:8px;min-height:120px;margin-bottom:10px;"></div><button type="button" id="jcsRightSaveBtn" style="width:100%;padding:9px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:13px;">💾 Zapisz kolaż</button>';
+    rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-self:stretch;overflow:hidden;';
+    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:14px;font-weight:800;margin-bottom:2px;">🧩 Twój kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:11px;color:#9ca3af;margin-bottom:10px;">Kliknij zdjęcie = wycofaj • Kółko / ▲▼ = kolejność</div><div id="jcsRightList" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:140px;margin-bottom:12px;"></div><button type="button" id="jcsRightSaveBtn" style="width:100%;padding:11px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;flex-shrink:0;">💾 Zapisz kolaż</button>';
 
     modalEl.innerHTML = ''; shell.appendChild(leftCol); shell.appendChild(centerWrap); shell.appendChild(rightCol); modalEl.appendChild(shell);
     window._jcsStudioCtx = { rawAll, startId: Number(startPhotoId), getCarousel: () => carouselList, getSel: () => selected };
   };
 })();
 
-// === 3 DUZE ZDJECIA (1/3 RAMKI) + NUMER PO LEWEJ + ANIMACJA KARTKOWA (V159-B) ===
-window._renderCollageStudioPanels = function(dir) {
+// === ANIMACJA KSIAZKOWEGO PRZEWRACANIA KARTEK 3D + OBSLUGA ZAPISU (V160-B) ===
+window._renderCollageStudioPanels = function(flipDir) {
   const ctx = window._jcsStudioCtx; if (!ctx) return;
-  const track = document.getElementById('jcsLeftTrack'), rList = document.getElementById('jcsRightList'), cntEl = document.getElementById('jcsSelCnt');
-  if (!track || !rList) return;
+  const vp = document.getElementById('jcsLeftViewport'), rList = document.getElementById('jcsRightList'), cntEl = document.getElementById('jcsSelCnt');
+  if (!vp || !rList) return;
   const sel = ctx.getSel(), list = ctx.getCarousel(), selIds = new Set(sel.map(x => Number(x.id)));
   if (cntEl) cntEl.textContent = String(sel.length);
+  const topPh = list.length > 1 ? list[list.length - 1] : null;
+  const midPh = list[0] || null;
+  const botPh = list.length > 2 ? list[1] : (list.length === 2 ? list[1] : null);
 
-  track.innerHTML = list.slice(0, 3).map(p => {
-    const isIn = selIds.has(Number(p.id));
-    return '<div data-add-pid="' + p.id + '" style="flex:1;min-height:0;border-radius:10px;overflow:hidden;border:2px solid ' + (isIn ? '#22c55e' : 'rgba(197,155,72,0.55)') + ';opacity:' + (isIn ? '0.45' : '1') + ';cursor:pointer;background:#141110;display:flex;flex-direction:row;align-items:stretch;">' +
-      '<div style="width:44px;flex-shrink:0;background:#181412;border-right:1.5px solid rgba(197,155,72,0.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;">' +
-        '<span style="font-size:10px;color:#a89f96;font-weight:700;">Nr</span>' +
-        '<strong style="font-size:15px;color:#facc15;font-weight:900;">' + p.photo_number + '</strong>' +
-        (isIn ? '<span style="color:#4ade80;font-size:12px;font-weight:900;">✓</span>' : '') +
-      '</div>' +
-      '<img src="' + p.image_url + '" style="flex:1;width:calc(100% - 44px);height:100%;object-fit:cover;display:block;">' +
-    '</div>';
-  }).join('');
+  const cardSlot = (p, role) => {
+    if (!p) return '';
+    const isIn = selIds.has(Number(p.id)), isMid = role === 'mid';
+    const hCss = isMid ? 'height:235px;flex-shrink:0;border:2px solid ' + (isIn ? '#22c55e' : '#facc15') + ';box-shadow:0 10px 26px rgba(0,0,0,0.85);' : 'flex:1;min-height:54px;border:1.5px solid rgba(197,155,72,0.4);opacity:' + (isIn ? '0.4' : '0.78') + ';';
+    return '<div data-add-pid="' + p.id + '" class="jcs-book-card-' + role + '" style="' + hCss + 'border-radius:10px;overflow:hidden;cursor:pointer;background:#141110;display:flex;flex-direction:row;align-items:stretch;transform-style:preserve-3d;">' +
+      '<div style="width:40px;flex-shrink:0;background:#181412;border-right:1.5px solid rgba(197,155,72,0.4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">' +
+        '<span style="font-size:9px;color:#a89f96;">Nr</span><strong style="font-size:' + (isMid ? '15px' : '12px') + ';color:#facc15;font-weight:900;">' + p.photo_number + '</strong>' + (isIn ? '<span style="color:#4ade80;font-size:11px;">✓</span>' : '') +
+      '</div><img src="' + p.image_url + '" style="flex:1;width:calc(100% - 40px);height:100%;object-fit:cover;display:block;"></div>';
+  };
+  vp.innerHTML = cardSlot(topPh, 'top') + cardSlot(midPh, 'mid') + cardSlot(botPh, 'bot');
 
-  if (dir) {
-    const startY = dir > 0 ? 52 : -52;
-    track.style.transition = 'none';
-    track.style.opacity = '0.35';
-    track.style.transform = 'translate3d(0,' + startY + 'px,0) scale(0.97)';
-    void track.offsetWidth;
-    track.style.transition = 'transform 0.24s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease';
-    track.style.opacity = '1';
-    track.style.transform = 'translate3d(0,0,0) scale(1)';
+  const midCard = vp.querySelector('.jcs-book-card-mid');
+  if (flipDir && midCard) {
+    midCard.style.transformOrigin = flipDir > 0 ? 'top center' : 'bottom center';
+    midCard.style.transition = 'none';
+    midCard.style.transform = 'rotateX(' + (flipDir > 0 ? '-68deg' : '68deg') + ') scale(0.94)';
+    midCard.style.opacity = '0.35';
+    void midCard.offsetWidth;
+    midCard.style.transition = 'transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.24s ease';
+    midCard.style.transform = 'rotateX(0deg) scale(1)';
+    midCard.style.opacity = '1';
   }
 
   rList.innerHTML = sel.length ? sel.map((p, idx) =>
-    '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:6px;background:#141110;border:1.5px solid #facc15;border-radius:8px;padding:5px;cursor:pointer;"><span style="background:#facc15;color:#141110;font-weight:900;font-size:10px;padding:1px 5px;border-radius:4px;">' + (idx + 1) + '</span><img src="' + p.image_url + '" style="width:54px;height:54px;object-fit:cover;border-radius:5px;flex-shrink:0;"><div style="flex:1;font-size:10px;color:#eee;"><strong style="color:#facc15;">Nr ' + p.photo_number + '</strong><div style="color:#f87171;">Klik = wycofaj</div></div><div style="display:flex;flex-direction:column;gap:2px;"><button type="button" data-up="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:3px;padding:1px 5px;font-size:9px;cursor:pointer;">▲</button><button type="button" data-dn="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:3px;padding:1px 5px;font-size:9px;cursor:pointer;">▼</button></div></div>'
-  ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:8px;padding:16px 8px;text-align:center;color:#8a827a;font-size:11px;">Kolaż jest pusty (0/3).</div>';
+    '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:10px;background:#141110;border:1.5px solid #facc15;border-radius:10px;padding:8px;cursor:pointer;"><span style="background:#facc15;color:#141110;font-weight:900;font-size:12px;padding:3px 8px;border-radius:6px;">' + (idx + 1) + '</span><img src="' + p.image_url + '" style="width:76px;height:76px;object-fit:cover;border-radius:7px;flex-shrink:0;"><div style="flex:1;font-size:12px;color:#eee;"><strong style="color:#facc15;font-size:13px;">Zdjęcie Nr ' + p.photo_number + '</strong><div style="color:#f87171;font-size:11px;margin-top:2px;">Kliknij, aby wycofać z kolażu</div></div><div style="display:flex;flex-direction:column;gap:4px;"><button type="button" data-up="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer;">▲</button><button type="button" data-dn="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer;">▼</button></div></div>'
+  ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:10px;padding:28px 12px;text-align:center;color:#8a827a;font-size:12px;">Kolaż jest pusty (0/3). Kliknij zdjęcie po lewej, aby dodać.</div>';
 
-  track.querySelectorAll('[data-add-pid]').forEach(el => el.onclick = () => { const pid = Number(el.getAttribute('data-add-pid')); if (selIds.has(pid)) return; if (sel.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.'); const f = ctx.rawAll.find(x => Number(x.id) === pid); if (f) { sel.push(f); window._renderCollageStudioPanels(0); } });
+  vp.querySelectorAll('[data-add-pid]').forEach(el => el.onclick = () => { const pid = Number(el.getAttribute('data-add-pid')); if (selIds.has(pid)) return; if (sel.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.'); const f = ctx.rawAll.find(x => Number(x.id) === pid); if (f) { sel.push(f); window._renderCollageStudioPanels(0); } });
   rList.querySelectorAll('[data-up]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-up')); if (i > 0) { [sel[i-1], sel[i]] = [sel[i], sel[i-1]]; window._renderCollageStudioPanels(0); } });
   rList.querySelectorAll('[data-dn]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-dn')); if (i < sel.length - 1) { [sel[i+1], sel[i]] = [sel[i], sel[i+1]]; window._renderCollageStudioPanels(0); } });
   rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { sel.splice(Number(el.getAttribute('data-rem-idx')), 1); window._renderCollageStudioPanels(0); });
@@ -5779,27 +5782,15 @@ window._renderCollageStudioPanels = function(dir) {
     const m = document.getElementById('jagaMoveModal');
     if (!m || window.innerWidth < 769) return;
     window._buildLaptopCollageStudio(m, id);
-    const ctx = window._jcsStudioCtx;
-    const nameInp = m.querySelector('input[placeholder*="Nazwa kolażu"]'), baseSel = m.querySelector('select'), saveBtn = document.getElementById('jcsRightSaveBtn');
-    window._syncCollageSaveBtn = () => {
-      const ok = !!(nameInp && nameInp.value.trim()) && ctx.getSel().length > 0;
-      if (saveBtn) { saveBtn.style.opacity = ok ? '1' : '0.45'; saveBtn.style.cursor = ok ? 'pointer' : 'not-allowed'; }
-    };
+    const ctx = window._jcsStudioCtx, nameInp = m.querySelector('input[placeholder*="Nazwa kolażu"]'), baseSel = m.querySelector('select'), saveBtn = document.getElementById('jcsRightSaveBtn');
+    window._syncCollageSaveBtn = () => { const ok = !!(nameInp && nameInp.value.trim()) && ctx.getSel().length > 0; if (saveBtn) { saveBtn.style.opacity = ok ? '1' : '0.45'; saveBtn.style.cursor = ok ? 'pointer' : 'not-allowed'; } };
     nameInp?.addEventListener('input', window._syncCollageSaveBtn);
-    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const l = ctx.getCarousel(); if (l.length < 2) return; const d = e.deltaY > 0; if (d) l.push(l.shift()); else l.unshift(l.pop()); window._renderCollageStudioPanels(d ? 1 : -1); }, { passive: false });
+    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const l = ctx.getCarousel(); if (l.length < 2) return; const d = e.deltaY > 0; if (d) l.unshift(l.pop()); else l.push(l.shift()); window._renderCollageStudioPanels(d ? 1 : -1); }, { passive: false });
     document.getElementById('jcsRightList')?.parentElement?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const s = ctx.getSel(); if (s.length > 1) { if (e.deltaY < 0) s.push(s.shift()); else s.unshift(s.pop()); window._renderCollageStudioPanels(0); } }, { passive: false });
     window._renderCollageStudioPanels(0);
-
-    const closeStudio = () => {
-      m.remove();
-      document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-      document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = '';
-      if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction();
-      else if (ctx.startId) window.openPhotoSettingsMenu?.(null, ctx.startId, true);
-    };
+    const closeStudio = () => { m.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction(); else if (ctx.startId) window.openPhotoSettingsMenu?.(null, ctx.startId, true); };
     saveBtn?.addEventListener('click', async () => {
-      const sel = ctx.getSel().slice(), sub = (nameInp?.value || '').replace(/\//g, '-').trim();
-      const b = (baseSel?.value || '').trim() || String(oldA || 'Ogólny').split('/')[0].trim();
+      const sel = ctx.getSel().slice(), sub = (nameInp?.value || '').replace(/\//g, '-').trim(), b = (baseSel?.value || '').trim() || String(oldA || 'Ogólny').split('/')[0].trim();
       if (!sub) { alert('⚠️ Najpierw wpisz nazwę kolażu / folderu w środkowym oknie!'); nameInp?.focus(); return; }
       if (!sel.length) { alert('⚠️ Wybierz przynajmniej 1 zdjęcie do kolażu!'); return; }
       const fullTarget = b + ' / ' + sub, selIds = new Set(sel.map(x => Number(x.id)));
@@ -5809,8 +5800,7 @@ window._renderCollageStudioPanels = function(dir) {
       if (typeof loadPhotos === 'function') await loadPhotos(b);
       closeStudio();
     });
-    const cBtn = document.getElementById('jagaMoveCancelBtn');
-    if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeStudio(); }; }
+    const cBtn = document.getElementById('jagaMoveCancelBtn'); if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeStudio(); }; }
     m.onclick = (e) => { if (e.target === m) closeStudio(); };
   };
 })();
