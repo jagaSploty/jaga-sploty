@@ -5509,3 +5509,99 @@ window.renameCollageGroup = function(fullColName) {
   };
   setTimeout(alignCards, 300);
 })();
+
+// === PODGLAD AKTYWNEGO KOLAZU / ZDJECIA OBOK USTAWIEN NA LAPTOPIE (V138-A) ===
+(function(){
+  if (window._jagaDesktopPreviewSideV138) return; window._jagaDesktopPreviewSideV138 = true;
+  new MutationObserver(() => {
+    const ov = document.getElementById('jagaColSettingsSheet');
+    if (!ov || ov.dataset.sideBuilt === '1' || window.innerWidth < 769) return;
+    ov.dataset.sideBuilt = '1';
+    const menuBox = ov.firstElementChild;
+    const card = (document.activeElement?.closest?.('.admin-photo-card')) || Array.from(document.querySelectorAll('.admin-photo-card')).find(c => c.dataset.colFull && ov.innerHTML.includes(c.dataset.colFull.replace(/'/g, "\\'")));
+    if (!menuBox || !card) return;
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:22px;max-width:760px;width:100%;';
+    const preview = card.cloneNode(true);
+    preview.querySelector('button')?.parentElement?.remove();
+    preview.style.cssText = 'width:290px;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92), 0 0 24px rgba(250,204,21,0.35);transform:translateY(-6px);pointer-events:none;';
+    ov.innerHTML = '';
+    wrap.appendChild(preview);
+    wrap.appendChild(menuBox);
+    ov.appendChild(wrap);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
+// === JEDEN PRZYCISK "USTAWIENIA" POD KAZDYM ZDJECIEM U ADMINA (V138-B) ===
+(function(){
+  if (window._jagaAdminPhotoSettingsV138) return; window._jagaAdminPhotoSettingsV138 = true;
+
+  window.focusActivePhotoSettingsBtn = function(pid) {
+    const id = pid || window._lastAdminPhotoId;
+    if (!id) return;
+    requestAnimationFrame(() => {
+      const btn = document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="openPhotoSettingsMenu"]');
+      if (btn) { btn.scrollIntoView({ behavior: 'auto', block: 'center' }); btn.focus({ preventScroll: true }); }
+    });
+  };
+
+  window.openPhotoSettingsMenu = function(btnEl, photoId) {
+    const p = (window.allPhotos || []).find(x => Number(x.id) === Number(photoId));
+    if (!p) return;
+    window._lastAdminPhotoId = p.id;
+    document.getElementById('jagaColSettingsSheet')?.remove();
+    const hasFb = !!(p.fb_post_id && String(p.fb_post_id).trim());
+    const safePath = String(p.storage_path || '').replace(/'/g, "\\'");
+    const safeAlb = String(p.album_name || 'Ogólny').replace(/'/g, "\\'");
+
+    const ov = document.createElement('div');
+    ov.id = 'jagaColSettingsSheet';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.82);z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const itemBtn = (id, bg, col, brd, label, dis) => '<button type="button" id="' + id + '" ' + (dis ? 'disabled' : '') + ' style="width:100%;padding:11px 14px;border-radius:8px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:14px;font-weight:800;text-align:left;cursor:' + (dis ? 'not-allowed' : 'pointer') + ';opacity:' + (dis ? '0.55' : '1') + ';">' + label + '</button>';
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;box-shadow:0 14px 36px rgba(0,0,0,0.88);">' +
+        '<div style="color:#facc15;font-size:14px;font-weight:800;margin-bottom:4px;">⚙️ Ustawienia zdjęcia Nr ' + p.photo_number + '</div>' +
+        itemBtn('psActSwap', '#d4af37', '#141110', 'none', '🔄 Wymień zdjęcie', false) +
+        itemBtn('psActDesc', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📝 Opis / legenda zdjęcia', false) +
+        itemBtn('psActMove', '#241F1C', '#38bdf8', '1px solid #38bdf8', '📁 Przenieś / dodaj do kolażu', false) +
+        itemBtn('psActDel', '#991b1b', '#ffffff', '1px solid #ef4444', '🗑️ Usuń zdjęcie', false) +
+        itemBtn('psActFbPub', '#1877F2', '#ffffff', 'none', '📢 Upublicznij FB', false) +
+        itemBtn('psActFbDel', hasFb ? '#dc2626' : '#374151', hasFb ? '#fff' : '#9ca3af', '1px solid #4b5563', '🗑️ Usuń z FB', !hasFb) +
+        '<button type="button" id="psActCancel" style="margin-top:4px;width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    window.JagaRouter?.registerModalOpen?.('colSettings');
+    const runOpt = (fn) => { window.closeCollageSettingsMenu?.(false, false); setTimeout(fn, 65); };
+    document.getElementById('psActSwap').onclick = () => runOpt(() => window.replacePhotoFile?.(p.id, safePath, p.photo_number));
+    document.getElementById('psActDesc').onclick = () => runOpt(() => window.editPhotoDesc?.(p.id));
+    document.getElementById('psActMove').onclick = () => runOpt(() => window.movePhoto?.(p.id, safeAlb));
+    document.getElementById('psActDel').onclick = () => runOpt(() => window.deletePhoto?.(p.id, safePath));
+    document.getElementById('psActFbPub').onclick = () => runOpt(() => window.publishPhotoToFacebook?.(p.id));
+    if (hasFb) document.getElementById('psActFbDel').onclick = () => runOpt(() => window.deletePhotoFromFacebook?.(p.id));
+    document.getElementById('psActCancel').onclick = () => { window.closeCollageSettingsMenu?.(false, false); window.focusActivePhotoSettingsBtn?.(p.id); };
+    ov.onclick = (e) => { if (e.target === ov) { window.closeCollageSettingsMenu?.(false, false); window.focusActivePhotoSettingsBtn?.(p.id); } };
+  };
+})();
+
+(function(){
+  const collapsePhotoCardButtons = () => {
+    document.querySelectorAll('#adminPhotoGrid .admin-photo-card').forEach(card => {
+      const pid = Number(card.getAttribute('data-photo-id') || 0);
+      if (!pid) return;
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+      card.style.justifyContent = 'space-between';
+      const titleBox = card.children[1], descBox = card.children[2], btnGrid = card.children[3];
+      if (titleBox) { titleBox.style.height = '38px'; titleBox.style.overflow = 'hidden'; }
+      if (descBox) { descBox.style.height = '44px'; descBox.style.minHeight = '44px'; descBox.style.maxHeight = '44px'; descBox.style.overflowY = 'auto'; descBox.style.paddingRight = '4px'; descBox.style.scrollbarWidth = 'thin'; }
+      if (btnGrid && !btnGrid.querySelector('button[onclick*="openPhotoSettingsMenu"]')) {
+        btnGrid.style.cssText = 'display:block;margin-top:auto;';
+        btnGrid.innerHTML = '<button type="button" onclick="openPhotoSettingsMenu(this, ' + pid + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+      }
+    });
+  };
+  const origRenderAdm = window.renderAdminPhotos;
+  window.renderAdminPhotos = function() { if (typeof origRenderAdm === 'function') origRenderAdm(); collapsePhotoCardButtons(); };
+  new MutationObserver(collapsePhotoCardButtons).observe(document.body, { childList: true, subtree: true });
+})();
