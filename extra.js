@@ -2861,7 +2861,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     setTimeout(() => toast.remove(), 6500);
   };
 
-  window.injectFbButtonsInAdmin = function() {
+  window.injectFbButtonsInAdmin = function() { return;
     const box = document.getElementById('adminPhotoGrid');
     if (!box || typeof allPhotos === 'undefined') return;
     const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
@@ -3077,7 +3077,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     window.renderDynamicAdminNav(target);
   };
 
-  window.injectFbButtonsInAdmin = function() {
+  window.injectFbButtonsInAdmin = function() { return;
     const box = document.getElementById('adminPhotoGrid');
     if (!box || typeof allPhotos === 'undefined') return;
     const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
@@ -5510,16 +5510,27 @@ window.renameCollageGroup = function(fullColName) {
   setTimeout(alignCards, 300);
 })();
 
-// === PODGLAD KARTY + ANIMACJA POWROTU + POWROT DO USTAWIEN PO AKCJI (V139) ===
+// === PODGLAD KARTY WEWNATRZ OKNA AKCJI + ANIMACJA POWROTU + JEDEN PRZYCISK USTAWIENIA (V140) ===
 (function(){
-  if (window._jagaCardFlowV139) return; window._jagaCardFlowV139 = true;
+  if (window._jagaCardFlowV140) return; window._jagaCardFlowV140 = true;
   let activeCardEl = null, returnToMenuArgs = null;
 
-  const buildFloatingCard = (card) => {
+  const makeBrightPreview = (card, wPx) => {
     const cl = card.cloneNode(true);
     cl.querySelector('button')?.parentElement?.remove();
-    cl.style.cssText = 'width:280px;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92),0 0 24px rgba(250,204,21,0.35);transition:transform 0.34s cubic-bezier(0.22,1,0.36,1),opacity 0.28s ease;pointer-events:none;';
+    cl.style.cssText = 'width:' + (wPx || 270) + 'px;max-width:86vw;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.95),0 0 28px rgba(250,204,21,0.45);transition:transform 0.34s cubic-bezier(0.22,1,0.36,1),opacity 0.28s ease;pointer-events:none;opacity:1;';
     return cl;
+  };
+
+  window._injectPreviewIntoModal = function(modalEl) {
+    if (!modalEl || modalEl.dataset.prevInjected === '1' || !activeCardEl || !document.body.contains(activeCardEl)) return;
+    modalEl.dataset.prevInjected = '1';
+    modalEl.style.flexDirection = 'column';
+    modalEl.style.justifyContent = 'center';
+    modalEl.style.alignItems = 'center';
+    modalEl.style.gap = '14px';
+    const prev = makeBrightPreview(activeCardEl, window.innerWidth < 769 ? 230 : 275);
+    modalEl.appendChild(prev);
   };
 
   window._animateSettingsCloseToCard = function(ov, doneCb) {
@@ -5539,9 +5550,7 @@ window.renameCollageGroup = function(fullColName) {
     } else doneCb();
   };
 
-  // Po zamknieciu okna akcji (Edytuj/Opis/Przenies/Usun) wroc do menu Ustawienia (widok ze zdjecia 2)
   window._reopenSettingsAfterAction = function() {
-    document.getElementById('jagaActionUnderlay')?.remove();
     if (!returnToMenuArgs) return;
     const a = returnToMenuArgs;
     setTimeout(() => {
@@ -5549,23 +5558,9 @@ window.renameCollageGroup = function(fullColName) {
       else if (a.type === 'photo') window.openPhotoSettingsMenu?.(null, a.pid);
     }, 80);
   };
-
-  const showUnderlayCard = () => {
-    document.getElementById('jagaActionUnderlay')?.remove();
-    if (!activeCardEl || !document.body.contains(activeCardEl)) return;
-    const ul = document.createElement('div');
-    ul.id = 'jagaActionUnderlay';
-    ul.style.cssText = 'position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:28px;z-index:2147483645;pointer-events:none;';
-    const c = buildFloatingCard(activeCardEl);
-    c.style.width = '250px';
-    ul.appendChild(c);
-    document.body.appendChild(ul);
-  };
-  window._showActionUnderlayCard = showUnderlayCard;
   window._setActiveMenuContext = (card, args) => { activeCardEl = card; returnToMenuArgs = args; };
 })();
 
-// === PODPIECIE MENU USTAWIEN KOLAZY I ZDJEC POD ANIMACJE I POWROT (V139-B) ===
 (function(){
   const wrapMenu = (origFn, type) => function(btnEl, a1, a2, a3) {
     const card = (btnEl?.closest?.('.admin-photo-card')) || (type === 'col'
@@ -5573,38 +5568,43 @@ window.renameCollageGroup = function(fullColName) {
       : document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + a1 + '"]'));
     window._setActiveMenuContext?.(card, type === 'col' ? { type: 'col', full: a1, pid: a2, hasFb: a3 } : { type: 'photo', pid: a1 });
     origFn.apply(this, arguments);
-    const ov = document.getElementById('jagaColSettingsSheet');
-    const panel = ov?.firstElementChild;
+    const ov = document.getElementById('jagaColSettingsSheet'), panel = ov?.firstElementChild;
     if (!ov || !panel) return;
     panel.classList.add('jaga-settings-panel');
     if (window.innerWidth >= 769 && card) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:22px;max-width:760px;width:100%;';
-      const prev = card.cloneNode(true);
-      prev.querySelector('button')?.parentElement?.remove();
-      prev.classList.add('jaga-float-preview');
+      const prev = card.cloneNode(true); prev.querySelector('button')?.parentElement?.remove(); prev.classList.add('jaga-float-preview');
       prev.style.cssText = 'width:280px;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92),0 0 24px rgba(250,204,21,0.35);transition:transform 0.34s cubic-bezier(0.22,1,0.36,1),opacity 0.28s ease;pointer-events:none;';
       ov.innerHTML = ''; wrap.appendChild(prev); wrap.appendChild(panel); ov.appendChild(wrap);
     }
-    panel.querySelectorAll('button:not(#csActCancel):not(#psActCancel)').forEach(b => {
-      const oldClick = b.onclick;
-      b.onclick = () => { oldClick?.(); setTimeout(() => window._showActionUnderlayCard?.(), 75); };
-    });
   };
   window.openCollageSettingsMenu = wrapMenu(window.openCollageSettingsMenu, 'col');
   window.openPhotoSettingsMenu = wrapMenu(window.openPhotoSettingsMenu, 'photo');
 
   window.closeCollageSettingsMenu = function(fromPop, keepFocus) {
-    const ov = document.getElementById('jagaColSettingsSheet');
-    if (!ov) return;
-    const finishClose = () => {
+    const ov = document.getElementById('jagaColSettingsSheet'); if (!ov) return;
+    const done = () => {
       ov.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = '';
       if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('colSettings');
       if (keepFocus !== false) { window.focusActiveCollageSettingsBtn?.(); window.focusActivePhotoSettingsBtn?.(); }
     };
-    if (keepFocus !== false && window._animateSettingsCloseToCard) window._animateSettingsCloseToCard(ov, finishClose);
-    else finishClose();
+    if (keepFocus !== false && window._animateSettingsCloseToCard) window._animateSettingsCloseToCard(ov, done);
+    else done();
   };
+
+  new MutationObserver(() => {
+    const m = document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal');
+    if (m) window._injectPreviewIntoModal?.(m);
+    document.querySelectorAll('#adminPhotoGrid .admin-photo-card').forEach(card => {
+      const pid = Number(card.getAttribute('data-photo-id') || 0), btnGrid = card.children[3];
+      if (pid && btnGrid && !btnGrid.querySelector('button[onclick*="openPhotoSettingsMenu"]')) {
+        btnGrid.style.cssText = 'display:block;margin-top:auto;';
+        btnGrid.innerHTML = '<button type="button" onclick="openPhotoSettingsMenu(this, ' + pid + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+      }
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+
   const prevCloseAdm = window.closeJagaAdminModal;
   window.closeJagaAdminModal = function(fromPop) { prevCloseAdm?.(fromPop); window._reopenSettingsAfterAction?.(); };
 })();
