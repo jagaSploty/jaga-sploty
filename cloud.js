@@ -331,31 +331,25 @@ if (sb) startApp();
 
 
 
-// === SYNCHRONIZACJA KLAWIATURY + POWROT NA PRZYCISK USTAWIENIA (CLOUD V136) ===
+// === SYNCHRONIZACJA KLAWIATURY OD 1. KLIKNIECIA + POWROT POZYCJI (CLOUD V138) ===
+window._jagaBootScreenH = window._jagaBootScreenH || Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
+
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
-  const triggerBtn = document.activeElement;
-  const savedScrollY = window.scrollY || 0;
+  const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   document.getElementById('jagaInstantBox')?.remove();
+  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false, kbdWasOpen = false;
+  const fullH = Math.max(window._jagaBootScreenH || 0, window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
 
-  const orig = String(initialVal ?? '');
-  let liveText = orig, done = false, saveClicked = false, kbdWasOpen = false;
-  const baseH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
-
-  const ov = document.createElement('div');
-  ov.id = 'jagaInstantBox';
+  const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.86);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
   ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><div style="display:flex;gap:8px;margin-top:10px;"><button type="submit" id="jagaInstantSubmit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button><button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button></div></form>';
   document.body.appendChild(ov);
-
-  const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp');
-  inp.value = orig;
+  const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp'); inp.value = orig;
   inp.addEventListener('input', () => { liveText = String(inp.value ?? ''); });
 
-  const restoreFocusSingle = (nextKey) => {
-    if (window._admCollageFolderOpen && typeof window.focusActiveCollageSettingsBtn === 'function') {
-      window.focusActiveCollageSettingsBtn(nextKey);
-      return;
-    }
+  const restorePos = () => {
+    if (window._admCollageFolderOpen && typeof window.focusActiveCollageSettingsBtn === 'function') { window.focusActiveCollageSettingsBtn(); return; }
+    if (typeof window.focusActivePhotoSettingsBtn === 'function' && window._lastAdminPhotoId) { window.focusActivePhotoSettingsBtn(); return; }
     requestAnimationFrame(() => {
       const target = (returnSelector ? document.querySelector(returnSelector) : null) || (triggerBtn && document.body.contains(triggerBtn) ? triggerBtn : null);
       if (target) { target.scrollIntoView({ behavior: 'auto', block: 'center' }); target.focus?.({ preventScroll: true }); }
@@ -364,26 +358,22 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   };
 
   const closeBox = async (saveWanted, fromPop) => {
-    if (done) return;
-    done = true;
-    if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVpResize);
+    if (done) return; done = true;
+    if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
     const latest = String(inp.value ?? liveText).trim();
-    ov.style.display = 'none';
-    inp.blur();
-    ov.remove();
+    ov.style.display = 'none'; inp.blur(); ov.remove();
     if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
     if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest);
-    restoreFocusSingle();
+    restorePos();
   };
 
-  const onVpResize = () => {
+  const onVp = () => {
     if (!window.visualViewport || done) return;
     const h = window.visualViewport.height;
-    if (h < baseH - 70) kbdWasOpen = true;
-    else if (kbdWasOpen && h >= baseH - 35 && !saveClicked) closeBox(false, false);
+    if (h < fullH - 65) kbdWasOpen = true;
+    else if (kbdWasOpen && h >= fullH - 35 && !saveClicked) closeBox(false, false);
   };
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', onVpResize);
-
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
   window._closeInstantFromRouter = () => closeBox(false, true);
   window.JagaRouter?.registerModalOpen?.('instant');
 
@@ -392,10 +382,5 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
   inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox(true, false); } else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); } });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
-  inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
-};
-window.editPhotoDesc = function(id) {
-  const p = allPhotos.find(x => x.id === id); if (!p) return;
-  const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';
-  window.openJagaInstantInput('Legenda dla zdjęcia Nr ' + (p.photo_number || '') + ':', p.description || '', true, async (clean) => { await sb.from('photos').update({ description: clean }).eq('id', id); await loadPhotos(); }, sel);
+  setTimeout(() => { inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length); }, 55);
 };
