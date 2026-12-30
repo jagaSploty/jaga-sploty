@@ -4648,3 +4648,5 @@ window._renderPhotosAndCollagesBody = function(photosTab, list, colGroups, isCol
 window._toggleAdmFolder = function(f) { if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f); else window._admExpandedFolders.add(f); window.renderPhotosAndCollagesHub(); };
 const _prevSw168 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw168?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
 const _prevLd168 = window.loadPhotos; if (typeof _prevLd168 === 'function') window.loadPhotos = async function(k) { await _prevLd168(k); if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.(); };
+
+
