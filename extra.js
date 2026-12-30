@@ -4502,8 +4502,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     if (curIp !== lastLoggedVpnIp) {
       lastLoggedVpnIp = curIp;
       localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
-      await window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + (location.hash || '#home') + ') [SES:' + Date.now() + ']', '', true, false);
-      await window.sendTelemetryPulse?.('Blokada VPN (' + (location.hash || '#home') + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+      await window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+      await window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
     }
     showFullVpnLock();
   };
@@ -4568,8 +4568,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       showLockNow();
       if (info.ip && info.ip !== lastVpnIp) {
         lastVpnIp = info.ip;
-        window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + (location.hash || '#home') + ') [SES:' + Date.now() + ']', '', true, false);
-        window.sendTelemetryPulse?.('Blokada VPN (' + (location.hash || '#home') + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+        window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+        window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
       }
     } finally { verifyingNow = false; }
   };
@@ -4619,8 +4619,8 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
           openVpnWall59();
           if (d.ip && d.ip !== lastIp59) {
             lastIp59 = d.ip;
-            window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano: ' + (location.hash || '#home') + ') [SES:' + Date.now() + ']', '', true, false);
-            window.sendTelemetryPulse?.('Blokada VPN (' + (location.hash || '#home') + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+            window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+            window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
           }
           return true;
         }
@@ -4747,7 +4747,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
       const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
       if (!isVpn) { lastSavedVpnKey = ''; return; }
-      const tag = d.ip + '@' + (location.hash || '#home');
+      const tag = d.ip + '@' + '#home';
       if (tag === lastSavedVpnKey) return;
       lastSavedVpnKey = tag;
       await window.logVpnForensicsAlways?.(d, location.hash || '#home');
@@ -5132,7 +5132,7 @@ window.renameCollageGroup = function(fullColName) {
     if (!pill) {
       pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
       pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
-      pill.onclick = () => { localStorage.setItem('jaga_gh_seen', String(ghNum)); location.replace(location.origin + '/?upd=' + Date.now() + (location.hash || '#home')); };
+      pill.onclick = () => { localStorage.setItem('jaga_gh_seen', String(ghNum)); location.replace(location.origin + '/?upd=' + Date.now() + '#home'); };
       row.appendChild(pill);
     }
     const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
@@ -5198,7 +5198,7 @@ window.renameCollageGroup = function(fullColName) {
       lockScroll(false);
       return true;
     },
-    navigateAdmin(subTab, collageOpen) {
+    navigateAdmin(subTab, collageOpen) { if (!document.getElementById('page-admin')?.classList.contains('active')) return;
       const nextHash = collageOpen ? '#admin-collages' : (subTab && subTab !== 'hub' ? '#admin-' + subTab : '#admin');
       if (location.hash !== nextHash) {
         try { history.pushState({ page: 'admin', adminTab: subTab || 'hub', collageOpen: !!collageOpen }, '', nextHash); } catch (e) {}
@@ -5263,3 +5263,4 @@ window.renameCollageGroup = function(fullColName) {
     if (h === '#admin') { e.stopImmediatePropagation(); window.switchAdmTab('hub', true); return; }
   }, true);
 })();
+
