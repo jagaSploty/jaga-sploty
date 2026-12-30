@@ -5596,3 +5596,47 @@ window.renameCollageGroup = function(fullColName) {
     });
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// === FIX LAPTOP: PRZENIES KOLAZ DO INNEGO FOLDERU (V148) ===
+window.moveCollageGroup = function(fullColName) {
+  const clean = String(fullColName || '').trim();
+  const items = (window.allPhotos || []).filter(p => String(p.album_name || '').trim() === clean);
+  if (!items.length) return alert('Nie znaleziono zdjęć tego kolażu.');
+  const parts = clean.split('/'), base = parts[0].trim(), sub = parts.slice(1).join('/').trim();
+  const baseFolders = [...new Set(['Ogólny', 'TEST', ...(window.allPhotos || []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
+
+  document.getElementById('jagaMoveModal')?.remove();
+  const ov = document.createElement('div'); ov.id = 'jagaMoveModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 16px;gap:14px;overflow-y:auto;';
+  const btns = baseFolders.map(b => {
+    const isCur = b === base;
+    return '<button type="button" data-target="' + escHtml(b) + '" ' + (isCur ? 'disabled' : '') + ' style="width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:8px;background:' + (isCur ? '#2a2522' : '#141110') + ';border:1px solid ' + (isCur ? '#555' : '#38bdf8') + ';color:' + (isCur ? '#777' : '#F9F6F0') + ';font-size:13px;font-weight:700;cursor:' + (isCur ? 'default' : 'pointer') + ';">📁 ' + escHtml(b) + (isCur ? ' (obecny)' : '') + '</button>';
+  }).join('');
+  ov.innerHTML =
+    '<div style="background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:18px;width:100%;max-width:400px;color:#F9F6F0;flex-shrink:0;">' +
+      '<h4 style="color:#38bdf8;margin:0 0 10px 0;">🧩 Przenieś kolaż "' + escHtml(sub) + '" do folderu:</h4>' +
+      '<div style="max-height:32vh;overflow-y:auto;margin-bottom:10px;">' + btns + '</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
+        '<input type="text" id="jagaColMoveNewFolder" placeholder="Lub wpisz nowy folder..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' +
+        '<button type="button" id="jagaColMoveNewBtn" style="padding:9px 14px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;cursor:pointer;">OK</button>' +
+      '</div>' +
+      '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  const closeAndReturn = () => { ov.remove(); window._reopenSettingsAfterAction?.(); };
+  const applyMove = async (newBase) => {
+    const cleanBase = String(newBase || '').replace(/\//g, '-').trim();
+    if (!cleanBase || cleanBase === base) { closeAndReturn(); return; }
+    ov.remove();
+    const nextFull = cleanBase + ' / ' + sub;
+    for (const p of items) await sb.from('photos').update({ album_name: nextFull }).eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos(cleanBase);
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+  };
+  ov.querySelectorAll('button[data-target]').forEach(b => { if (!b.disabled) b.onclick = () => applyMove(b.getAttribute('data-target')); });
+  document.getElementById('jagaColMoveNewBtn').onclick = () => applyMove(document.getElementById('jagaColMoveNewFolder').value);
+  document.getElementById('jagaMoveCancelBtn').onclick = closeAndReturn;
+  ov.onclick = (e) => { if (e.target === ov) closeAndReturn(); };
+};
