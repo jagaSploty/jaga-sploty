@@ -5310,7 +5310,7 @@ window.renameCollageGroup = function(fullColName) {
   let activeCard = null, menuCtx = null;
 
   const blockBg = (e) => {
-    if (!document.querySelector('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) return;
+    const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')).find(x => x.offsetParent !== null); if (!mVis) return;
     if (e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
     e.preventDefault();
   };
@@ -5693,99 +5693,28 @@ window.moveCollageGroup = function(fullColName) {
 
 
 
-// === INTERAKTYWNY KREATOR KOLAZY 3-KOLUMNOWY NA LAPTOPIE (V150-A) ===
-(function(){
-  if (window._jagaCollageStudioV150) return; window._jagaCollageStudioV150 = true;
 
-  window._openCollageSaveDialog = function(selectedItems, defaultBase, defaultName, onDone) {
-    if (!selectedItems.length) return onDone?.();
-    const allList = (typeof allPhotos !== 'undefined' ? allPhotos : []);
-    const baseFolders = [...new Set(['Ogólny', 'TEST', ...allList.map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
-
-    document.getElementById('jagaColSaveConfirm')?.remove();
-    const dlg = document.createElement('div'); dlg.id = 'jagaColSaveConfirm';
-    dlg.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
-    const opts = baseFolders.map(b => '<option value="' + b.replace(/"/g,'&quot;') + '"' + (b === defaultBase ? ' selected' : '') + '>' + b + '</option>').join('');
-    dlg.innerHTML =
-      '<div style="background:#1e1916;border:1.5px solid #facc15;border-radius:14px;padding:18px;width:100%;max-width:410px;color:#F9F6F0;box-shadow:0 16px 42px rgba(0,0,0,0.92);">' +
-        '<h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">🧩 Zapisać kolaż (' + selectedItems.length + ' zdj.)?</h4>' +
-        '<p style="font-size:12px;color:#C8BFB6;margin-bottom:12px;">Sprawdź folder docelowy oraz nazwę kolażu przed zapisaniem:</p>' +
-        '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
-          '<select id="jcsBaseSel" style="padding:10px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' + opts + '</select>' +
-          '<input type="text" id="jcsNameInp" value="' + String(defaultName || '').replace(/"/g,'&quot;') + '" placeholder="Wpisz unikalną nazwę kolażu..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' +
-        '</div>' +
-        '<div id="jcsErrMsg" style="color:#f87171;font-size:12px;font-weight:700;margin-bottom:10px;display:none;"></div>' +
-        '<div style="display:flex;gap:8px;">' +
-          '<button type="button" id="jcsSaveBtn" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">💾 Zapisz kolaż</button>' +
-          '<button type="button" id="jcsDiscardBtn" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Nie zapisuj</button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(dlg);
-
-    const errEl = document.getElementById('jcsErrMsg'), nameInp = document.getElementById('jcsNameInp'), baseSel = document.getElementById('jcsBaseSel');
-    document.getElementById('jcsDiscardBtn').onclick = () => { dlg.remove(); onDone?.(); };
-    document.getElementById('jcsSaveBtn').onclick = async () => {
-      const b = baseSel.value.trim() || 'Ogólny';
-      const sub = nameInp.value.replace(/\//g, '-').trim();
-      if (!sub) { errEl.textContent = '⚠️ Wpisz nazwę kolażu!'; errEl.style.display = 'block'; nameInp.focus(); return; }
-      const fullTarget = b + ' / ' + sub;
-      const selIds = new Set(selectedItems.map(x => Number(x.id)));
-      const duplicateExists = allList.some(p => String(p.album_name || '').trim().toLowerCase() === fullTarget.toLowerCase() && !selIds.has(Number(p.id)));
-      if (duplicateExists) {
-        errEl.textContent = '🚫 Kolaż o nazwie "' + sub + '" już istnieje w folderze "' + b + '"! Zmień nazwę.';
-        errEl.style.display = 'block'; nameInp.focus(); nameInp.select(); return;
-      }
-      dlg.remove();
-      for (let i = 0; i < selectedItems.length; i++) {
-        await sb.from('photos').update({ album_name: fullTarget, photo_number: i + 1 }).eq('id', selectedItems[i].id);
-      }
-      if (typeof loadPhotos === 'function') await loadPhotos(b);
-      onDone?.();
-    };
-  };
-})();
-
-
-// === LEWA RAMKA SZERSZA + 3 DUZE ZDJECIA (1/3 WYSOKOSCI) + NORMALNA SZYBKOSC (V155-A) ===
-(function(){
-  window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
-    if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
-    modalEl.dataset.studioBuilt = '1';
-    modalEl.style.paddingTop = '2.5vh';
-    modalEl.querySelectorAll('.admin-photo-card').forEach(x => x.remove());
-    const centerBox = modalEl.firstElementChild;
-    if (!centerBox) return;
-    centerBox.style.padding = '12px 14px';
-    centerBox.style.maxWidth = '375px';
-
-    const rawAll = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
-    const ogolnyList = rawAll.filter(p => String(p.album_name || 'Ogólny').trim() === 'Ogólny');
-    let carouselList = (ogolnyList.length ? ogolnyList : rawAll).slice();
-    const startPh = rawAll.find(x => Number(x.id) === Number(startPhotoId));
-    let selected = startPh ? [startPh] : [];
-
-    const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:245px minmax(340px,380px) 235px;gap:14px;align-items:start;width:100%;max-width:910px;margin:0 auto;';
-
-    const leftCol = document.createElement('div');
-    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:12px;padding:10px;display:flex;flex-direction:column;';
-    leftCol.innerHTML = '<div style="color:#facc15;font-size:12px;font-weight:800;margin-bottom:2px;">📁 Ogólny (' + carouselList.length + ')</div><div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Kółko = przewiń • Klik = dodaj</div><div id="jcsLeftViewport" style="height:415px;overflow:hidden;position:relative;border-radius:8px;mask-image:linear-gradient(to bottom,transparent 0%,black 7%,black 93%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 7%,black 93%,transparent 100%);"><div id="jcsLeftTrack" style="display:flex;flex-direction:column;gap:8px;will-change:transform;"></div></div>';
-
-    const rightCol = document.createElement('div');
-    rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:12px;padding:10px;display:flex;flex-direction:column;';
-    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:12px;font-weight:800;margin-bottom:2px;">🧩 Kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Klik = wycofaj • Kółko = kolejność</div><div id="jcsRightList" style="display:flex;flex-direction:column;gap:6px;min-height:110px;margin-bottom:8px;"></div><button type="button" id="jcsRightSaveBtn" style="width:100%;padding:8px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:12px;cursor:pointer;">💾 Zapisz kolaż</button>';
-
-    modalEl.innerHTML = ''; shell.appendChild(leftCol); shell.appendChild(centerBox); shell.appendChild(rightCol); modalEl.appendChild(shell);
-    window._jcsStudioCtx = { rawAll, startId: Number(startPhotoId), getCarousel: () => carouselList, getSel: () => selected };
-  };
-})();
-
-// === SZYBKIE PLYNNE PRZEWIJANIE + POWROT DO USTAWIEN + GLOBALNY UNLOCK SCROLLA (V155-B) ===
+// === KREATOR KOLAZY BEZ DODATKOWEJ RAMKI + WALIDACJA NAZWY + OD BLOKADA SCROLLA (V156) ===
 (function(){
   const attachStudioLogic = (modalEl, oldA) => {
     const ctx = window._jcsStudioCtx;
     if (!ctx) return;
     let animTimer = null;
+
+    const nameInp = modalEl.querySelector('input[placeholder*="Nazwa kolażu"]');
+    const baseSel = modalEl.querySelector('select');
+    const saveBtn = document.getElementById('jcsRightSaveBtn');
+
+    const syncSaveBtnState = () => {
+      if (!saveBtn) return;
+      const hasName = !!(nameInp && nameInp.value.trim().length > 0);
+      const hasPhotos = ctx.getSel().length > 0;
+      const ready = hasName && hasPhotos;
+      saveBtn.style.opacity = ready ? '1' : '0.45';
+      saveBtn.style.cursor = ready ? 'pointer' : 'not-allowed';
+      saveBtn.title = ready ? 'Zapisz kolaż' : 'Wpisz najpierw nazwę kolażu w środkowym oknie';
+    };
+    nameInp?.addEventListener('input', syncSaveBtnState);
 
     const renderPanels = (shiftPx) => {
       const track = document.getElementById('jcsLeftTrack'), rList = document.getElementById('jcsRightList'), cntEl = document.getElementById('jcsSelCnt');
@@ -5802,13 +5731,8 @@ window.moveCollageGroup = function(fullColName) {
           '<div style="font-size:11px;line-height:18px;text-align:center;color:#facc15;font-weight:800;">Nr ' + p.photo_number + (isIn ? ' ✓' : '') + '</div></div>';
       }).join('');
 
-      if (shiftPx) {
-        track.style.transition = 'none';
-        track.style.transform = 'translate3d(0,' + (baseOffset + shiftPx) + 'px,0)';
-        void track.offsetWidth;
-      }
-      track.style.transition = 'transform 0.13s ease-out';
-      track.style.transform = 'translate3d(0,' + baseOffset + 'px,0)';
+      if (shiftPx) { track.style.transition = 'none'; track.style.transform = 'translate3d(0,' + (baseOffset + shiftPx) + 'px,0)'; void track.offsetWidth; }
+      track.style.transition = 'transform 0.13s ease-out'; track.style.transform = 'translate3d(0,' + baseOffset + 'px,0)';
 
       rList.innerHTML = sel.length ? sel.map((p, idx) =>
         '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:6px;background:#141110;border:1.5px solid #facc15;border-radius:8px;padding:5px;cursor:pointer;">' +
@@ -5821,44 +5745,45 @@ window.moveCollageGroup = function(fullColName) {
       track.querySelectorAll('[data-add-pid]').forEach(el => el.onclick = () => {
         const id = Number(el.getAttribute('data-add-pid')); if (selIds.has(id)) return;
         if (sel.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.');
-        const f = ctx.rawAll.find(x => Number(x.id) === id); if (f) { sel.push(f); renderPanels(0); }
+        const f = ctx.rawAll.find(x => Number(x.id) === id); if (f) { sel.push(f); renderPanels(0); syncSaveBtnState(); }
       });
       rList.querySelectorAll('[data-up]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-up')); if (i > 0) { [sel[i-1], sel[i]] = [sel[i], sel[i-1]]; renderPanels(0); } });
       rList.querySelectorAll('[data-dn]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-dn')); if (i < sel.length - 1) { [sel[i+1], sel[i]] = [sel[i], sel[i+1]]; renderPanels(0); } });
-      rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { sel.splice(Number(el.getAttribute('data-rem-idx')), 1); renderPanels(0); });
+      rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { sel.splice(Number(el.getAttribute('data-rem-idx')), 1); renderPanels(0); syncSaveBtnState(); });
+      syncSaveBtnState();
     };
 
-    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const list = ctx.getCarousel(); if (list.length < 2) return;
-      const down = e.deltaY > 0;
-      if (down) list.push(list.shift()); else list.unshift(list.pop());
-      clearTimeout(animTimer);
-      renderPanels(down ? 42 : -42);
-    }, { passive: false });
-
-    document.getElementById('jcsRightList')?.parentElement?.addEventListener('wheel', (e) => {
-      e.preventDefault(); e.stopPropagation(); const sel = ctx.getSel();
-      if (sel.length > 1) { if (e.deltaY < 0) sel.push(sel.shift()); else sel.unshift(sel.pop()); renderPanels(0); }
-    }, { passive: false });
+    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const list = ctx.getCarousel(); if (list.length < 2) return; const down = e.deltaY > 0; if (down) list.push(list.shift()); else list.unshift(list.pop()); clearTimeout(animTimer); renderPanels(down ? 42 : -42); }, { passive: false });
+    document.getElementById('jcsRightList')?.parentElement?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const sel = ctx.getSel(); if (sel.length > 1) { if (e.deltaY < 0) sel.push(sel.shift()); else sel.unshift(sel.pop()); renderPanels(0); } }, { passive: false });
 
     renderPanels(0);
-    const returnToPhotoSettings = () => {
+
+    const closeStudioToSettings = () => {
+      modalEl.remove();
+      document.documentElement.style.overflow = ''; document.body.style.overflow = '';
       if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction();
       else if (ctx.startId) window.openPhotoSettingsMenu?.(null, ctx.startId, true);
     };
-    const exitStudio = (askSave) => {
-      const sel = ctx.getSel().slice(), colName = modalEl.querySelector('input[placeholder*="Nazwa kolażu"]')?.value.trim() || '';
-      const baseSel = modalEl.querySelector('select')?.value.trim() || String(oldA || 'Ogólny').split('/')[0].trim();
-      const isUnchanged = !askSave && sel.length === 1 && Number(sel[0].id) === ctx.startId && !colName;
-      modalEl.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-      if (isUnchanged || !sel.length) { if (askSave && !sel.length) alert('Dodaj najpierw przynajmniej 1 zdjęcie do kolażu.'); returnToPhotoSettings(); return; }
-      window._openCollageSaveDialog?.(sel, baseSel, colName, returnToPhotoSettings);
-    };
-    document.getElementById('jcsRightSaveBtn')?.addEventListener('click', () => exitStudio(true));
+
+    saveBtn?.addEventListener('click', async () => {
+      const sel = ctx.getSel().slice();
+      const sub = (nameInp?.value || '').replace(/\//g, '-').trim();
+      const b = (baseSel?.value || '').trim() || String(oldA || 'Ogólny').split('/')[0].trim();
+      if (!sub) { alert('⚠️ Najpierw wpisz nazwę kolażu / folderu w środkowym oknie!'); nameInp?.focus(); return; }
+      if (!sel.length) { alert('⚠️ Wybierz przynajmniej 1 zdjęcie do kolażu!'); return; }
+      const fullTarget = b + ' / ' + sub;
+      const selIds = new Set(sel.map(x => Number(x.id)));
+      const dup = ctx.rawAll.some(p => String(p.album_name || '').trim().toLowerCase() === fullTarget.toLowerCase() && !selIds.has(Number(p.id)));
+      if (dup) { alert('🚫 Kolaż o nazwie "' + sub + '" już istnieje w folderze "' + b + '"! Zmień nazwę.'); nameInp?.focus(); nameInp?.select(); return; }
+      saveBtn.disabled = true; saveBtn.textContent = '⏳ Zapisywanie...';
+      for (let i = 0; i < sel.length; i++) await sb.from('photos').update({ album_name: fullTarget, photo_number: i + 1 }).eq('id', sel[i].id);
+      if (typeof loadPhotos === 'function') await loadPhotos(b);
+      closeStudioToSettings();
+    });
+
     const cBtn = document.getElementById('jagaMoveCancelBtn');
-    if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); exitStudio(false); }; }
-    modalEl.onclick = (e) => { if (e.target === modalEl) exitStudio(false); };
+    if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeStudioToSettings(); }; }
+    modalEl.onclick = (e) => { if (e.target === modalEl) closeStudioToSettings(); };
   };
 
   const origMovePhoto = window.movePhoto;
@@ -5869,13 +5794,4 @@ window.moveCollageGroup = function(fullColName) {
     window._buildLaptopCollageStudio?.(m, id);
     attachStudioLogic(m, oldA);
   };
-
-  // Globalne odblokowanie scrolla na wszystkich stronach gdy zaden modal nie jest aktywny
-  setInterval(() => {
-    const anyModal = document.querySelector('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSaveConfirm, #jagaFbConfirmModal, #jagaZoomOverlay');
-    if (!anyModal && (document.documentElement.style.overflow === 'hidden' || document.body.style.overflow === 'hidden')) {
-      document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-      document.documentElement.style.position = ''; document.body.style.position = '';
-    }
-  }, 250);
 })();
