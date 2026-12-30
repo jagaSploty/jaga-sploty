@@ -2028,7 +2028,7 @@ window.loadReviews = async function() {
       : String(a[col] || '').toLowerCase().localeCompare(String(b[col] || '').toLowerCase(), 'pl') * dir);
 
     if ((!(typeof allPhotos !== 'undefined' ? allPhotos : []) || !(typeof allPhotos !== 'undefined' ? allPhotos : []).length) && typeof sb !== 'undefined') {
-      try { const { data: phRows } = await sb.from('photos').select('id, photo_number, album_name, image_url'); if (phRows) (typeof allPhotos !== 'undefined' ? allPhotos : []) = phRows; } catch (x) {}
+      try { const { data: phRows } = await sb.from('photos').select('id, photo_number, album_name, image_url'); if (phRows && typeof allPhotos !== 'undefined') allPhotos = phRows; } catch (x) {}
     }
         const thS = 'padding:5px 7px;font-size:12px;line-height:1.15;text-align:left;color:#C59B48;background:#141110;border-bottom:2px solid #C59B48;border-right:1px solid rgba(197,155,72,0.4);white-space:nowrap;';
     const th = (c, l) => '<th onclick="sortVisitorArchive(\'' + c + '\')" style="' + thS + 'cursor:pointer;">' + l + (col === c ? (window._visitorSortAsc ? ' ▲' : ' ▼') : '') + '</th>';
@@ -5686,6 +5686,7 @@ window.moveCollageGroup = function(fullColName) {
     ov.onclick = (e) => { if (e.target === ov) closeBack(); };
   };
 })();
+
 
 
 
