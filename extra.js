@@ -5310,7 +5310,7 @@ window.renameCollageGroup = function(fullColName) {
   let activeCard = null, menuCtx = null;
 
   const blockBg = (e) => {
-    const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')).find(x => getComputedStyle(x).display !== 'none'); if (!mVis) return;
+    const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaDelGroupModal, #jagaFbConfirmModal')).find(x => getComputedStyle(x).display !== 'none'); if (!mVis) return;
     if (e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
     e.preventDefault();
   };
@@ -5504,7 +5504,7 @@ window.renameCollageGroup = function(fullColName) {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
-    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
     if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
     if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); try { history.replaceState({ page: 'admin', adminTab: 'photos', collageOpen: false }, '', '#admin-photos'); } catch (err) {} return; }
     const curTab = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
@@ -5591,7 +5591,7 @@ window.renameCollageGroup = function(fullColName) {
   };
 
   new MutationObserver(() => {
-    document.querySelectorAll('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal').forEach(m => {
+    document.querySelectorAll('#jagaInstantBox, #jagaDelGroupModal').forEach(m => {
       m.style.justifyContent = 'flex-start'; m.style.paddingTop = '7vh';
     });
   }).observe(document.body, { childList: true, subtree: true });
@@ -5699,7 +5699,7 @@ window.moveCollageGroup = function(fullColName) {
   window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
     if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
     modalEl.dataset.studioBuilt = '1';
-    modalEl.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:stretch;justify-content:center;padding:8px 20px;overflow:hidden;';
+    modalEl.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:stretch;justify-content:center;padding:2px 16px;overflow:hidden;';
     const centerBox = modalEl.firstElementChild;
     if (!centerBox) return;
     centerBox.style.padding = '14px 16px'; centerBox.style.maxWidth = '380px'; centerBox.style.margin = '0';
@@ -5711,7 +5711,7 @@ window.moveCollageGroup = function(fullColName) {
     let selected = startPh ? [startPh] : [];
 
     const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:285px minmax(340px,380px) 1fr;gap:16px;align-items:stretch;width:100%;max-width:1220px;height:calc(100vh - 16px);margin:0 auto;';
+    shell.style.cssText = 'display:grid;grid-template-columns:285px minmax(340px,380px) 1fr;gap:16px;align-items:stretch;width:100%;max-width:1220px;height:calc(100vh - 4px);margin:0 auto;';
 
     const leftCol = document.createElement('div');
     leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:10px;display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;';
@@ -5754,7 +5754,7 @@ window._renderCollageStudioPanels = function(flipDir) {
 
   const midCard = vp.querySelector('.jcs-book-card-mid');
   if (flipDir && midCard) {
-    midCard.style.transformOrigin = flipDir > 0 ? 'bottom center' : 'top center'; midCard.style.transition = 'none'; midCard.style.transform = 'translate3d(0,' + (flipDir > 0 ? '56px' : '-56px') + ',0) rotateX(' + (flipDir > 0 ? '58deg' : '-58deg') + ') scale(0.92)'; midCard.style.opacity = '0.25'; void midCard.offsetWidth; midCard.style.transition = 'transform 0.48s cubic-bezier(0.22,1,0.36,1), opacity 0.42s ease';
+    midCard.style.transformOrigin = flipDir > 0 ? 'bottom center' : 'top center'; midCard.style.transition = 'none'; midCard.style.transform = 'translate3d(0,' + (flipDir > 0 ? '56px' : '-56px') + ',0) rotateX(' + (flipDir > 0 ? '58deg' : '-58deg') + ') scale(0.92)'; midCard.style.opacity = '0.25'; void midCard.offsetWidth; midCard.style.transition = 'transform 0.85s cubic-bezier(0.22,1,0.36,1), opacity 0.75s ease';
     midCard.style.transform = 'rotateX(0deg) scale(1)';
     midCard.style.opacity = '1';
   }
@@ -5799,4 +5799,5 @@ window._renderCollageStudioPanels = function(flipDir) {
     m.onclick = (e) => { if (e.target === m) closeStudio(); };
   };
 })();
+
 
