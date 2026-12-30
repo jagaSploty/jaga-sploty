@@ -5769,3 +5769,31 @@ window.renameCollageGroup = function(fullColName) {
     });
   }, 350);
 })();
+
+// === PODPIECIE PRZYCISKU USTAWIENIA DO KART KOLAZY (V144) ===
+(function(){
+  const bindCollageCardsSettings = () => {
+    if (!window._admCollageFolderOpen) return;
+    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(c => {
+      c.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;border-color:#38bdf8;';
+      if (c.children[1]) { c.children[1].style.height = '54px'; c.children[1].style.overflowY = 'auto'; }
+      if (c.children[2]) { c.children[2].style.height = '44px'; c.children[2].style.overflowY = 'auto'; }
+      const edBtn = c.querySelector('button[onclick*="renameCollageGroup"]');
+      const btnBox = edBtn?.parentElement;
+      if (!edBtn || !btnBox) return;
+      const m = (edBtn.getAttribute('onclick') || '').match(/renameCollageGroup\('([^']+)'\)/);
+      if (!m) return;
+      const fullEsc = m[1];
+      c.dataset.colFull = fullEsc.replace(/\\\\/g, '\\').replace(/\\'/g, "'");
+      const delFbBtn = btnBox.querySelector('button[onclick*="deletePhotoFromFacebook"]');
+      const hasFb = !!delFbBtn;
+      const pidM = delFbBtn ? (delFbBtn.getAttribute('onclick') || '').match(/deletePhotoFromFacebook\((\d+)\)/) : null;
+      const firstPid = pidM ? Number(pidM[1]) : 0;
+      btnBox.style.cssText = 'display:block;margin-top:auto;';
+      btnBox.innerHTML = '<button type="button" class="btn-card btn-card-gold jaga-col-set-btn" onclick="openCollageSettingsMenu(this,\'' + fullEsc + '\',' + firstPid + ',' + (hasFb ? 'true' : 'false') + ')" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+    });
+  };
+  const origMgr144 = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() { if (typeof origMgr144 === 'function') origMgr144(); bindCollageCardsSettings(); };
+  setInterval(bindCollageCardsSettings, 350);
+})();
