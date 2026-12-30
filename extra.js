@@ -5506,7 +5506,7 @@ window.renameCollageGroup = function(fullColName) {
     if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
     if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
     if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
-    if (window._admCollageFolderOpen) { window.closeCollageFolderView?.(false); return; }
+    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); try { history.replaceState({ page: 'admin', adminTab: 'photos', collageOpen: false }, '', '#admin-photos'); } catch (err) {} return; }
     const curTab = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
     if (curTab) { window.switchAdmTab?.('hub', false); return; }
     window.showPage?.('home');
@@ -5686,6 +5686,7 @@ window.moveCollageGroup = function(fullColName) {
     ov.onclick = (e) => { if (e.target === ov) closeBack(); };
   };
 })();
+
 
 
 
