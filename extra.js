@@ -5113,52 +5113,7 @@ window.renameCollageGroup = function(fullColName) {
   });
 };
 
-(function(){
-  if (window._jagaTopBarAndCollagesV125) return; window._jagaTopBarAndCollagesV125 = true;
-  let ghNum = Math.max(548, Number(localStorage.getItem('jaga_gh_exact') || '548')), isNewer = false;
 
-  const placeTopStatus = () => {
-    const live = document.getElementById('jagaLiveVisitorsBox');
-    const isAdm = Object.keys(localStorage).some(k => k.includes('auth-token'));
-    if (!live || !isAdm) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
-    let row = document.getElementById('jagaAdminTopRow');
-    if (!row) {
-      row = document.createElement('div'); row.id = 'jagaAdminTopRow';
-      row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;align-self:flex-start;margin-bottom:6px;z-index:1060;';
-      live.parentNode.insertBefore(row, live); row.appendChild(live);
-    }
-    live.style.cssText = 'display:inline-flex;align-items:center;gap:7px;background:rgba(21,128,61,0.22);border:1.5px solid #22c55e;color:#4ade80;padding:5px 12px;border-radius:8px;font-size:13px;font-weight:700;margin:0;';
-    let pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) {
-      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
-      pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
-      pill.onclick = () => { try { sessionStorage.setItem('jaga_force_home_after_upd', '1'); } catch (e) {} localStorage.setItem('jaga_gh_seen', String(ghNum)); location.replace(location.origin + '/?upd=' + Date.now() + '#home'); };
-      row.appendChild(pill);
-    }
-    const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
-    const lbl = isPh ? ('#' + ghNum + (isNewer ? ' Klik' : '')) : ('Aktualizacja: #' + ghNum + (isNewer ? ' (NOWA! Kliknij)' : ''));
-    const st = pill.querySelector('strong'); if (st && st.textContent !== lbl) st.textContent = lbl;
-    pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(21,128,61,0.22);border:1.5px solid ' + (isNewer ? '#facc15' : '#22c55e') + ';color:#4ade80;padding:5px 12px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;margin:0;';
-  };
-
-  const origMgr = window.renderCustomAlbumsManager;
-  window.renderCustomAlbumsManager = function() {
-    if (typeof origMgr === 'function') origMgr();
-    const mgr = document.getElementById('admCustomAlbumsBox'), photosTab = document.getElementById('admTab-photos');
-    if (!mgr || !photosTab) return;
-    const isOpen = !!window._admCollageFolderOpen;
-    Array.from(photosTab.children).forEach(el => {
-      if (el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid' || (el.tagName === 'H3' && /Moderacja zdjęć/i.test(el.textContent || ''))) return;
-      el.style.display = isOpen ? 'none' : '';
-    });
-    if (!isOpen) {
-      const cnt = (mgr.textContent.match(/Kolaże\s*\((\d+)\)/) || [0, '0'])[1];
-      mgr.innerHTML = '<button type="button" onclick="openCollageFolderView()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;border-color:#38bdf8;color:#e0f2fe;">🧩 Zarządzaj Kolażami (' + cnt + ')</button>';
-    }
-  };
-  new MutationObserver(placeTopStatus).observe(document.body, { childList: true, subtree: true });
-  setTimeout(async () => { try { const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null; const n = m ? Number(m[1]) : 0; if (n > 0) { const s = Number(localStorage.getItem('jaga_gh_seen') || String(n)); isNewer = n > s; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n)); placeTopStatus(); } } catch (e) {} }, 500);
-})();
 
 
 // === CENTRALNY ROUTER HISTORII I KONTROLER MODALI (V132 - CZESC 1) ===
@@ -5265,3 +5220,59 @@ window.renameCollageGroup = function(fullColName) {
 })();
 
 
+
+// === JEDYNY KONTROLER AKTUALIZACJI OPARTEJ NA VERSION.JSON (V133) ===
+(function(){
+  if (window._jagaVersionCtrlV133) return; window._jagaVersionCtrlV133 = true;
+  let loadedBuild = 0, latestBuild = 0, hasUpdate = false;
+
+  const paintPill = () => {
+    const live = document.getElementById('jagaLiveVisitorsBox');
+    const isAdm = Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (!live || !isAdm || !loadedBuild) { document.getElementById('jagaAdminGhVerPill')?.remove(); return; }
+    let row = document.getElementById('jagaAdminTopRow');
+    if (!row) {
+      row = document.createElement('div'); row.id = 'jagaAdminTopRow';
+      row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;align-self:flex-start;margin-bottom:6px;z-index:1060;';
+      live.parentNode.insertBefore(row, live); row.appendChild(live);
+    }
+    live.style.marginBottom = '0';
+    let pill = document.getElementById('jagaAdminGhVerPill');
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'jagaAdminGhVerPill';
+      pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span><strong style="color:#fff;"></strong>';
+      pill.onclick = (ev) => {
+        ev.stopPropagation();
+        if (document.getElementById('jagaInstantBox') || document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal')) {
+          if (!confirm('Masz otwarte okno edycji. Przeładować stronę teraz?')) return;
+        }
+        try { sessionStorage.setItem('jaga_force_home_after_upd', '1'); } catch (x) {}
+        location.replace(location.origin + '/?upd=' + (latestBuild || Date.now()) + '#home');
+      };
+      row.appendChild(pill);
+    }
+    const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
+    const showNum = hasUpdate ? latestBuild : loadedBuild;
+    const lbl = isPh ? ('#' + showNum + (hasUpdate ? ' Klik' : '')) : ('Aktualizacja: #' + showNum + (hasUpdate ? ' (NOWA! Kliknij)' : ''));
+    const st = pill.querySelector('strong'); if (st && st.textContent !== lbl) st.textContent = lbl;
+    pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(21,128,61,0.22);border:1.5px solid ' + (hasUpdate ? '#facc15' : '#22c55e') + ';color:#4ade80;padding:5px 12px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;margin:0;' + (hasUpdate ? 'box-shadow:0 0 12px rgba(250,204,21,0.55);' : '');
+  };
+
+  const checkVersionNow = async () => {
+    try {
+      const r = await fetch(location.origin + '/version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const srvBuild = Number(d?.build || 0);
+      if (!srvBuild) return;
+      if (!loadedBuild) { loadedBuild = srvBuild; latestBuild = srvBuild; }
+      else if (srvBuild > loadedBuild) { latestBuild = srvBuild; hasUpdate = true; }
+      paintPill();
+    } catch (e) {}
+  };
+
+  new MutationObserver(paintPill).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersionNow(); });
+  checkVersionNow();
+  setInterval(() => { if (document.visibilityState === 'visible') checkVersionNow(); }, 45000);
+})();
