@@ -5746,71 +5746,107 @@ window.moveCollageGroup = function(fullColName) {
 })();
 
 
-// === KREATOR KOLAZY: KARUZELA DO OKOLA PO LEWEJ + PRZYCISK ZAPISZ PO PRAWEJ + ODBLOKOWANIE SCROLLA (V153) ===
+// === KOMPAKTOWY KREATOR KOLAZY + PLYNNA KARUZELA Z BRZEGAMI GORA/DOL (V154-A) ===
 (function(){
   window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
     if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
     modalEl.dataset.studioBuilt = '1';
+    modalEl.style.paddingTop = '2.5vh';
     modalEl.querySelectorAll('.admin-photo-card').forEach(x => x.remove());
     const centerBox = modalEl.firstElementChild;
     if (!centerBox) return;
+    centerBox.style.padding = '12px 14px';
+    centerBox.style.maxWidth = '370px';
 
     const rawAll = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
     const ogolnyList = rawAll.filter(p => String(p.album_name || 'Ogólny').trim() === 'Ogólny');
     let carouselList = (ogolnyList.length ? ogolnyList : rawAll).slice();
     const startPh = rawAll.find(x => Number(x.id) === Number(startPhotoId));
-    let selected = startPh ? [startPh] : [];
+    let selected = startPh ? [startPh] : [], animBusy = false;
 
     const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:215px minmax(360px,430px) 255px;gap:16px;align-items:start;width:100%;max-width:960px;margin:0 auto;';
+    shell.style.cssText = 'display:grid;grid-template-columns:175px minmax(330px,375px) 220px;gap:12px;align-items:start;width:100%;max-width:810px;margin:0 auto;';
 
     const leftCol = document.createElement('div');
-    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:12px;display:flex;flex-direction:column;';
-    leftCol.innerHTML = '<div style="color:#facc15;font-size:13px;font-weight:800;margin-bottom:4px;">📁 Ogólny (' + carouselList.length + ' zdj.)</div><div style="font-size:10px;color:#9ca3af;margin-bottom:8px;">Kółko myszy przewija do okoła • Kliknij = dodaj</div><div id="jcsLeftGrid" style="height:540px;overflow:hidden;display:flex;flex-direction:column;gap:8px;"></div>';
+    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:12px;padding:9px;display:flex;flex-direction:column;';
+    leftCol.innerHTML = '<div style="color:#facc15;font-size:12px;font-weight:800;margin-bottom:2px;">📁 Ogólny (' + carouselList.length + ')</div><div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Kółko = przewiń • Klik = dodaj</div><div id="jcsLeftViewport" style="height:412px;overflow:hidden;position:relative;border-radius:8px;mask-image:linear-gradient(to bottom,transparent 0%,black 8%,black 92%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 8%,black 92%,transparent 100%);"><div id="jcsLeftTrack" style="display:flex;flex-direction:column;gap:6px;will-change:transform;"></div></div>';
 
     const rightCol = document.createElement('div');
-    rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:12px;display:flex;flex-direction:column;';
-    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:13px;font-weight:800;margin-bottom:4px;">🧩 Twój kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:10px;color:#9ca3af;margin-bottom:8px;">Kliknij = wycofaj • Kółko / ▲▼ = kolejność</div><div id="jcsRightList" style="display:flex;flex-direction:column;gap:8px;min-height:130px;margin-bottom:10px;"></div><button type="button" id="jcsRightSaveBtn" style="width:100%;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:13px;cursor:pointer;">💾 Zapisz kolaż</button>';
+    rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:12px;padding:10px;display:flex;flex-direction:column;';
+    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:12px;font-weight:800;margin-bottom:2px;">🧩 Kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Klik = wycofaj • Kółko = kolejność</div><div id="jcsRightList" style="display:flex;flex-direction:column;gap:6px;min-height:110px;margin-bottom:8px;"></div><button type="button" id="jcsRightSaveBtn" style="width:100%;padding:8px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:12px;cursor:pointer;">💾 Zapisz kolaż</button>';
 
     modalEl.innerHTML = ''; shell.appendChild(leftCol); shell.appendChild(centerBox); shell.appendChild(rightCol); modalEl.appendChild(shell);
+    window._jcsStudioCtx = { rawAll, getCarousel: () => carouselList, setCarousel: (v) => { carouselList = v; }, getSel: () => selected, getBusy: () => animBusy, setBusy: (v) => { animBusy = v; } };
+  };
+})();
 
+// === PLYNNA ANIMACJA PRZEWIJANIA LISTY KOLAZU + ZAPIS (V154-B) ===
+(function(){
+  const attachStudioLogic = (modalEl, oldA) => {
+    const ctx = window._jcsStudioCtx;
+    if (!ctx) return;
     const renderPanels = () => {
-      const lGrid = document.getElementById('jcsLeftGrid'), rList = document.getElementById('jcsRightList'), cntEl = document.getElementById('jcsSelCnt');
-      if (!lGrid || !rList) return;
-      if (cntEl) cntEl.textContent = String(selected.length);
-      const selIds = new Set(selected.map(x => Number(x.id)));
-
-      lGrid.innerHTML = carouselList.slice(0, 5).map(p => {
+      const track = document.getElementById('jcsLeftTrack'), rList = document.getElementById('jcsRightList'), cntEl = document.getElementById('jcsSelCnt');
+      if (!track || !rList) return;
+      const sel = ctx.getSel(), list = ctx.getCarousel(), selIds = new Set(sel.map(x => Number(x.id)));
+      if (cntEl) cntEl.textContent = String(sel.length);
+      const visible = list.length > 1 ? [list[list.length - 1], ...list.slice(0, 6)] : list;
+      track.style.transition = 'none';
+      track.style.transform = list.length > 1 ? 'translate3d(0,-58px,0)' : 'translate3d(0,0,0)';
+      track.innerHTML = visible.map(p => {
         const isIn = selIds.has(Number(p.id));
-        return '<div data-add-pid="' + p.id + '" style="flex-shrink:0;height:101px;border-radius:8px;overflow:hidden;border:2px solid ' + (isIn ? '#22c55e' : 'rgba(197,155,72,0.45)') + ';opacity:' + (isIn ? '0.45' : '1') + ';cursor:pointer;background:#141110;display:flex;flex-direction:column;">' +
-          '<img src="' + p.image_url + '" style="width:100%;height:80px;object-fit:cover;display:block;flex-shrink:0;">' +
-          '<div style="font-size:11px;line-height:19px;text-align:center;color:#facc15;font-weight:800;">Nr ' + p.photo_number + (isIn ? ' ✓' : '') + '</div></div>';
+        return '<div data-add-pid="' + p.id + '" style="flex-shrink:0;height:76px;border-radius:7px;overflow:hidden;border:2px solid ' + (isIn ? '#22c55e' : 'rgba(197,155,72,0.45)') + ';opacity:' + (isIn ? '0.45' : '1') + ';cursor:pointer;background:#141110;display:flex;flex-direction:column;">' +
+          '<img src="' + p.image_url + '" style="width:100%;height:58px;object-fit:cover;display:block;flex-shrink:0;">' +
+          '<div style="font-size:10px;line-height:16px;text-align:center;color:#facc15;font-weight:800;">Nr ' + p.photo_number + (isIn ? ' ✓' : '') + '</div></div>';
       }).join('');
 
-      rList.innerHTML = selected.length ? selected.map((p, idx) =>
-        '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:8px;background:#141110;border:1.5px solid #facc15;border-radius:10px;padding:6px;cursor:pointer;">' +
-          '<span style="background:#facc15;color:#141110;font-weight:900;font-size:11px;padding:2px 6px;border-radius:5px;">' + (idx + 1) + '</span>' +
-          '<img src="' + p.image_url + '" style="width:64px;height:64px;object-fit:cover;border-radius:6px;flex-shrink:0;">' +
-          '<div style="flex:1;font-size:11px;color:#eee;"><strong style="color:#facc15;">Nr ' + p.photo_number + '</strong><div style="color:#f87171;font-size:10px;">Kliknij = wycofaj</div></div>' +
-          '<div style="display:flex;flex-direction:column;gap:3px;"><button type="button" data-mv-up="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:4px;padding:2px 6px;font-size:10px;cursor:pointer;">▲</button><button type="button" data-mv-dn="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:4px;padding:2px 6px;font-size:10px;cursor:pointer;">▼</button></div></div>'
-      ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:10px;padding:20px 10px;text-align:center;color:#8a827a;font-size:12px;">Kolaż jest pusty (0/3).</div>';
+      rList.innerHTML = sel.length ? sel.map((p, idx) =>
+        '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:6px;background:#141110;border:1.5px solid #facc15;border-radius:8px;padding:5px;cursor:pointer;">' +
+          '<span style="background:#facc15;color:#141110;font-weight:900;font-size:10px;padding:1px 5px;border-radius:4px;">' + (idx + 1) + '</span>' +
+          '<img src="' + p.image_url + '" style="width:52px;height:52px;object-fit:cover;border-radius:5px;flex-shrink:0;">' +
+          '<div style="flex:1;font-size:10px;color:#eee;"><strong style="color:#facc15;">Nr ' + p.photo_number + '</strong><div style="color:#f87171;">Klik = wycofaj</div></div>' +
+          '<div style="display:flex;flex-direction:column;gap:2px;"><button type="button" data-up="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:3px;padding:1px 5px;font-size:9px;cursor:pointer;">▲</button><button type="button" data-dn="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:3px;padding:1px 5px;font-size:9px;cursor:pointer;">▼</button></div></div>'
+      ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:8px;padding:16px 8px;text-align:center;color:#8a827a;font-size:11px;">Kolaż jest pusty (0/3).</div>';
 
-      lGrid.querySelectorAll('[data-add-pid]').forEach(el => el.onclick = () => {
-        const id = Number(el.getAttribute('data-add-pid'));
-        if (selIds.has(id)) return;
-        if (selected.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.');
-        const found = rawAll.find(x => Number(x.id) === id);
-        if (found) { selected.push(found); renderPanels(); }
+      track.querySelectorAll('[data-add-pid]').forEach(el => el.onclick = () => {
+        const id = Number(el.getAttribute('data-add-pid')); if (selIds.has(id)) return;
+        if (sel.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.');
+        const f = ctx.rawAll.find(x => Number(x.id) === id); if (f) { sel.push(f); renderPanels(); }
       });
-      rList.querySelectorAll('[data-mv-up]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-mv-up')); if (i > 0) { [selected[i-1], selected[i]] = [selected[i], selected[i-1]]; renderPanels(); } });
-      rList.querySelectorAll('[data-mv-dn]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-mv-dn')); if (i < selected.length - 1) { [selected[i+1], selected[i]] = [selected[i], selected[i+1]]; renderPanels(); } });
-      rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { selected.splice(Number(el.getAttribute('data-rem-idx')), 1); renderPanels(); });
+      rList.querySelectorAll('[data-up]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-up')); if (i > 0) { [sel[i-1], sel[i]] = [sel[i], sel[i-1]]; renderPanels(); } });
+      rList.querySelectorAll('[data-dn]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = Number(b.getAttribute('data-dn')); if (i < sel.length - 1) { [sel[i+1], sel[i]] = [sel[i], sel[i+1]]; renderPanels(); } });
+      rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { sel.splice(Number(el.getAttribute('data-rem-idx')), 1); renderPanels(); });
     };
 
-    leftCol.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (carouselList.length > 1) { if (e.deltaY > 0) carouselList.push(carouselList.shift()); else carouselList.unshift(carouselList.pop()); renderPanels(); } }, { passive: false });
-    rightCol.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (selected.length > 1) { if (e.deltaY < 0) selected.push(selected.shift()); else selected.unshift(selected.pop()); renderPanels(); } }, { passive: false });
+    const vp = document.getElementById('jcsLeftViewport');
+    vp?.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const list = ctx.getCarousel(), track = document.getElementById('jcsLeftTrack');
+      if (list.length < 2 || ctx.getBusy() || !track) return;
+      ctx.setBusy(true);
+      const down = e.deltaY > 0;
+      track.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1)';
+      track.style.transform = down ? 'translate3d(0,-140px,0)' : 'translate3d(0,24px,0)';
+      setTimeout(() => { if (down) list.push(list.shift()); else list.unshift(list.pop()); ctx.setBusy(false); renderPanels(); }, 225);
+    }, { passive: false });
+
+    document.getElementById('jcsRightList')?.parentElement?.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation(); const sel = ctx.getSel();
+      if (sel.length > 1) { if (e.deltaY < 0) sel.push(sel.shift()); else sel.unshift(sel.pop()); renderPanels(); }
+    }, { passive: false });
+
     renderPanels();
-    window._getCollageStudioSelected = () => selected.slice();
+    const exitStudio = (askSave) => {
+      const sel = ctx.getSel().slice(), colName = modalEl.querySelector('input[placeholder*="Nazwa kolażu"]')?.value.trim() || '';
+      const baseSel = modalEl.querySelector('select')?.value.trim() || String(oldA || 'Ogólny').split('/')[0].trim();
+      modalEl.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+      if (!sel.length) { if (askSave) alert('Dodaj najpierw przynajmniej 1 zdjęcie do kolażu.'); window._reopenSettingsAfterAction?.(); return; }
+      window._openCollageSaveDialog?.(sel, baseSel, colName, () => window._reopenSettingsAfterAction?.());
+    };
+    document.getElementById('jcsRightSaveBtn')?.addEventListener('click', () => exitStudio(true));
+    const cBtn = document.getElementById('jagaMoveCancelBtn');
+    if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); exitStudio(false); }; }
+    modalEl.onclick = (e) => { if (e.target === modalEl) exitStudio(false); };
   };
 
   const origMovePhoto = window.movePhoto;
@@ -5819,17 +5855,6 @@ window.moveCollageGroup = function(fullColName) {
     const m = document.getElementById('jagaMoveModal');
     if (!m || window.innerWidth < 769) return;
     window._buildLaptopCollageStudio?.(m, id);
-    const exitStudio = (askSave) => {
-      const sel = window._getCollageStudioSelected?.() || [];
-      const colName = m.querySelector('input[placeholder*="Nazwa kolażu"]')?.value.trim() || '';
-      const baseSel = m.querySelector('select')?.value.trim() || String(oldA || 'Ogólny').split('/')[0].trim();
-      m.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-      if (!sel.length) { if (askSave) alert('Dodaj najpierw przynajmniej 1 zdjęcie do kolażu.'); window._reopenSettingsAfterAction?.(); return; }
-      window._openCollageSaveDialog?.(sel, baseSel, colName, () => window._reopenSettingsAfterAction?.());
-    };
-    document.getElementById('jcsRightSaveBtn')?.addEventListener('click', () => exitStudio(true));
-    const cBtn = document.getElementById('jagaMoveCancelBtn');
-    if (cBtn) { cBtn.textContent = 'Zakończ / Zamknij'; cBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); exitStudio(false); }; }
-    m.onclick = (e) => { if (e.target === m) exitStudio(false); };
+    attachStudioLogic(m, oldA);
   };
 })();
