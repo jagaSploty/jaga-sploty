@@ -4166,7 +4166,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
   const getCollageGroups = () => {
     const map = new Map();
-    ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).forEach(p => {
+    (typeof allPhotos !== 'undefined' ? allPhotos : []).forEach(p => {
       const raw = String(p.album_name || '').trim();
       if (!raw.includes(' / ')) return;
       if (!map.has(raw)) map.set(raw, []);
@@ -4209,7 +4209,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   window.moveCollageGroup = function(fullColName) {
     const grp = getCollageGroups().find(g => g.full === fullColName);
     if (!grp) return;
-    const baseFolders = [...new Set(['Ogólny', 'TEST', ...((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(Boolean))].sort();
+    const baseFolders = [...new Set(['Ogólny', 'TEST', ...(typeof allPhotos !== 'undefined' ? allPhotos : []).map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(Boolean))].sort();
     document.getElementById('jagaMoveModal')?.remove();
     const ov = document.createElement('div');
     ov.id = 'jagaMoveModal';
@@ -4317,7 +4317,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
         };
         document.getElementById('btnKeepBaseNo').onclick = async () => {
           window.closeJagaAdminModal?.(false);
-          const rest = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').split(' / ')[0].trim() === grp.base);
+          const rest = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').split(' / ')[0].trim() === grp.base);
           for (const p of rest) await sb.from('photos').update({ album_name: 'Ogólny' }).eq('id', p.id);
           if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
           if (!getCollageGroups().length) window._admCollageFolderOpen = false;
@@ -5086,7 +5086,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
 // === KOPIA PRZYCISKU OPIS 1:1 DLA EDYTUJ W KOLAZACH + AKTUALIZACJA (V125) ===
 window.editCollageDescription = function(fullColName) {
-  const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === fullColName);
+  const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === fullColName);
   if (!items.length) return;
   const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), sub = (parts[1] || '').trim();
   const curDesc = (items.find(x => x.description && x.description.trim())?.description || '').trim();
@@ -5099,7 +5099,7 @@ window.editCollageDescription = function(fullColName) {
 };
 
 window.renameCollageGroup = function(fullColName) {
-  const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === fullColName);
+  const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === fullColName);
   if (!items.length) return;
   const parts = String(fullColName || '').split(' / '), base = parts[0].trim(), oldSub = (parts[1] || '').trim();
   window.openJagaInstantInput('Nowa nazwa kolażu (w ' + base + '):', oldSub, false, async (newSub) => {
@@ -5187,7 +5187,7 @@ window.renameCollageGroup = function(fullColName) {
   };
 
   window.openCollageFolderView = function() {
-    const hasCols = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).some(p => String(p.album_name || '').includes(' / '));
+    const hasCols = (typeof allPhotos !== 'undefined' ? allPhotos : []).some(p => String(p.album_name || '').includes(' / '));
     if (!hasCols) return alert('Brak kolaży — utwórz kolaż przyciskiem „Przenieś” przy zdjęciu.');
     window._admCollageFolderOpen = true;
     window.renderCustomAlbumsManager?.();
@@ -5377,7 +5377,7 @@ window.renameCollageGroup = function(fullColName) {
     document.body.appendChild(ov);
     if (fromRet) { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; requestAnimationFrame(() => { panel.style.opacity = '1'; panel.style.transform = 'scale(1)'; }); }
     window.JagaRouter?.registerModalOpen?.('colSettings');
-    const runOpt = (fn) => { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; setTimeout(() => { window.closeCollageSettingsMenu(false, false); fn(); }, 160); };
+    const runOpt = (fn) => { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; setTimeout(() => { window.closeCollageSettingsMenu(true, false); fn(); }, 160); };
     wireFn(runOpt, itemBtn);
     document.getElementById('csActCancel').onclick = () => window.closeCollageSettingsMenu(false, true);
     ov.onclick = (e) => { if (e.target === ov) window.closeCollageSettingsMenu(false, true); };
@@ -5402,7 +5402,7 @@ window.renameCollageGroup = function(fullColName) {
   };
 
   window.openPhotoSettingsMenu = function(btn, pid, fromRet) {
-    const p = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).find(x => Number(x.id) === Number(pid)); if (!p) return;
+    const p = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.id) === Number(pid)); if (!p) return;
     const card = btn?.closest?.('.admin-photo-card') || document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + pid + '"]');
     const hasFb = !!(p.fb_post_id && String(p.fb_post_id).trim()), sp = String(p.storage_path || '').replace(/'/g, "\\'"), sa = String(p.album_name || 'Ogólny').replace(/'/g, "\\'");
     const rows = ib('psS','#d4af37','#141110','none','🔄 Wymień zdjęcie',false) + ib('psD','#241F1C','#F9F6F0','1px solid #C59B48','📝 Opis / legenda zdjęcia',false) + ib('psM','#241F1C','#38bdf8','1px solid #38bdf8','📁 Przenieś / dodaj do kolażu',false) + ib('psX','#991b1b','#fff','1px solid #ef4444','🗑️ Usuń zdjęcie',false) + ib('psFp','#1877F2','#fff','none','📢 Upublicznij FB',false) + ib('psFd',hasFb?'#dc2626':'#374151',hasFb?'#fff':'#9ca3af','1px solid #4b5563','🗑️ Usuń z FB',!hasFb);
@@ -5456,7 +5456,7 @@ window.renameCollageGroup = function(fullColName) {
   const origDelWiz = window.openCollageDeleteWizard;
   window.openCollageDeleteWizard = function(fullColName) {
     const cleanTarget = String(fullColName || '').trim();
-    const match = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).find(p => String(p.album_name || '').trim() === cleanTarget);
+    const match = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(p => String(p.album_name || '').trim() === cleanTarget);
     const exactKey = match ? String(match.album_name) : cleanTarget;
     if (typeof origDelWiz === 'function') origDelWiz(exactKey);
   };
@@ -5483,7 +5483,7 @@ window.renameCollageGroup = function(fullColName) {
   };
 
   window.publishCollageToFacebook = function(fullColName) {
-    const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === String(fullColName || '').trim());
+    const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === String(fullColName || '').trim());
     if (!items.length) return;
     const sub = String(fullColName || '').split(' / ')[1] || fullColName;
     showFbConfirmModal('Upublicznij kolaż na FB', 'Czy na pewno chcesz upublicznić kolaż "' + sub + '" (' + items.length + ' zdj.) na Facebooku?', async () => {
@@ -5583,7 +5583,7 @@ window.renameCollageGroup = function(fullColName) {
 
   window.publishCollageToFacebook = function(fullColName) {
     const clean = String(fullColName || '').trim();
-    const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === clean);
+    const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === clean);
     if (!items.length) return;
     const sub = clean.split(' / ')[1] || clean;
     const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(c => c.dataset.colFull === clean);
@@ -5600,10 +5600,10 @@ window.renameCollageGroup = function(fullColName) {
 // === FIX LAPTOP: PRZENIES KOLAZ DO INNEGO FOLDERU (V148) ===
 window.moveCollageGroup = function(fullColName) {
   const clean = String(fullColName || '').trim();
-  const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === clean);
+  const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === clean);
   if (!items.length) return alert('Nie znaleziono zdjęć tego kolażu.');
   const parts = clean.split('/'), base = parts[0].trim(), sub = parts.slice(1).join('/').trim();
-  const baseFolders = [...new Set(['Ogólny', 'TEST', ...((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
+  const baseFolders = [...new Set(['Ogólny', 'TEST', ...(typeof allPhotos !== 'undefined' ? allPhotos : []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
 
   document.getElementById('jagaMoveModal')?.remove();
   const ov = document.createElement('div'); ov.id = 'jagaMoveModal';
@@ -5646,10 +5646,10 @@ window.moveCollageGroup = function(fullColName) {
   const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   window.moveCollageGroup = function(fullColName) {
     const clean = String(fullColName || '').trim();
-    const items = ((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).filter(p => String(p.album_name || '').trim() === clean);
+    const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === clean);
     if (!items.length) return alert('Brak zdjęć dla: ' + clean);
     const parts = clean.split('/'), base = parts[0].trim(), sub = parts.slice(1).join('/').trim();
-    const folders = [...new Set(['Ogólny', 'TEST', ...((typeof allPhotos !== 'undefined' ? allPhotos : []) || []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
+    const folders = [...new Set(['Ogólny', 'TEST', ...(typeof allPhotos !== 'undefined' ? allPhotos : []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
 
     document.getElementById('jagaMoveModal')?.remove();
     const ov = document.createElement('div'); ov.id = 'jagaMoveModal';
@@ -5686,4 +5686,5 @@ window.moveCollageGroup = function(fullColName) {
     ov.onclick = (e) => { if (e.target === ov) closeBack(); };
   };
 })();
+
 
