@@ -5276,3 +5276,29 @@ window.renameCollageGroup = function(fullColName) {
   checkVersionNow();
   setInterval(() => { if (document.visibilityState === 'visible') checkVersionNow(); }, 45000);
 })();
+
+// === PRZYWROCENIE WYGLADU PRZYCISKU I STRONY KOLAZY U ADMINA (V134) ===
+(function(){
+  if (window._jagaRestoreCollageViewV134) return; window._jagaRestoreCollageViewV134 = true;
+  const origMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof origMgr === 'function') origMgr();
+    const mgr = document.getElementById('admCustomAlbumsBox');
+    const photosTab = document.getElementById('admTab-photos');
+    if (!mgr || !photosTab) return;
+    const isOpen = !!window._admCollageFolderOpen;
+    Array.from(photosTab.children).forEach(el => {
+      if (el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid' || (el.tagName === 'H3' && /Moderacja zdjęć/i.test(el.textContent || ''))) return;
+      el.style.display = isOpen ? 'none' : '';
+    });
+    if (!isOpen) {
+      const cnt = (mgr.textContent.match(/Kolaże\s*\((\d+)\)/) || [0, '0'])[1];
+      mgr.style.cssText = 'margin:12px 0 20px;padding:0;background:transparent;border:none;';
+      mgr.innerHTML = '<button type="button" onclick="openCollageFolderView()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;border-color:#38bdf8;color:#e0f2fe;">🧩 Zarządzaj Kolażami (' + cnt + ')</button>';
+    } else {
+      mgr.style.cssText = 'margin:10px 0 22px;padding:0;background:transparent;border:none;';
+      mgr.querySelector('button[onclick*="closeCollageFolderView"]')?.remove();
+    }
+  };
+  setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 250);
+})();
