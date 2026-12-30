@@ -6000,3 +6000,54 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, true);
 })();
+
+// === ZOLTA STRZALKA JAK COFNIJ + UKRYWANIE PRZY GORNYM MENU + RESET PO ZAKLADKACH (V166) ===
+(function(){
+  if (window._jagaUnifiedArrowAndNavV166) return; window._jagaUnifiedArrowAndNavV166 = true;
+
+  const syncYellowArrowVisibility = () => {
+    const arrow = document.getElementById('btnBackTop');
+    if (!arrow) return;
+    const admActive = !!document.getElementById('page-admin')?.classList.contains('active');
+    const navBar = document.querySelector('header nav, .nav-links, #mainNav');
+    const isMenuRevealed = !!document.body.classList.contains('nav-open') || (navBar && navBar.classList.contains('open'));
+    arrow.style.display = (admActive && !isMenuRevealed) ? 'inline-flex' : 'none';
+  };
+
+  new MutationObserver(syncYellowArrowVisibility).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+  setInterval(syncYellowArrowVisibility, 300);
+
+  // Krokowe cofanie zolta strzalka (identyczne jak Cofnij na telefonie)
+  document.addEventListener('click', (e) => {
+    const arrow = e.target.closest?.('#btnBackTop');
+    if (!arrow || !document.getElementById('page-admin')?.classList.contains('active')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+
+    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._admExpandedFolders && window._admExpandedFolders.size > 0) { const lastF = Array.from(window._admExpandedFolders).pop(); window._admExpandedFolders.delete(lastF); window.renderPhotosAndCollagesHub?.(); return; }
+    if (window._admPhotosMainMode && window._admPhotosMainMode !== 'closed') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); return; }
+    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); return; }
+    const curSub = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
+    if (curSub) { window.switchAdmTab?.('hub', false); syncYellowArrowVisibility(); return; }
+    window.showPage?.('home');
+    syncYellowArrowVisibility();
+  }, true);
+
+  // Klikniecie dowolnej pozycji z gornego menu (Wizytowka ... Admin) kasuje pamiec cofania strzalki
+  document.addEventListener('click', (e) => {
+    const topLink = e.target.closest?.('nav a, .nav-links a, header a[id^="nav-"]');
+    if (!topLink) return;
+    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
+    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+    window._admPhotosMainMode = 'closed';
+    window._admCollageFolderOpen = false;
+    window._admSingleUploadOpen = false;
+    window._admExpandedFolders?.clear?.();
+    window._currentAdmSubTab = 'hub';
+    const targetHash = topLink.getAttribute('href') || '#home';
+    try { history.replaceState({ page: targetHash.replace('#', '') || 'home' }, '', targetHash); } catch (err) {}
+    setTimeout(syncYellowArrowVisibility, 50);
+  }, true);
+})();
