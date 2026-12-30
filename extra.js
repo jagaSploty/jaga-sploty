@@ -5801,3 +5801,135 @@ window._renderCollageStudioPanels = function(flipDir) {
 })();
 
 
+
+// === PRZEBUDOWA ZAKLADKI ZDJECIA I ALBUMY: 2 FOLDERY GLOWNE + UKLAD WZDLUZ (V161-A) ===
+(function(){
+  if (window._jagaPhotosTwoFoldersV161) return; window._jagaPhotosTwoFoldersV161 = true;
+  window._admPhotosMainMode = 'photos'; // 'photos' | 'collages'
+  window._admSelectedFolder = 'Ogólny';
+
+  window.switchAdmPhotosSubMode = function(mode) {
+    window._admPhotosMainMode = (mode === 'collages') ? 'collages' : 'photos';
+    window._admCollageFolderOpen = (window._admPhotosMainMode === 'collages');
+    window.renderPhotosAndCollagesHub();
+  };
+
+  window.selectAdmFolderFilter = function(folderName) {
+    window._admSelectedFolder = folderName || 'Ogólny';
+    window.renderPhotosAndCollagesHub();
+  };
+
+  window.openCreateFolderModal = function() {
+    window.openJagaInstantInput('Nazwa nowego folderu (albumu):', '', false, (newName) => {
+      const clean = String(newName || '').replace(/\//g, '-').trim();
+      if (!clean || clean === 'Ogólny') return;
+      const sel = document.getElementById('admAlbumSelect');
+      const inp = document.getElementById('admNewAlbumInput');
+      if (inp) inp.value = clean;
+      if (sel) {
+        if (!Array.from(sel.options).some(o => o.value === clean)) sel.add(new Option(clean, clean));
+        sel.value = clean;
+      }
+      window._admSelectedFolder = clean;
+      window.renderPhotosAndCollagesHub();
+      alert('📁 Utworzono folder "' + clean + '". Możesz teraz dodać do niego zdjęcia przyciskiem „Dodaj folder ze zdjęciami” lub z formularza.');
+    });
+  };
+})();
+
+// === RENDEROWANIE WIDOKU: USTAWIENIA ZDJECIA + USTAWIENIA KOLAZE (V161-B) ===
+window.renderPhotosAndCollagesHub = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab) return;
+  const list = (typeof allPhotos !== 'undefined' ? allPhotos : []);
+  const isCol = window._admPhotosMainMode === 'collages';
+
+  // Ukrycie starych surowych elementow formularza z gory na rzecz czystego ukladu
+  Array.from(photosTab.children).forEach(el => {
+    if (el.id === 'jagaTwoFoldersShell' || el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid') return;
+    el.style.display = 'none';
+  });
+
+  let shell = document.getElementById('jagaTwoFoldersShell');
+  if (!shell) {
+    shell = document.createElement('div'); shell.id = 'jagaTwoFoldersShell';
+    photosTab.insertBefore(shell, photosTab.firstChild);
+  }
+
+  const colCount = new Set(list.map(p => String(p.album_name || '').trim()).filter(a => a.includes(' / '))).size;
+  const tabBtn = (active, id, label) => '<button type="button" id="' + id + '" class="btn-card ' + (active ? 'btn-card-gold' : 'btn-card-outline') + '" style="flex:1;justify-content:center;padding:11px 14px;font-size:14px;font-weight:800;cursor:pointer;">' + label + '</button>';
+
+  let subContent = '';
+  if (!isCol) {
+    const baseFolders = [...new Set(['Ogólny', 'TEST', window._admSelectedFolder, ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(Boolean))];
+    const orderedFolders = ['Ogólny', ...baseFolders.filter(f => f !== 'Ogólny').sort((a, b) => a.localeCompare(b, 'pl'))];
+    const foldersChips = orderedFolders.map(f => {
+      const isSys = f === 'Ogólny';
+      const cnt = isSys ? list.length : list.filter(p => String(p.album_name || '').split(' / ')[0].trim() === f).length;
+      const isSel = window._admSelectedFolder === f;
+      const safe = f.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const tools = isSys ? '' : (f === 'TEST' ? '' : '<button type="button" onclick="event.stopPropagation();renameCustomAlbum(\'' + safe + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;">✏️</button>') + '<button type="button" onclick="event.stopPropagation();openDeleteGroupDialog(\'' + safe + '\',false)" style="background:#991b1b;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️</button>';
+      return '<div onclick="selectAdmFolderFilter(\'' + safe + '\')" style="display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:700;background:' + (isSel ? 'rgba(197,155,72,0.24)' : '#1e1916') + ';border:1.5px solid ' + (isSel ? '#facc15' : 'rgba(197,155,72,0.4)') + ';color:' + (isSel ? '#facc15' : '#F9F6F0') + ';"><span>' + (isSys ? '🏠' : '📁') + ' ' + escHtml(f) + ' (' + cnt + ')</span>' + tools + '</div>';
+    }).join('');
+
+    subContent =
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
+        '<button type="button" onclick="openCreateFolderModal()" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:10px 12px;font-size:13px;cursor:pointer;">➕ Dodaj folder</button>' +
+        '<button type="button" onclick="document.getElementById(\'folderPhotoInput\')?.click()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;padding:10px 12px;font-size:13px;cursor:pointer;">📁 Dodaj folder ze zdjęciami</button>' +
+      '</div>' +
+      '<div style="background:#141110;border:1px solid rgba(197,155,72,0.35);border-radius:10px;padding:12px;margin-bottom:16px;">' +
+        '<div style="font-size:12px;color:#C59B48;font-weight:700;margin-bottom:8px;">📂 Foldery (kliknij folder, aby wyświetlić zdjęcia):</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' + foldersChips + '</div>' +
+      '</div>';
+  }
+
+  shell.innerHTML =
+    '<div style="display:flex;gap:10px;margin-bottom:16px;">' +
+      tabBtn(!isCol, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
+      tabBtn(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colCount + ')') +
+    '</div>' + subContent;
+
+  document.getElementById('btnTabAdmPhotos').onclick = () => window.switchAdmPhotosSubMode('photos');
+  document.getElementById('btnTabAdmCollages').onclick = () => window.switchAdmPhotosSubMode('collages');
+
+  const mgr = document.getElementById('admCustomAlbumsBox'), grid = document.getElementById('adminPhotoGrid');
+  if (isCol) {
+    if (grid) grid.style.display = 'none';
+    if (mgr) { mgr.style.display = 'block'; window.renderCustomAlbumsManager?.(); }
+  } else {
+    if (mgr) mgr.style.display = 'none';
+    if (grid) {
+      grid.style.display = 'grid';
+      const f = window._admSelectedFolder || 'Ogólny';
+      grid.querySelectorAll('.admin-photo-card').forEach(card => {
+        const pid = Number(card.getAttribute('data-photo-id') || 0);
+        const ph = list.find(x => Number(x.id) === pid);
+        const base = ph ? String(ph.album_name || 'Ogólny').split(' / ')[0].trim() : 'Ogólny';
+        card.style.display = (f === 'Ogólny' || base === f) ? 'flex' : 'none';
+      });
+    }
+  }
+};
+
+// === INTEGRACJA Z PRZELACZANIEM ZAKLADEK ADMINA I OD SWIEZANIEM (V161-C) ===
+(function(){
+  const prevSw = window.switchAdmTab;
+  window.switchAdmTab = function(n, fromPop) {
+    prevSw?.(n, fromPop);
+    if (n === 'photos') setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60);
+  };
+  const prevLoad = window.loadPhotos;
+  if (typeof prevLoad === 'function') {
+    window.loadPhotos = async function(k) {
+      await prevLoad(k);
+      if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.();
+    };
+  }
+  const prevMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    prevMgr?.();
+    const mgr = document.getElementById('admCustomAlbumsBox');
+    if (mgr && window._admPhotosMainMode !== 'collages') mgr.style.display = 'none';
+  };
+  setTimeout(() => { if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.(); }, 350);
+})();
