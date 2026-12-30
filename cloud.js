@@ -331,12 +331,9 @@ if (sb) startApp();
 
 
 
-// === SYNCHRONIZACJA KLAWIATURY VISUALVIEWPORT DLA #JAGAINSTANTBOX (CLOUD.JS) ===
+// === SYNCHRONIZACJA KLAWIATURY + POWROT NA PRZYCISK USTAWIENIA (CLOUD V136) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement;
-  const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
-  const colKey = colCard?.dataset?.colFull || '';
-  const btnAction = triggerBtn?.getAttribute?.('onclick') || '';
   const savedScrollY = window.scrollY || 0;
   document.getElementById('jagaInstantBox')?.remove();
 
@@ -354,15 +351,13 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   inp.value = orig;
   inp.addEventListener('input', () => { liveText = String(inp.value ?? ''); });
 
-  const restoreFocusSingle = () => {
+  const restoreFocusSingle = (nextKey) => {
+    if (window._admCollageFolderOpen && typeof window.focusActiveCollageSettingsBtn === 'function') {
+      window.focusActiveCollageSettingsBtn(nextKey);
+      return;
+    }
     requestAnimationFrame(() => {
-      let target = null;
-      if (colKey) {
-        const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === colKey);
-        if (card) target = (btnAction ? card.querySelector('button[onclick*="' + btnAction.split('(')[0] + '"]') : null) || card;
-      }
-      if (!target && returnSelector) target = document.querySelector(returnSelector);
-      if (!target && triggerBtn && document.body.contains(triggerBtn)) target = triggerBtn;
+      const target = (returnSelector ? document.querySelector(returnSelector) : null) || (triggerBtn && document.body.contains(triggerBtn) ? triggerBtn : null);
       if (target) { target.scrollIntoView({ behavior: 'auto', block: 'center' }); target.focus?.({ preventScroll: true }); }
       else window.scrollTo(0, savedScrollY);
     });
@@ -384,26 +379,21 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   const onVpResize = () => {
     if (!window.visualViewport || done) return;
     const h = window.visualViewport.height;
-    if (h < baseH - 75) kbdWasOpen = true;
-    else if (kbdWasOpen && h >= baseH - 40 && !saveClicked) closeBox(false, false);
+    if (h < baseH - 70) kbdWasOpen = true;
+    else if (kbdWasOpen && h >= baseH - 35 && !saveClicked) closeBox(false, false);
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVpResize);
 
   window._closeInstantFromRouter = () => closeBox(false, true);
-  window.JagaRouter?.registerModalOpen?.('instant', { colKey });
+  window.JagaRouter?.registerModalOpen?.('instant');
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; closeBox(true, false); });
   document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
-  inp.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox(true, false); }
-    else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); }
-  });
+  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox(true, false); } else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); } });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
-  inp.focus();
-  if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
+  inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
 };
-
 window.editPhotoDesc = function(id) {
   const p = allPhotos.find(x => x.id === id); if (!p) return;
   const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';

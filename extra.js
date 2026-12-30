@@ -5376,3 +5376,99 @@ window.renameCollageGroup = function(fullColName) {
   };
   setTimeout(() => { if (window._admCollageFolderOpen) window.renderCustomAlbumsManager?.(); }, 300);
 })();
+
+// === USTAWIENIA KOLAZU (FB NA SPODZIE) + TRZYMANIE POZYCJI TELEFON I LAPTOP (V136) ===
+(function(){
+  if (window._jagaCollageSettingsMenuV136) return; window._jagaCollageSettingsMenuV136 = true;
+  let lastSettingsTrigger = null, activeColFullKey = '';
+
+  window.focusActiveCollageSettingsBtn = function(overrideKey) {
+    const key = overrideKey || activeColFullKey;
+    requestAnimationFrame(() => {
+      let btn = (lastSettingsTrigger && document.body.contains(lastSettingsTrigger)) ? lastSettingsTrigger : null;
+      if (!btn && key) {
+        const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(c => c.dataset.colFull === key);
+        btn = card?.querySelector('button[onclick*="openCollageSettingsMenu"]') || card;
+      }
+      if (btn) {
+        btn.scrollIntoView({ behavior: 'auto', block: 'center' });
+        btn.focus?.({ preventScroll: true });
+      }
+    });
+  };
+
+  window.closeCollageSettingsMenu = function(fromPop, keepFocus) {
+    const ov = document.getElementById('jagaColSettingsSheet');
+    if (!ov) return;
+    ov.remove();
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('colSettings');
+    if (keepFocus !== false) window.focusActiveCollageSettingsBtn();
+  };
+  window._closeColSettingsFromRouter = () => window.closeCollageSettingsMenu(true, true);
+
+  window.openCollageSettingsMenu = function(btnEl, fullColName, firstPhotoId, hasFb) {
+    lastSettingsTrigger = btnEl || document.activeElement;
+    activeColFullKey = String(fullColName || '');
+    const card = lastSettingsTrigger?.closest?.('.admin-photo-card');
+    if (card) card.dataset.colFull = activeColFullKey;
+    document.getElementById('jagaColSettingsSheet')?.remove();
+
+    const ov = document.createElement('div');
+    ov.id = 'jagaColSettingsSheet';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.82);z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const itemBtn = (id, bg, col, brd, label, dis) => '<button type="button" id="' + id + '" ' + (dis ? 'disabled' : '') + ' style="width:100%;padding:11px 14px;border-radius:8px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:14px;font-weight:800;text-align:left;cursor:' + (dis ? 'not-allowed' : 'pointer') + ';opacity:' + (dis ? '0.55' : '1') + ';">' + label + '</button>';
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;box-shadow:0 14px 36px rgba(0,0,0,0.88);">' +
+        '<div style="color:#facc15;font-size:14px;font-weight:800;margin-bottom:4px;">⚙️ Ustawienia kolażu</div>' +
+        itemBtn('csActEdit', '#d4af37', '#141110', 'none', '✏️ Edytuj nazwę kolażu', false) +
+        itemBtn('csActDesc', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📝 Opis / legenda kolażu', false) +
+        itemBtn('csActMove', '#241F1C', '#38bdf8', '1px solid #38bdf8', '📁 Przenieś do innego folderu', false) +
+        itemBtn('csActDel', '#991b1b', '#ffffff', '1px solid #ef4444', '🗑️ Usuń kolaż / zdjęcia', false) +
+        itemBtn('csActFbPub', '#1877F2', '#ffffff', 'none', '📢 Upublicznij FB', false) +
+        itemBtn('csActFbDel', hasFb ? '#dc2626' : '#374151', hasFb ? '#fff' : '#9ca3af', '1px solid #4b5563', '🗑️ Usuń z FB', !hasFb) +
+        '<button type="button" id="csActCancel" style="margin-top:4px;width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    window.JagaRouter?.registerModalOpen?.('colSettings');
+    const runOption = (fn) => { window.closeCollageSettingsMenu(false, false); setTimeout(fn, 65); };
+    document.getElementById('csActEdit').onclick = () => runOption(() => window.renameCollageGroup?.(fullColName));
+    document.getElementById('csActDesc').onclick = () => runOption(() => window.editCollageDescription?.(fullColName));
+    document.getElementById('csActMove').onclick = () => runOption(() => window.moveCollageGroup?.(fullColName));
+    document.getElementById('csActDel').onclick = () => runOption(() => window.openCollageDeleteWizard?.(fullColName));
+    document.getElementById('csActFbPub').onclick = () => runOption(() => window.publishCollageToFacebook?.(fullColName));
+    if (hasFb) document.getElementById('csActFbDel').onclick = () => runOption(() => window.deletePhotoFromFacebook?.(firstPhotoId));
+    document.getElementById('csActCancel').onclick = () => window.closeCollageSettingsMenu(false, true);
+    ov.onclick = (e) => { if (e.target === ov) window.closeCollageSettingsMenu(false, true); };
+  };
+})();
+
+(function(){
+  const prevMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof prevMgr === 'function') prevMgr();
+    if (!window._admCollageFolderOpen) return;
+    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(card => {
+      const edBtn = card.querySelector('button[onclick*="renameCollageGroup"]');
+      const btnGrid = edBtn?.parentElement;
+      if (!edBtn || !btnGrid) return;
+      const m = (edBtn.getAttribute('onclick') || '').match(/renameCollageGroup\('([^']+)'\)/);
+      if (!m) return;
+      const fullEsc = m[1];
+      card.dataset.colFull = fullEsc.replace(/\\\\/g, '\\').replace(/\\'/g, "'");
+      const delFbBtn = btnGrid.querySelector('button[onclick*="deletePhotoFromFacebook"]');
+      const hasFb = !!delFbBtn;
+      const pidMatch = delFbBtn ? (delFbBtn.getAttribute('onclick') || '').match(/deletePhotoFromFacebook\((\d+)\)/) : null;
+      const firstPid = pidMatch ? Number(pidMatch[1]) : 0;
+      btnGrid.style.cssText = 'display:block;margin-top:6px;';
+      btnGrid.innerHTML = '<button type="button" onclick="openCollageSettingsMenu(this, \'' + fullEsc + '\', ' + firstPid + ', ' + (hasFb ? 'true' : 'false') + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+    });
+    window.focusActiveCollageSettingsBtn?.();
+  };
+  const prevCloseModal = window.closeJagaAdminModal;
+  window.closeJagaAdminModal = function(fromPop) {
+    if (typeof prevCloseModal === 'function') prevCloseModal(fromPop);
+    window.focusActiveCollageSettingsBtn?.();
+  };
+})();
