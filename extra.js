@@ -5310,7 +5310,7 @@ window.renameCollageGroup = function(fullColName) {
   let activeCard = null, menuCtx = null;
 
   const blockBg = (e) => {
-    const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')).find(x => x.offsetParent !== null); if (!mVis) return;
+    const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')).find(x => getComputedStyle(x).display !== 'none'); if (!mVis) return;
     if (e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
     e.preventDefault();
   };
@@ -5370,7 +5370,7 @@ window.renameCollageGroup = function(fullColName) {
     panel.innerHTML = '<div style="color:#facc15;font-size:14px;font-weight:800;margin-bottom:4px;">' + title + '</div>' + rowsHtml + '<button type="button" id="csActCancel" style="margin-top:4px;width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>';
     if (window.innerWidth >= 769 && card) {
       const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:22px;max-width:760px;width:100%;';
-      const prev = card.cloneNode(true); prev.querySelector('button')?.parentElement?.remove(); prev.classList.add('jaga-float-preview');
+      const prev = card.cloneNode(true); prev.querySelector('button')?.parentElement?.remove(); prev.classList.add('jaga-float-preview'); prev.querySelectorAll('div').forEach(d => { d.style.color = '#F9F6F0'; d.style.height = 'auto'; d.style.overflow = 'visible'; });
       prev.style.cssText = 'width:280px;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92),0 0 24px rgba(250,204,21,0.35);transition:transform 0.38s cubic-bezier(0.16,1,0.3,1),opacity 0.3s ease;pointer-events:none;';
       wrap.appendChild(prev); wrap.appendChild(panel); ov.appendChild(wrap);
     } else ov.appendChild(panel);
@@ -5794,3 +5794,4 @@ window._renderCollageStudioPanels = function(shiftPx) {
     m.onclick = (e) => { if (e.target === m) closeStudio(); };
   };
 })();
+
