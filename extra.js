@@ -5699,7 +5699,7 @@ window.moveCollageGroup = function(fullColName) {
   window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
     if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
     modalEl.dataset.studioBuilt = '1';
-    modalEl.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:stretch;justify-content:center;padding:18px 20px;overflow:hidden;';
+    modalEl.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:stretch;justify-content:center;padding:8px 20px;overflow:hidden;';
     const centerBox = modalEl.firstElementChild;
     if (!centerBox) return;
     centerBox.style.padding = '14px 16px'; centerBox.style.maxWidth = '380px'; centerBox.style.margin = '0';
@@ -5711,14 +5711,14 @@ window.moveCollageGroup = function(fullColName) {
     let selected = startPh ? [startPh] : [];
 
     const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:285px minmax(340px,380px) 1fr;gap:16px;align-items:stretch;width:100%;max-width:1220px;height:calc(100vh - 36px);margin:0 auto;';
+    shell.style.cssText = 'display:grid;grid-template-columns:285px minmax(340px,380px) 1fr;gap:16px;align-items:stretch;width:100%;max-width:1220px;height:calc(100vh - 16px);margin:0 auto;';
 
     const leftCol = document.createElement('div');
     leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:10px;display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;';
     leftCol.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-shrink:0;"><strong style="color:#facc15;font-size:12px;">📁 Ogólny (' + carouselList.length + ')</strong><span style="font-size:10px;color:#9ca3af;">Kółko = kartkuj • Klik = dodaj</span></div><div id="jcsLeftViewport" style="flex:1;min-height:0;position:relative;perspective:950px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow:hidden;"></div>';
 
     const centerWrap = document.createElement('div');
-    centerWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:center;padding-top:1vh;';
+    centerWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:center;padding-top:0;';
     centerWrap.appendChild(centerBox);
 
     const rightCol = document.createElement('div');
@@ -5754,12 +5754,7 @@ window._renderCollageStudioPanels = function(flipDir) {
 
   const midCard = vp.querySelector('.jcs-book-card-mid');
   if (flipDir && midCard) {
-    midCard.style.transformOrigin = flipDir > 0 ? 'top center' : 'bottom center';
-    midCard.style.transition = 'none';
-    midCard.style.transform = 'rotateX(' + (flipDir > 0 ? '-68deg' : '68deg') + ') scale(0.94)';
-    midCard.style.opacity = '0.35';
-    void midCard.offsetWidth;
-    midCard.style.transition = 'transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.24s ease';
+    midCard.style.transformOrigin = flipDir > 0 ? 'bottom center' : 'top center'; midCard.style.transition = 'none'; midCard.style.transform = 'translate3d(0,' + (flipDir > 0 ? '56px' : '-56px') + ',0) rotateX(' + (flipDir > 0 ? '58deg' : '-58deg') + ') scale(0.92)'; midCard.style.opacity = '0.25'; void midCard.offsetWidth; midCard.style.transition = 'transform 0.48s cubic-bezier(0.22,1,0.36,1), opacity 0.42s ease';
     midCard.style.transform = 'rotateX(0deg) scale(1)';
     midCard.style.opacity = '1';
   }
@@ -5785,7 +5780,7 @@ window._renderCollageStudioPanels = function(flipDir) {
     const ctx = window._jcsStudioCtx, nameInp = m.querySelector('input[placeholder*="Nazwa kolażu"]'), baseSel = m.querySelector('select'), saveBtn = document.getElementById('jcsRightSaveBtn');
     window._syncCollageSaveBtn = () => { const ok = !!(nameInp && nameInp.value.trim()) && ctx.getSel().length > 0; if (saveBtn) { saveBtn.style.opacity = ok ? '1' : '0.45'; saveBtn.style.cursor = ok ? 'pointer' : 'not-allowed'; } };
     nameInp?.addEventListener('input', window._syncCollageSaveBtn);
-    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const l = ctx.getCarousel(); if (l.length < 2) return; const d = e.deltaY > 0; if (d) l.unshift(l.pop()); else l.push(l.shift()); window._renderCollageStudioPanels(d ? 1 : -1); }, { passive: false });
+    document.getElementById('jcsLeftViewport')?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const l = ctx.getCarousel(); if (l.length < 2) return; const d = e.deltaY > 0; if (d) l.push(l.shift()); else l.unshift(l.pop()); window._renderCollageStudioPanels(d ? 1 : -1); }, { passive: false });
     document.getElementById('jcsRightList')?.parentElement?.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const s = ctx.getSel(); if (s.length > 1) { if (e.deltaY < 0) s.push(s.shift()); else s.unshift(s.pop()); window._renderCollageStudioPanels(0); } }, { passive: false });
     window._renderCollageStudioPanels(0);
     const closeStudio = () => { m.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction(); else if (ctx.startId) window.openPhotoSettingsMenu?.(null, ctx.startId, true); };
@@ -5804,3 +5799,4 @@ window._renderCollageStudioPanels = function(flipDir) {
     m.onclick = (e) => { if (e.target === m) closeStudio(); };
   };
 })();
+
