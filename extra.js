@@ -1124,7 +1124,39 @@ window.renameCustomAlbum = function(oldName) {
   });
 };
 
+window.renderCustomAlbumsManager = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab || typeof allPhotos === 'undefined') return;
 
+  let mgr = document.getElementById('admCustomAlbumsBox');
+  if (!mgr) {
+    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox);
+    else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+    mgr = document.getElementById('admCustomAlbumsBox');
+  }
+
+  const customAlbums = [...new Set(allPhotos.map(p => p.album_name).filter(a => a && a !== 'Ogólny'))].sort();
+  if (!customAlbums.length) {
+    mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:6px;">📁 Własne albumy</h4><p style="font-size:13px;color:#8a827a;">Brak dodatkowych albumów (dostępny jest tylko album systemowy „Ogólny”).</p>';
+    return;
+  }
+
+  mgr.innerHTML =
+    '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      customAlbums.map(alb => {
+        const cnt = allPhotos.filter(p => p.album_name === alb).length;
+        const safeArg = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return '<div style="display:inline-flex;align-items:center;gap:8px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:7px 11px;font-size:13px;">' +
+          '<span><strong>' + alb.replace(/</g, '&lt;') + '</strong> (' + cnt + ')</span>' +
+          '<button type="button" onclick="renameCustomAlbum(\'' + safeArg + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>' +
+          '<button type="button" onclick="deleteCustomAlbum(\'' + safeArg + '\')" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+};
 
 // === PRZYWRÓCENIE NAPISU NA PRZYCISKU BLOKADY + USUNIĘCIE DOLNYCH PRZYCISKÓW POWROTU ===
 window.fixLockButtonAndBottomReturns = function() {
@@ -2829,6 +2861,22 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     setTimeout(() => toast.remove(), 6500);
   };
 
+  window.injectFbButtonsInAdmin = function() { return;
+    const box = document.getElementById('adminPhotoGrid');
+    if (!box || typeof allPhotos === 'undefined') return;
+    const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
+    box.querySelectorAll('.admin-photo-card').forEach((card, idx) => {
+      const p = srt[idx];
+      if (!p || card.querySelector('.btn-fb-publish')) return;
+      const gridBtns = card.querySelector('div[style*="grid-template-columns"]');
+      if (gridBtns) {
+        gridBtns.insertAdjacentHTML('beforeend',
+          '<button type="button" class="btn-fb-publish" onclick="publishPhotoToFacebook(' + p.id + ')" style="grid-column:1/-1;padding:7px;background:#1877F2;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;margin-top:2px;">📢 Upublicznij na FB</button>'
+        );
+      }
+    });
+  };
+
   window.ensureAdminHubTab = function() {
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
     const photosTab = document.getElementById('admTab-photos');
@@ -3029,6 +3077,30 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     window.renderDynamicAdminNav(target);
   };
 
+  window.injectFbButtonsInAdmin = function() { return;
+    const box = document.getElementById('adminPhotoGrid');
+    if (!box || typeof allPhotos === 'undefined') return;
+    const srt = [...allPhotos].sort((a, b) => Number(a.photo_number) - Number(b.photo_number));
+    box.querySelectorAll('.admin-photo-card').forEach((card, idx) => {
+      const p = srt[idx];
+      if (!p) return;
+      card.querySelectorAll('.btn-fb-publish, .btn-fb-delete, .fb-btn-row').forEach(el => el.remove());
+      const gridBtns = card.querySelector('div[style*="grid-template-columns"]');
+      if (gridBtns) {
+        const hasFbPost = !!(p.fb_post_id && String(p.fb_post_id).trim());
+        const delStyle = hasFbPost
+          ? 'padding:7px;background:#dc2626;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;'
+          : 'padding:7px;background:#374151;color:#9ca3af;border:1px solid #4b5563;border-radius:4px;font-weight:700;cursor:not-allowed;opacity:0.65;';
+        gridBtns.insertAdjacentHTML('beforeend',
+          '<div class="fb-btn-row" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">' +
+            '<button type="button" class="btn-fb-publish" onclick="publishPhotoToFacebook(' + p.id + ')" style="padding:7px;background:#1877F2;color:#ffffff;border:none;border-radius:4px;font-weight:700;cursor:pointer;">📢 Upublicznij FB</button>' +
+            '<button type="button" class="btn-fb-delete" ' + (hasFbPost ? ('onclick="deletePhotoFromFacebook(' + p.id + ')"') : 'disabled title="Zdjęcie nie zostało jeszcze upublicznione na FB"') + ' style="' + delStyle + '">🗑️ Usuń z FB</button>' +
+          '</div>'
+        );
+      }
+    });
+  };
+
   const _origPubFbV32 = window.publishPhotoToFacebook;
   window.publishPhotoToFacebook = async function(photoId) {
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
@@ -3045,7 +3117,12 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     alert('Gotowe do podpięcia Webhooka usuwania w kroku 2 (ID posta: ' + ph.fb_post_id + ').');
   };
 
-  
+  setInterval(() => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (hubBox && hubBox.style.display !== 'none') {
+      window.renderDynamicAdminNav('hub');
+    }
+  }, 1500);
 })();
 
 // === CZYSTA NAWIGACJA ADMINA (TYLKO PRZYCISK PANEL ADMINA + COFANIE NA TELEFONIE + "I OPIS") ===
@@ -3180,7 +3257,10 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     }
   }, true);
 
-  
+  setInterval(() => {
+    const hubBox = document.getElementById('admTab-hub');
+    if (hubBox && hubBox.style.display !== 'none') ensureLogoutCardInHub();
+  }, 800);
 })();
 
 // === PRZYCISK WYLOGUJ TYLKO W GŁÓWNYM PANELU ADMINA (V37) ===
@@ -3216,6 +3296,35 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   window.addEventListener('load', cleanSubLogout);
 })();
 
+// === SYGNAŁ O ODWIEDZINACH NA NOWYM KAFELKU STATYSTYKI (V40) ===
+(function(){
+  return;
+  window._jagaStatsHubTileV40 = true;
+
+  const syncNewStatsTileSignal = () => {
+    const oldPill = document.querySelector('#admBtn-stats .jaga-visit-pill, .jaga-visit-pill');
+    const cnt = oldPill ? (parseInt(oldPill.textContent.trim(), 10) || 0) : Number(window._unreadVisitsCount || 0);
+    window._unreadVisitsCount = cnt;
+
+    const hubBox = document.getElementById('admTab-hub');
+    if (!hubBox) return;
+
+    const tile = Array.from(hubBox.querySelectorAll('button')).find(b => /Statystyki/i.test(b.textContent || ''));
+    if (!tile) return;
+
+    tile.querySelectorAll('.jaga-hub-visit-pill').forEach(el => el.remove());
+    if (cnt > 0) {
+      const target = tile.querySelector('strong') || tile;
+      target.insertAdjacentHTML('beforeend',
+        ' <span class="jaga-hub-visit-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:8px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 8px rgba(220,38,38,0.85);">' + cnt + '</span>'
+      );
+    }
+  };
+
+  setInterval(syncNewStatsTileSignal, 600);
+  window.addEventListener('load', () => setTimeout(syncNewStatsTileSignal, 800));
+  window.addEventListener('hashchange', () => setTimeout(syncNewStatsTileSignal, 300));
+})();
 // === FINALNA GWARANCJA: 5 UDERZEŃ W ZDJĘCIE (ADMIN) + UKRYCIE "ZOBACZ ALBUM" NA TELEFONIE ===
 (function(){
   if (window._jagaFinalHeroAndAlbumFix) return;
@@ -3434,6 +3543,873 @@ window.renameCollageGroup = function(fullColName) {
     window.renderCustomAlbumsManager?.();
   });
 };
+// === WIDOK ZARZĄDZANIA FOLDERAMI I KOLAŻAMI U ADMINA ===
+window.renderCustomAlbumsManager = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab || typeof allPhotos === 'undefined') return;
+  let mgr = document.getElementById('admCustomAlbumsBox');
+  if (!mgr) {
+    const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+    if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox); else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+    mgr = document.getElementById('admCustomAlbumsBox');
+  }
+  const baseFolders = [...new Set(allPhotos.map(p => String(p.album_name || '').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))].sort();
+  const collages = [...new Set(allPhotos.map(p => String(p.album_name || '').trim()).filter(a => a.includes(' / ')))].sort();
+
+  const foldersHtml = baseFolders.length ? baseFolders.map(alb => {
+    const cnt = allPhotos.filter(p => String(p.album_name || '').split(' / ')[0].trim() === alb).length;
+    const safe = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const edBtn = alb === 'TEST' ? '' : '<button type="button" onclick="renameCustomAlbum(\'' + safe + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>';
+    return '<div style="display:inline-flex;align-items:center;gap:7px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:7px 11px;font-size:13px;"><span>📁 <strong>' + escHtml(alb) + '</strong> (' + cnt + ')</span>' + edBtn + '<button type="button" onclick="openDeleteGroupDialog(\'' + safe + '\',false)" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button></div>';
+  }).join('') : '<p style="font-size:13px;color:#8a827a;margin:0;">Brak dodatkowych folderów.</p>';
+
+  const colsHtml = collages.length ? '<h4 style="color:#38bdf8;margin:14px 0 8px;">🧩 Zarządzanie kolażami (zmiana nazwy lub usuwanie)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">' + collages.map(c => {
+    const cnt = allPhotos.filter(p => p.album_name === c).length;
+    const safe = c.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<div style="display:inline-flex;align-items:center;gap:7px;background:#1e293b;border:1px solid #38bdf8;border-radius:8px;padding:7px 11px;font-size:13px;"><span>🧩 <strong>' + escHtml(c) + '</strong> (' + cnt + '/3)</span><button type="button" onclick="renameCollageGroup(\'' + safe + '\')" style="background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button><button type="button" onclick="openDeleteGroupDialog(\'' + safe + '\',true)" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button></div>';
+  }).join('') + '</div>' : '';
+
+  mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami (oprócz systemowego „Ogólny”)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">' + foldersHtml + '</div>' + colsHtml;
+};
+// === GWARANCJA IDENTYCZNEGO OKNA USUWANIA FOLDERÓW I KOLAŻY NA LAPTOPIE I TELEFONIE ===
+window.deleteCustomAlbum = function(albumName) {
+  window.openDeleteGroupDialog(albumName, false);
+};
+setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 500);
+
+// === OBSLUGA PRZYCISKU WSTECZ DLA RAMEK MODALNYCH (WZORZEC LIGHTBOX) ===
+(function(){
+  if (window._jagaCleanModalV3) return;
+  window._jagaCleanModalV3 = true;
+
+  const lockBgScroll = (lock) => {
+    document.documentElement.style.overflow = lock ? 'hidden' : '';
+    document.body.style.overflow = lock ? 'hidden' : '';
+    document.documentElement.style.overscrollBehavior = lock ? 'none' : '';
+    document.body.style.overscrollBehavior = lock ? 'none' : '';
+  };
+
+  window.closeJagaAdminModal = function(fromPop) {
+    const m1 = document.getElementById('jagaMoveModal');
+    const m2 = document.getElementById('jagaDelGroupModal');
+    const wasOpen = !!(m1 || m2);
+    if (m1) m1.remove();
+    if (m2) m2.remove();
+    lockBgScroll(false);
+    const isPhone = document.documentElement.classList.contains('is-phone'); if (isPhone && wasOpen && !fromPop && history.state && history.state.jagaModal) {
+      
+    }
+  };
+
+  const origMove = window.movePhoto;
+  if (typeof origMove === 'function') {
+    window.movePhoto = function(id, oldA) {
+      const wasOpen = !!document.getElementById('jagaMoveModal');
+      origMove(id, oldA);
+      const ov = document.getElementById('jagaMoveModal');
+      if (!wasOpen && ov) {
+        lockBgScroll(true);
+        ov.style.overscrollBehavior = 'contain';
+        
+        const cancelBtn = document.getElementById('jagaMoveCancelBtn');
+        if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
+        ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
+      }
+    };
+  }
+
+  const origDel = window.openDeleteGroupDialog;
+  if (typeof origDel === 'function') {
+    window.openDeleteGroupDialog = function(groupName, isCollage) {
+      const wasOpen = !!document.getElementById('jagaDelGroupModal');
+      origDel(groupName, isCollage);
+      const ov = document.getElementById('jagaDelGroupModal');
+      if (!wasOpen && ov) {
+        lockBgScroll(true);
+        ov.style.overscrollBehavior = 'contain';
+        
+        const cancelBtn = document.getElementById('btnDelGroupCancel');
+        if (cancelBtn) cancelBtn.onclick = () => window.closeJagaAdminModal(false);
+        ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal(false); };
+      }
+    };
+  }
+})();
+
+// === PODSWIETLANIE AKTYWNEJ ZAKLADKI W MENU GLOWNYM (WIZYTOWKA / OFERTA / ALBUM / ADMIN ITD.) ===
+window.syncActiveNavLink = function(pageId) {
+  const clean = String(pageId || location.hash || 'home').replace(/^#?(page-)?/, '').trim() || 'home';
+  const targetId = 'nav-' + clean;
+  document.querySelectorAll('header .nav-links a').forEach(a => {
+    const isAct = (a.id === targetId);
+    a.classList.toggle('active-link', isAct);
+    if (isAct) {
+      a.style.setProperty('color', '#facc15', 'important');
+      a.style.setProperty('text-decoration', 'underline', 'important');
+      a.style.setProperty('text-underline-offset', '6px', 'important');
+      a.style.setProperty('text-decoration-thickness', '2px', 'important');
+    } else {
+      a.blur();
+      a.style.setProperty('color', '#F9F6F0', 'important');
+      a.style.setProperty('text-decoration', 'none', 'important');
+    }
+  });
+};
+document.addEventListener('DOMContentLoaded', () => window.syncActiveNavLink());
+window.addEventListener('hashchange', () => window.syncActiveNavLink());
+
+// === PLYNNA ANIMACJA OTWIERANIA I ZAMYKANIA ZDJEC (MALY KAFELEK <-> PELNY EKRAN + RESET ZOOMU 5X) ===
+(function(){
+  if (window._jagaFlipZoomV2) return;
+  window._jagaFlipZoomV2 = true;
+
+  let lastThumbRect = null;
+  document.addEventListener('pointerdown', (e) => {
+    const item = e.target.closest('.album-item');
+    if (item) {
+      const img = item.querySelector('img');
+      if (img) lastThumbRect = img.getBoundingClientRect();
+    }
+  }, true);
+
+  const animateOverlayIn = (ov, img) => {
+    if (!ov || !img) return;
+    ov.style.animation = 'none';
+    ov.style.background = 'rgba(10,9,8,0)';
+    ov.style.transition = 'background 0.45s ease';
+    const r = lastThumbRect;
+    const run = () => {
+      const ir = img.getBoundingClientRect();
+      if (r && ir.width > 10 && ir.height > 10) {
+        const dx = (r.left + r.width / 2) - (ir.left + ir.width / 2);
+        const dy = (r.top + r.height / 2) - (ir.top + ir.height / 2);
+        const sx = Math.max(0.12, r.width / ir.width);
+        const sy = Math.max(0.12, r.height / ir.height);
+        img.style.transition = 'none';
+        img.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) scale(' + sx + ', ' + sy + ')';
+        img.style.opacity = '0.35';
+        void img.offsetWidth;
+        requestAnimationFrame(() => {
+          ov.style.background = 'rgba(10,9,8,0.97)';
+          img.style.transition = 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease';
+          img.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+          img.style.opacity = '1';
+        });
+      } else {
+        img.style.opacity = '0';
+        img.style.transform = 'scale(0.35)';
+        void img.offsetWidth;
+        requestAnimationFrame(() => {
+          ov.style.background = 'rgba(10,9,8,0.97)';
+          img.style.transition = 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease';
+          img.style.transform = 'scale(1)';
+          img.style.opacity = '1';
+        });
+      }
+    };
+    if (img.complete && img.naturalWidth > 0) run();
+    else img.addEventListener('load', run, { once: true });
+  };
+
+  const getCurrentScale = (img) => {
+    const tr = img?.style?.transform || '';
+    const m = tr.match(/scale\(([\d.]+)/);
+    return m ? parseFloat(m[1]) : 1;
+  };
+
+  const origOpenLb = window.openLightbox;
+  window.openLightbox = function(i) {
+    origOpenLb?.(i);
+    const ov = document.getElementById('jagaZoomOverlay');
+    const img = document.getElementById('jagaZoomTarget');
+    animateOverlayIn(ov, img);
+  };
+
+  const origOpenCol = window.openCollageLightbox;
+  window.openCollageLightbox = function(itemsData, startIdx, titleBase) { window._lastCollageTrigger = document.activeElement;
+    origOpenCol?.(itemsData, startIdx, titleBase);
+    const ov = document.getElementById('jagaZoomOverlay');
+    const img = document.getElementById('jagaZoomTarget');
+    animateOverlayIn(ov, img);
+  };
+
+  const origCloseFeed = window.closeJagaFeed;
+  window.closeJagaFeed = function(fromPop) {
+    const ov = document.getElementById('jagaZoomOverlay');
+    const img = document.getElementById('jagaZoomTarget');
+    if (!ov || !img) return origCloseFeed?.(fromPop);
+    if (ov.dataset.closing === '1') return;
+    ov.dataset.closing = '1';
+
+    const hideChromeBeforeShrink = () => {
+      const footer = document.getElementById('jagaZoomFooter') || ov.lastElementChild;
+      if (footer && footer.id !== 'jagaZoomViewport') {
+        footer.style.transition = 'opacity 0.12s ease';
+        footer.style.opacity = '0';
+        footer.style.pointerEvents = 'none';
+      }
+      document.getElementById('jagaColPrev')?.remove();
+      document.getElementById('jagaColNext')?.remove();
+    };
+
+    const shrinkToThumb = () => {
+      hideChromeBeforeShrink();
+      const r = lastThumbRect;
+      const ir = img.getBoundingClientRect();
+      ov.style.transition = 'background 0.42s ease, opacity 0.42s ease';
+      ov.style.background = 'rgba(10,9,8,0)';
+      if (r && ir.width > 10 && ir.height > 10) {
+        const dx = (r.left + r.width / 2) - (ir.left + ir.width / 2);
+        const dy = (r.top + r.height / 2) - (ir.top + ir.height / 2);
+        const sx = Math.max(0.1, r.width / ir.width);
+        const sy = Math.max(0.1, r.height / ir.height);
+        img.style.transition = 'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease';
+        img.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) scale(' + sx + ', ' + sy + ')';
+        img.style.opacity = '0.15';
+      } else {
+        img.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease';
+        img.style.transform = 'scale(0.25)';
+        img.style.opacity = '0';
+      }
+      setTimeout(() => { origCloseFeed?.(fromPop); }, 440);
+    };
+
+    const curScale = getCurrentScale(img);
+    if (curScale > 1.04) {
+      hideChromeBeforeShrink();
+      img.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
+      img.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      setTimeout(shrinkToThumb, 290);
+    } else {
+      shrinkToThumb();
+    }
+  };
+})();
+
+// === INTELIGENTNA KURTYNA INICJALIZACJA... (CZEKA NA PELNE ZALADOWANIE PRZYCISKOW I DANYCH) ===
+(function(){
+  if (window._jagaSmartInitCurtainV2) return;
+  window._jagaSmartInitCurtainV2 = true;
+
+  const triggerFlashOnEl = (el) => {
+    if (!el) return;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = 'jagaPageAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1) both';
+  };
+
+  window.runWithInitCurtain = async function(taskFn, targetElSelector, minMs) {
+    if (document.getElementById('jagaBootCurtain')) {
+      if (typeof taskFn === 'function') await taskFn();
+      return;
+    }
+    document.getElementById('jagaSubCurtain')?.remove();
+    const cur = document.createElement('div');
+    cur.id = 'jagaSubCurtain';
+    cur.style.cssText = 'position:fixed;inset:0;background:#141110;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:1;transition:opacity 0.22s ease;';
+    cur.innerHTML =
+      '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.35rem;font-weight:700;color:#C59B48;letter-spacing:0.6px;">Jaga-Studio Splotów</div>' +
+      '<div style="display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:999px;border:1px solid rgba(197,155,72,0.45);background:rgba(197,155,72,0.1);color:#F9F6F0;font-size:13px;font-weight:600;">' +
+        '<span style="width:10px;height:10px;border-radius:50%;background:#facc15;box-shadow:0 0 10px #facc15;"></span>' +
+        '<span>Inicjalizacja...</span>' +
+      '</div>';
+    document.body.appendChild(cur);
+
+    const t0 = Date.now();
+    try {
+      if (typeof taskFn === 'function') await taskFn();
+    } catch (e) {}
+    const waitLeft = Math.max(0, (minMs || 420) - (Date.now() - t0));
+    if (waitLeft > 0) await new Promise(r => setTimeout(r, waitLeft));
+
+    const el = targetElSelector ? document.querySelector(targetElSelector) : document.querySelector('.page-view.active');
+    triggerFlashOnEl(el);
+    cur.style.opacity = '0';
+    setTimeout(() => cur.remove(), 230);
+  };
+
+  const origSwitchAdm = window.switchAdmTab;
+  if (typeof origSwitchAdm === 'function') {
+    window.switchAdmTab = function(n, fromPop) {
+      const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+      window.runWithInitCurtain(async () => {
+        origSwitchAdm(target, fromPop);
+        if (target === 'stats' && typeof window.loadAdminStats === 'function') await window.loadAdminStats();
+        if (target === 'offer' && typeof window.renderAdminOfferManager === 'function') await window.renderAdminOfferManager();
+        if (target === 'lock' && typeof window.buildFullSettingsTab === 'function') await window.buildFullSettingsTab();
+        if (target === 'blacklist' && typeof window.loadBlacklist === 'function') await window.loadBlacklist();
+      }, '#admTab-' + target, 420);
+    };
+  }
+
+  document.addEventListener('click', (e) => {
+    const subBtn = e.target.closest('#jagaSummarySubTabBtn, #jagaVisitorsSubTabBtn, #jagaDesktopAnalyticsBtn');
+    if (!subBtn) return;
+    window.runWithInitCurtain(async () => {
+      await new Promise(r => setTimeout(r, 260));
+    }, '#admTab-stats', 450);
+  }, true);
+})();
+
+// === CZYSTY FORMULARZ SESJI KLIENTA (CZĘŚĆ 1) ===
+(function(){
+  const unlock = () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = ''; };
+  const wrapM = (id) => { document.getElementById(id)?.querySelectorAll('button').forEach(b => { const fn = b.onclick; b.onclick = async function(e) { unlock(); if (fn) await fn.call(this, e); unlock(); window.renderCustomAlbumsManager?.(); }; }); };
+  const oDel = window.openDeleteGroupDialog; if (oDel) window.openDeleteGroupDialog = function(g, c) { oDel(g, c); wrapM('jagaDelGroupModal'); };
+  const oMov = window.movePhoto; if (oMov) window.movePhoto = function(id, a) { oMov(id, a); wrapM('jagaMoveModal'); };
+  const oLoad = window.loadPhotos; if (oLoad) window.loadPhotos = async function(k) { await oLoad(k); unlock(); window.renderCustomAlbumsManager?.(); };
+  const bootTs = Date.now(), oRun = window.runWithInitCurtain;
+  if (oRun) window.runWithInitCurtain = async function(fn, sel, ms) { if ((Date.now() - bootTs) < 2500 || document.getElementById('jagaBootCurtain')) { if (fn) await fn(); return; } return oRun(fn, sel, ms); };
+
+  const syncPills = () => {
+    const cnt = Number(window._unreadVisitsCount || 0);
+    document.querySelectorAll('.jaga-visit-pill, .jaga-hub-visit-pill, .jaga-nav-adm-pill').forEach(el => el.remove());
+    if (cnt <= 0) return;
+    const p = (c) => '<span class="' + c + '" style="display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;">' + cnt + '</span>';
+    document.getElementById('nav-admin')?.insertAdjacentHTML('beforeend', p('jaga-nav-adm-pill'));
+    document.getElementById('jagaVisitorsSubTabBtn')?.insertAdjacentHTML('beforeend', p('jaga-visit-pill'));
+    document.querySelectorAll('#admTab-hub button').forEach(b => { if (/Statystyki/i.test(b.textContent || '')) (b.querySelector('strong') || b).insertAdjacentHTML('beforeend', p('jaga-hub-visit-pill')); });
+  };
+  window._drawVisitBadges = (c) => { window._unreadVisitsCount = Number(c || 0); syncPills(); };
+  window.checkUnreadVisitsBadge = async function() {
+    if (typeof sb === 'undefined') return;
+    try {
+      const [{ data: st }, { data: logs }] = await Promise.all([sb.from('site_settings').select('admin_visits_seen_at').eq('id', 1).maybeSingle(), sb.rpc('jaga_get_visitor_logs')]);
+      const seenTs = st?.admin_visits_seen_at ? new Date(st.admin_visits_seen_at).getTime() : 0;
+      window._drawVisitBadges((logs || []).filter(v => (new Date(v.last_seen).getTime() || 0) > seenTs).length);
+    } catch (x) {}
+  };
+  const oMark = window.markVisitsAsSeen;
+  window.markVisitsAsSeen = async function() { window._drawVisitBadges(0); if (oMark) await oMark.apply(this, arguments); window._drawVisitBadges(0); };
+  // replaced-by-or-logic-v85 setInterval(() => window.checkUnreadVisitsBadge(), 10000); setTimeout(() => window.checkUnreadVisitsBadge(), 400);
+
+  const ses = { committed: false, lastLbl: '', lastTs: 0, tag: () => '[SES:' + Date.now() + ']' };
+  const commitVisit = async () => {
+    if (ses.committed || window.isOwnerDeviceExcluded?.()) return;
+    ses.committed = true; localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
+    await window.recordVisitorActivity?.('Wejście na stronę ' + ses.tag(), '', true, false);
+  };
+  window.addEventListener('load', () => setTimeout(() => {
+    const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
+    setTimeout(() => { if (!ses.committed) commitVisit(); }, 2 * 60 * 1000);
+  }, 900));
+  window._jagaRecordSessionStep = async function(lbl, isC) {
+    const now = Date.now(); if (lbl === ses.lastLbl && (now - ses.lastTs) < 1500) return;
+    ses.lastLbl = lbl; ses.lastTs = now;
+    if (!ses.committed) await commitVisit();
+    if (isC) window.recordAdminContact?.(false);
+    await window.recordVisitorActivity?.(lbl + ' ' + ses.tag(), '', false, !!isC);
+  };
+})();
+
+// === CZYSTY FORMULARZ SESJI KLIENTA (CZĘŚĆ 2) ===
+(function(){
+  const step = (l, c) => window._jagaRecordSessionStep?.(l, c);
+  const handleNav = (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k === 'kontakt') step('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    if (k === 'zamowienia') step('📞 Kontakt z Adminem (Wejście w Zamówienia)', true);
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); handleNav(id); };
+  window.addEventListener('hashchange', () => handleNav());
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button, input[type="submit"]'); if (!el || el.closest('#page-admin')) return;
+    const h = (el.getAttribute('href') || '').toLowerCase(), oc = (el.getAttribute('onclick') || '').toLowerCase(), t = (el.textContent || el.value || '').trim();
+    if (el.id === 'nav-kontakt' || oc.includes("showpage('kontakt')") || oc.includes('showpage("kontakt")') || h === '#kontakt') step('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    else if (el.id === 'nav-zamowienia' || oc.includes("showpage('zamowienia')") || oc.includes('showpage("zamowienia")') || h === '#zamowienia') step('📞 Kontakt z Adminem (Wejście w Zamówienia)', true);
+    else if (h.startsWith('sms:') || oc.includes('sendsms') || /wyślij sms/i.test(t)) step('📞 Kontakt z Adminem (SMS)', true);
+    else if (h.startsWith('tel:') || /zadzwoń|telefon/i.test(t)) step('📞 Kontakt z Adminem (Telefon)', true);
+    else if (h.startsWith('mailto:') || oc.includes('sendemail') || /wyślij e-?mail/i.test(t)) step('📞 Kontakt z Adminem (E-mail)', true);
+    else if (h.includes('wa.me') || h.includes('whatsapp') || el.type === 'submit' || /whatsapp/i.test(t)) step('📞 Kontakt z Adminem (WhatsApp)', true);
+    else if (h.includes('facebook.com') || h.includes('fb.com') || /facebook/i.test(t)) step('📞 Kontakt z Adminem (Facebook)', true);
+  }, true);
+
+  const getSesTs = (txt) => { const m = String(txt || '').match(/\[SES:(\d+)\]/); return m ? Number(m[1]) : 0; };
+  const oVisTab = window.renderVisitorsHistoryTab;
+  if (oVisTab) window.renderVisitorsHistoryTab = async function() {
+    try { const { data: rList } = await sb.from('reviews').select('author_name, client_ip, client_id').order('created_at', { ascending: false }); window._revAuthorMap = new Map(); (rList || []).forEach(r => { if (r.client_ip && !window._revAuthorMap.has(r.client_ip)) window._revAuthorMap.set(r.client_ip, r.author_name); if (r.client_id && !window._revAuthorMap.has(r.client_id)) window._revAuthorMap.set(r.client_id, r.author_name); }); } catch (x) {}
+    return oVisTab.apply(this, arguments);
+  };
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    const copy = Object.assign({}, v);
+    if (!copy.client_name && window._revAuthorMap) copy.client_name = window._revAuthorMap.get(copy.ip_address) || window._revAuthorMap.get(copy.client_id) || '';
+    const cut = Number(window._visitsSeenTs || 0);
+    if (Array.isArray(copy.actions)) {
+      let list = copy.actions.map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
+      if (isNew && cut > 0) {
+        list = copy.actions.filter(a => !getSesTs(a.txt) || getSesTs(a.txt) > cut).map(a => Object.assign({}, a, { txt: String(a.txt || '').replace(/\s*\[SES:\d+\]/g, '') }));
+        if (list.some(a => /kontakt z adminem \((sms|whatsapp|e-mail|telefon|facebook)\)/i.test(a.txt))) list = list.filter(a => !/wejście w (kontakt|zamówienia)/i.test(a.txt));
+      }
+      copy.actions = list; copy.contact_clicks = list.filter(a => /kontakt z adminem/i.test(a.txt)).length;
+    }
+    const saved = window._visitsSeenTs; window._visitsSeenTs = 0; const html = oRow(copy, isNew, idx); window._visitsSeenTs = saved; return html;
+  };
+  const st = document.createElement('style'); st.textContent = '#page-admin, #page-admin > *, #page-admin .admin-box { animation: none !important; transform: none !important; filter: none !important; }'; document.head.appendChild(st);
+  setInterval(() => {
+    const hdr = document.querySelector('header'), hR = hdr ? hdr.getBoundingClientRect() : null, topOff = (hR && hR.bottom > 0 && hR.top >= -2) ? Math.round(hR.bottom) : 0;
+    document.querySelectorAll('.jaga-sticky-table-wrap').forEach(wrap => {
+      let sp = wrap.querySelector('.jaga-dock-spacer'); if (!sp) { sp = document.createElement('div'); sp.className = 'jaga-dock-spacer'; wrap.prepend(sp); }
+      let dock = wrap.querySelector('.jaga-sticky-dock') || document.querySelector('.jaga-sticky-dock[data-owner-wrap="' + (wrap.dataset.wid || '') + '"]'); if (!dock) return;
+      if (!wrap.dataset.wid) wrap.dataset.wid = 'w_' + Math.random().toString(36).slice(2, 8); dock.dataset.ownerWrap = wrap.dataset.wid;
+      const r = wrap.getBoundingClientRect(), dh = dock.offsetHeight || sp.offsetHeight || 44;
+      if (r.width > 0 && r.top < topOff && r.bottom > topOff + dh + 20) { sp.style.height = dh + 'px'; if (dock.parentElement !== document.body) document.body.appendChild(dock); dock.style.cssText = 'position:fixed!important;top:' + topOff + 'px!important;left:' + Math.round(r.left) + 'px!important;width:' + Math.round(r.width) + 'px!important;z-index:2147483000!important;background:#141110!important;box-shadow:0 4px 14px rgba(0,0,0,0.92)!important;border-bottom:1px solid #C59B48!important;'; }
+      else { sp.style.height = '0px'; if (dock.parentElement !== wrap) sp.after(dock); dock.style.cssText = 'position:static!important;width:100%!important;z-index:950!important;background:#141110!important;box-shadow:none!important;'; }
+    });
+  }, 50);
+})();
+
+// === BLOKADA TELEMETRII DLA KRÓTKICH POWROTÓW (< 5 MIN / < 2 MIN) ===
+(function(){
+  const lastTs = Number(localStorage.getItem('jaga_last_visit_ts') || 0);
+  window._jagaAllowTelemetry = (!lastTs || (Date.now() - lastTs) > 5 * 60 * 1000);
+  if (!window._jagaAllowTelemetry) {
+    setTimeout(() => { window._jagaAllowTelemetry = true; }, 2 * 60 * 1000);
+  }
+  const origPulse = window.sendTelemetryPulse;
+  if (typeof origPulse === 'function') {
+    window.sendTelemetryPulse = async function(pg, sec, evt) {
+      if (!window._jagaAllowTelemetry && !evt) return;
+      return origPulse.apply(this, arguments);
+    };
+  }
+  const origStep = window._jagaRecordSessionStep;
+  if (typeof origStep === 'function') {
+    window._jagaRecordSessionStep = async function(lbl, isC) {
+      window._jagaAllowTelemetry = true;
+      return origStep.apply(this, arguments);
+    };
+  }
+})();
+
+// === DOMKNIĘCIE PRZYCISKÓW KONTAKTU Z WIZYTÓWKI + 2 MIN OPÓŹNIENIA DLA PUSTYCH WEJŚĆ ===
+(function(){
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('a, button');
+    if (!el || el.closest('#page-admin')) return;
+    const txt = (el.textContent || '').trim();
+    if (/Umów termin|Napisz e-mail/i.test(txt)) {
+      window._jagaRecordSessionStep?.('📞 Kontakt z Adminem (Wejście w Kontakt)', true);
+    }
+  }, true);
+})();
+
+// === ROZPOZNANIE VPN W STATYSTYKACH + BLOKADA KONTAKTU/ZAMÓWIEŃ DLA VPN ===
+(function(){
+  const isVpnActive = async () => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (isAdm) return false;
+    const geo = await (window.getExtendedGeoInfo?.() || Promise.resolve({ is_vpn: false }));
+    return !!geo.is_vpn;
+  };
+
+  const renderVpnWall = (pageId) => {
+    const sec = document.getElementById('page-' + pageId);
+    if (!sec) return;
+    Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+    if (document.getElementById('jagaVpnWallBox')) return;
+    sec.insertAdjacentHTML('afterbegin',
+      '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+        '<div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div>' +
+        '<h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3>' +
+        '<p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub serwery Proxy. Wyłącz VPN, aby przejść dalej.</p>' +
+        '<button type="button" onclick="window._jagaRecheckVpnNow(\'' + pageId + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button>' +
+      '</div>'
+    );
+  };
+
+  window._jagaRecheckVpnNow = async function(pageId) {
+    window._jagaExtGeo = null;
+    if (await isVpnActive()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    const sec = document.getElementById('page-' + pageId);
+    document.getElementById('jagaVpnWallBox')?.remove();
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardContactPages = async (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    if (await isVpnActive()) {
+      renderVpnWall(k);
+      window.sendTelemetryPulse?.('', 0, '🛡️ Zablokowano wejście w ' + k.toUpperCase() + ' (wykryto VPN/Proxy)');
+    }
+  };
+  const oShow = window.showPage;
+  if (oShow) window.showPage = function(id) { oShow(id); guardContactPages(id); };
+  window.addEventListener('hashchange', () => guardContactPages());
+  window.addEventListener('load', () => setTimeout(() => guardContactPages(), 600));
+
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    let html = oRow(v, isNew, idx);
+    if (v && v.is_vpn) {
+      html = html.replace('</div><button type="button" onclick="deleteVisitorRow', ' <span style="background:#991b1b;color:#fecaca;border:1px solid #ef4444;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;font-weight:800;">🛡️ VPN</span></div><button type="button" onclick="deleteVisitorRow');
+    }
+    return html;
+  };
+})();
+
+// === ULEPSZONE WYKRYWANIE VPN / PROXY (IPAPI.IS + STREFY CZASOWE + BAZA) ===
+(function(){
+  window._jagaDetectVpnFull = async function() {
+    if (window._jagaVpnCache !== undefined) return window._jagaVpnCache;
+    let isVpn = false;
+    try {
+      const r = await fetch('https://ipapi.is');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && (d.is_vpn || d.is_proxy || d.is_tor || d.is_datacenter || d.is_abuser)) isVpn = true;
+        if (d?.location?.country && /Poland/i.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') && !/Poland/i.test(d.location.country)) isVpn = true;
+      }
+    } catch (e) {}
+    const ext = await (window.getExtendedGeoInfo?.() || Promise.resolve({}));
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (ext.is_vpn || (tz === 'Europe/Warsaw' && ext.country && !/Poland|Polska/i.test(ext.country))) isVpn = true;
+    window._jagaVpnCache = isVpn;
+    if (isVpn && ext.ip && typeof sb !== 'undefined') {
+      sb.from('visitor_logs').update({ is_vpn: true }).eq('ip_address', ext.ip).then(() => {});
+    }
+    return isVpn;
+  };
+
+  window._jagaRecheckVpnNow = async function(pageId) {
+    window._jagaExtGeo = null; window._jagaVpnCache = undefined;
+    if (await window._jagaDetectVpnFull()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    const sec = document.getElementById('page-' + pageId);
+    document.getElementById('jagaVpnWallBox')?.remove();
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardAll = async (raw) => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (isAdm) return;
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    if (await window._jagaDetectVpnFull()) {
+      const sec = document.getElementById('page-' + k);
+      if (sec) {
+        Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+        if (!document.getElementById('jagaVpnWallBox')) {
+          sec.insertAdjacentHTML('afterbegin', '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;"><div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub Proxy. Wyłącz VPN, aby przejść dalej.</p><button type="button" onclick="window._jagaRecheckVpnNow(\'' + k + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>');
+        }
+      }
+    }
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); guardAll(id); };
+  window.addEventListener('hashchange', () => guardAll());
+  window.addEventListener('load', () => { setTimeout(() => window._jagaDetectVpnFull(), 1000); setTimeout(() => guardAll(), 600); });
+})();
+
+// === NIEZAWODNA BLOKADA KONTAKTU DLA VPN + ZNACZNIK VPN W TABELI ===
+(function(){
+  const isVpnCountryOrIsp = (country, isp) => {
+    const c = String(country || '').trim();
+    const s = String(isp || '').toLowerCase();
+    const lang = (navigator.language || '').toLowerCase();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (c && !/poland|polska/i.test(c) && (lang.startsWith('pl') || tz === 'Europe/Warsaw')) return true;
+    if (/vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(s)) return true;
+    return false;
+  };
+
+  window._jagaDetectVpnFull = async function() {
+    const geo = await (window.getExtendedGeoInfo?.() || Promise.resolve({}));
+    const baseGeo = await (window.getVisitorGeoInfo?.() || Promise.resolve({}));
+    const country = geo.country || baseGeo.country || '';
+    const isp = geo.isp || '';
+    return !!(geo.is_vpn || isVpnCountryOrIsp(country, isp));
+  };
+
+  const showVpnWall = (k) => {
+    const sec = document.getElementById('page-' + k);
+    if (!sec) return;
+    Array.from(sec.children).forEach(ch => { if (ch.id !== 'jagaVpnWallBox') ch.style.display = 'none'; });
+    if (document.getElementById('jagaVpnWallBox')) return;
+    sec.insertAdjacentHTML('afterbegin', '<div id="jagaVpnWallBox" style="max-width:520px;margin:30px auto;background:#1e1916;border:2px solid #ef4444;border-radius:14px;padding:24px;text-align:center;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="font-size:42px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;">Wykryto połączenie VPN / Proxy</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa formularz kontaktowy i składanie zamówień są niedostępne przez sieci VPN lub serwery Proxy. Wyłącz VPN, aby przejść dalej.</p><button type="button" onclick="window._jagaRecheckVpnNow(\'' + k + '\')" class="btn-card btn-card-gold" style="justify-content:center;width:100%;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>');
+  };
+
+  window._jagaRecheckVpnNow = async function(k) {
+    window._jagaExtGeo = null; window._jagaGeoCache = null;
+    if (await window._jagaDetectVpnFull()) return alert('Nadal wykrywamy aktywne połączenie VPN/Proxy. Wyłącz VPN i spróbuj ponownie.');
+    document.getElementById('jagaVpnWallBox')?.remove();
+    const sec = document.getElementById('page-' + k);
+    if (sec) Array.from(sec.children).forEach(ch => { ch.style.display = ''; });
+  };
+
+  const guardContactVpn = async (raw) => {
+    const k = String(raw || location.hash || '').replace(/^#?(page-)?/, '').toLowerCase();
+    if (k !== 'kontakt' && k !== 'zamowienia') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (x) {}
+    if (await window._jagaDetectVpnFull()) showVpnWall(k);
+  };
+  const oShow = window.showPage; if (oShow) window.showPage = function(id) { oShow(id); guardContactVpn(id); };
+  window.addEventListener('hashchange', () => guardContactVpn());
+  window.addEventListener('load', () => setTimeout(() => guardContactVpn(), 500));
+
+  const oRow = window._renderVisitorRow;
+  if (oRow) window._renderVisitorRow = function(v, isNew, idx) {
+    let html = oRow(v, isNew, idx);
+    const vpnFlag = !!(v && (v.is_vpn || isVpnCountryOrIsp(v.country, v.isp)));
+    if (vpnFlag && !html.includes('🛡️ VPN')) {
+      html = html.replace('<button type="button" onclick="deleteVisitorRow', '<span style="display:inline-block;margin-top:4px;background:#374151;color:#9ca3af;border:1px solid #4b5563;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:800;">🛡️ VPN</span><button type="button" onclick="deleteVisitorRow');
+    }
+    return html;
+  };
+})();
+
+// === MODUL ZARZADZANIA KOLAZAMI W PANELU ADMINA (V42) ===
+(function(){
+  if (window._jagaCollageFolderManagerV42) return;
+  window._jagaCollageFolderManagerV42 = true;
+  window._admCollageFolderOpen = false;
+
+  const getCollageGroups = () => {
+    const map = new Map();
+    (typeof allPhotos !== 'undefined' ? allPhotos : []).forEach(p => {
+      const raw = String(p.album_name || '').trim();
+      if (!raw.includes(' / ')) return;
+      if (!map.has(raw)) map.set(raw, []);
+      map.get(raw).push(p);
+    });
+    return Array.from(map.entries()).map(([full, items]) => {
+      items.sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+      const parts = full.split(' / ');
+      return {
+        full, base: parts[0].trim(), sub: (parts[1] || '').trim(), items,
+        likes: items.reduce((s, x) => s + Number(x.likes || 0), 0),
+        desc: (items.find(x => x.description && x.description.trim())?.description || '').trim()
+      };
+    }).sort((a, b) => a.full.localeCompare(b.full, 'pl'));
+  };
+
+  window.openCollageFolderView = function() {
+    if (!getCollageGroups().length) {
+      return alert('Brak kolaży — zrób kolaż (użyj przycisku „Przenieś” przy wybranym zdjęciu, aby utworzyć nowy kolaż).');
+    }
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager();
+  };
+
+  window.closeCollageFolderView = function() {
+    window._admCollageFolderOpen = false;
+    window.renderCustomAlbumsManager();
+  };
+
+  window.editCollageDescription = function(fullColName) {
+    const grp = getCollageGroups().find(g => g.full === fullColName);
+    if (!grp) return;
+    window.openJagaInstantInput('Opis dla kolażu "' + grp.sub + '":', grp.desc, true, async (clean) => {
+      for (const p of grp.items) await sb.from('photos').update({ description: clean }).eq('id', p.id);
+      if (typeof loadPhotos === 'function') await loadPhotos(grp.base);
+      window.renderCustomAlbumsManager();
+    });
+  };
+
+  window.moveCollageGroup = function(fullColName) {
+    const grp = getCollageGroups().find(g => g.full === fullColName);
+    if (!grp) return;
+    const baseFolders = [...new Set(['Ogólny', 'TEST', ...(typeof allPhotos !== 'undefined' ? allPhotos : []).map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(Boolean))].sort();
+    document.getElementById('jagaMoveModal')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'jagaMoveModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const btns = baseFolders.map(b => {
+      const isCur = b === grp.base;
+      return '<button type="button" data-target="' + escHtml(b) + '" ' + (isCur ? 'disabled' : '') + ' style="width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:8px;background:' + (isCur ? '#2a2522' : '#141110') + ';border:1px solid ' + (isCur ? '#555' : '#38bdf8') + ';color:' + (isCur ? '#777' : '#F9F6F0') + ';font-size:13px;font-weight:700;cursor:' + (isCur ? 'default' : 'pointer') + ';">📁 ' + escHtml(b) + (isCur ? ' (obecny)' : '') + '</button>';
+    }).join('');
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:18px;width:100%;max-width:380px;color:#F9F6F0;">' +
+        '<h4 style="color:#38bdf8;margin:0 0 10px 0;">🧩 Przenieś kolaż "' + escHtml(grp.sub) + '" do folderu:</h4>' +
+        '<div style="max-height:35vh;overflow-y:auto;margin-bottom:10px;">' + btns + '</div>' +
+        '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
+          '<input type="text" id="jagaColMoveNewFolder" placeholder="Lub wpisz nowy folder..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:12px;">' +
+          '<button type="button" id="jagaColMoveNewBtn" style="padding:9px 12px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:700;cursor:pointer;">OK</button>' +
+        '</div>' +
+        '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    const applyMove = async (newBase) => {
+      const cleanBase = String(newBase || '').replace(/\//g, '-').trim();
+      window.closeJagaAdminModal?.(false);
+      if (!cleanBase || cleanBase === grp.base) return;
+      await sb.from('photos').update({ album_name: cleanBase + ' / ' + grp.sub }).eq('album_name', fullColName);
+      if (typeof loadPhotos === 'function') await loadPhotos(cleanBase);
+      window.renderCustomAlbumsManager();
+    };
+    ov.querySelectorAll('button[data-target]').forEach(b => { if (!b.disabled) b.onclick = () => applyMove(b.getAttribute('data-target')); });
+    document.getElementById('jagaColMoveNewBtn').onclick = () => applyMove(document.getElementById('jagaColMoveNewFolder').value);
+    document.getElementById('jagaMoveCancelBtn').onclick = () => window.closeJagaAdminModal?.(false);
+    ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal?.(false); };
+  };
+
+  window.publishCollageToFacebook = async function(fullColName) {
+    const grp = getCollageGroups().find(g => g.full === fullColName);
+    if (!grp || !grp.items.length) return;
+    if (!confirm('Czy na pewno chcesz upublicznić kolaż "' + grp.sub + '" (' + grp.items.length + ' zdj.) na Facebooku?')) return;
+    if (typeof window.publishPhotoToFacebook === 'function') await window.publishPhotoToFacebook(grp.items[0].id);
+  };
+
+  window.openCollageDeleteWizard = function(fullColName) {
+    const grp = getCollageGroups().find(g => g.full === fullColName);
+    if (!grp) return;
+    document.getElementById('jagaDelGroupModal')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'jagaDelGroupModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.9);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML =
+      '<div id="jagaColDelBox" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:18px;width:100%;max-width:410px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);">' +
+        '<h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">🗑️ Usuwanie kolażu: ' + escHtml(grp.sub) + '</h4>' +
+        '<p style="font-size:13px;color:#C8BFB6;margin-bottom:14px;">Wybierz zakres usuwania dla kolażu <strong>' + escHtml(grp.full) + '</strong> (' + grp.items.length + ' zdj.):</p>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">' +
+          '<button type="button" id="btnColDelPhoto" style="padding:11px 6px;border-radius:8px;background:#0284c7;color:#fff;border:none;font-weight:800;font-size:12px;cursor:pointer;">🖼️ Zdjęcie</button>' +
+          '<button type="button" id="btnColDelFolder" style="padding:11px 6px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:12px;cursor:pointer;">📁 Folder</button>' +
+          '<button type="button" id="btnColDelAll" style="padding:11px 6px;border-radius:8px;background:#991b1b;color:#fff;border:1px solid #ef4444;font-weight:800;font-size:12px;cursor:pointer;">🔥 Folder i zdjęcia</button>' +
+        '</div>' +
+        '<button type="button" id="btnDelGroupCancel" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnDelGroupCancel').onclick = () => window.closeJagaAdminModal?.(false);
+    ov.onclick = (e) => { if (e.target === ov) window.closeJagaAdminModal?.(false); };
+
+    document.getElementById('btnColDelFolder').onclick = async () => {
+      window.closeJagaAdminModal?.(false);
+      await sb.from('photos').update({ album_name: 'Ogólny' }).eq('album_name', fullColName);
+      if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+      if (!getCollageGroups().length) window._admCollageFolderOpen = false;
+      window.renderCustomAlbumsManager();
+    };
+
+    document.getElementById('btnColDelAll').onclick = async () => {
+      if (!confirm('Czy na pewno TRWALE usunąć kolaż "' + grp.sub + '" wraz ze wszystkimi zdjęciami (' + grp.items.length + ')?')) return;
+      window.closeJagaAdminModal?.(false);
+      const paths = grp.items.map(p => p.storage_path).filter(Boolean);
+      if (paths.length) await sb.storage.from('album-photos').remove(paths);
+      for (const p of grp.items) await sb.from('photos').delete().eq('id', p.id);
+      if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+      if (!getCollageGroups().length) window._admCollageFolderOpen = false;
+      window.renderCustomAlbumsManager();
+    };
+
+    const renderPhotoPickerStep = () => {
+      const curGrp = getCollageGroups().find(g => g.full === fullColName);
+      const box = document.getElementById('jagaColDelBox');
+      if (!box) return;
+      if (!curGrp || curGrp.items.length === 0) {
+        const canRemoveBase = grp.base && grp.base !== 'Ogólny' && grp.base !== 'TEST';
+        if (!canRemoveBase) {
+          window.closeJagaAdminModal?.(false);
+          if (!getCollageGroups().length) window._admCollageFolderOpen = false;
+          window.renderCustomAlbumsManager();
+          return alert('Wszystkie zdjęcia z kolażu zostały przeniesione do albumu „Ogólny”.');
+        }
+        box.innerHTML =
+          '<h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">📁 Kolaż jest już pusty (0 zdjęć)</h4>' +
+          '<p style="font-size:13px;color:#C8BFB6;margin-bottom:14px;">Wszystkie zdjęcia wróciły do albumu „Ogólny”. Czy chcesz zostawić folder nadrzędny <strong>' + escHtml(grp.base) + '</strong>?</p>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<button type="button" id="btnKeepBaseYes" style="padding:11px;border-radius:8px;background:#15803d;color:#fff;border:none;font-weight:800;cursor:pointer;">✅ Tak, zostaw folder</button>' +
+            '<button type="button" id="btnKeepBaseNo" style="padding:11px;border-radius:8px;background:#991b1b;color:#fff;border:none;font-weight:800;cursor:pointer;">🗑️ Nie, usuń folder</button>' +
+          '</div>';
+        document.getElementById('btnKeepBaseYes').onclick = () => {
+          window.closeJagaAdminModal?.(false);
+          if (!getCollageGroups().length) window._admCollageFolderOpen = false;
+          window.renderCustomAlbumsManager();
+        };
+        document.getElementById('btnKeepBaseNo').onclick = async () => {
+          window.closeJagaAdminModal?.(false);
+          const rest = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').split(' / ')[0].trim() === grp.base);
+          for (const p of rest) await sb.from('photos').update({ album_name: 'Ogólny' }).eq('id', p.id);
+          if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+          if (!getCollageGroups().length) window._admCollageFolderOpen = false;
+          window.renderCustomAlbumsManager();
+        };
+        return;
+      }
+
+      const thumbsHtml = curGrp.items.map(p =>
+        '<button type="button" data-rem-pid="' + p.id + '" style="background:#141110;border:1.5px solid #38bdf8;border-radius:10px;padding:6px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;">' +
+          '<img src="' + p.image_url + '" style="width:100%;height:86px;object-fit:cover;border-radius:6px;">' +
+          '<span style="font-size:12px;font-weight:700;color:#facc15;">Nr ' + p.photo_number + '</span>' +
+          '<span style="font-size:11px;color:#38bdf8;">Wypnij z kolażu</span>' +
+        '</button>'
+      ).join('');
+      box.innerHTML =
+        '<h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">🖼️ Wybierz zdjęcie do usunięcia z kolażu</h4>' +
+        '<p style="font-size:13px;color:#C8BFB6;margin-bottom:12px;">Kliknij ikonkę zdjęcia, aby wypiąć je z kolażu (pozostanie w <strong>Ogólny</strong>). Pozostało: <strong>' + curGrp.items.length + '</strong></p>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:12px;">' + thumbsHtml + '</div>' +
+        '<button type="button" id="btnColPhotoDone" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Zakończ</button>';
+      box.querySelectorAll('button[data-rem-pid]').forEach(btn => {
+        btn.onclick = async () => {
+          btn.disabled = true; btn.style.opacity = '0.5';
+          await sb.from('photos').update({ album_name: 'Ogólny' }).eq('id', Number(btn.getAttribute('data-rem-pid')));
+          if (typeof loadPhotos === 'function') await loadPhotos('Ogólny');
+          window.renderCustomAlbumsManager();
+          renderPhotoPickerStep();
+        };
+      });
+      document.getElementById('btnColPhotoDone').onclick = () => window.closeJagaAdminModal?.(false);
+    };
+    document.getElementById('btnColDelPhoto').onclick = renderPhotoPickerStep;
+  };
+
+  window.renderCustomAlbumsManager = function() {
+    const photosTab = document.getElementById('admTab-photos');
+    if (!photosTab || typeof allPhotos === 'undefined') return;
+    let mgr = document.getElementById('admCustomAlbumsBox');
+    if (!mgr) {
+      const modHeader = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+      const htmlBox = '<div id="admCustomAlbumsBox" style="margin:18px 0 22px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.35);border-radius:10px;"></div>';
+      if (modHeader) modHeader.insertAdjacentHTML('beforebegin', htmlBox); else photosTab.insertAdjacentHTML('beforeend', htmlBox);
+      mgr = document.getElementById('admCustomAlbumsBox');
+    }
+    const collages = getCollageGroups();
+    if (!collages.length) window._admCollageFolderOpen = false;
+    const modHeaderEl = Array.from(photosTab.querySelectorAll('h3')).find(h => /Moderacja zdjęć/i.test(h.textContent || ''));
+    const adminGridEl = document.getElementById('adminPhotoGrid');
+
+    if (window._admCollageFolderOpen) {
+      if (modHeaderEl) modHeaderEl.style.display = 'none';
+      if (adminGridEl) adminGridEl.style.display = 'none';
+      const cardsHtml = collages.map(c => {
+        const safeFull = c.full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const thumbs = c.items.slice(0, 3).map(x => '<img src="' + x.image_url + '" style="width:100%;height:140px;object-fit:cover;border-radius:6px;">').join('');
+        const colsCss = c.items.length === 1 ? '1fr' : (c.items.length === 2 ? '1fr 1fr' : '1fr 1fr 1fr');
+        const hasFb = c.items.some(x => x.fb_post_id && String(x.fb_post_id).trim());
+        const delFbStyle = hasFb ? 'padding:7px;background:#dc2626;color:#fff;border:none;border-radius:4px;font-weight:700;cursor:pointer;' : 'padding:7px;background:#374151;color:#9ca3af;border:1px solid #4b5563;border-radius:4px;font-weight:700;cursor:not-allowed;opacity:0.65;';
+        return '<div class="admin-photo-card" style="border-color:#38bdf8;">' +
+          '<div style="display:grid;grid-template-columns:' + colsCss + ';gap:4px;margin-bottom:8px;">' + thumbs + '</div>' +
+          '<div style="font-size:0.85rem;margin-bottom:4px;"><strong style="color:#38bdf8;">🧩 ' + escHtml(c.sub) + '</strong> (' + escHtml(c.base) + ' • ' + c.items.length + '/3) • ♥ ' + c.likes + '</div>' +
+          '<div style="font-size:0.78rem;color:#ccc;margin-bottom:8px;">' + (c.desc ? escHtml(c.desc) : '<em>Brak legendy kolażu</em>') + '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">' +
+            '<button type="button" onclick="renameCollageGroup(\'' + safeFull + '\')" style="padding:6px;background:#d4af37;color:#141110;border:none;font-weight:700;cursor:pointer;">Edytuj</button>' +
+            '<button type="button" onclick="editCollageDescription(\'' + safeFull + '\')" style="padding:6px;cursor:pointer;">Opis</button>' +
+            '<button type="button" onclick="moveCollageGroup(\'' + safeFull + '\')" style="padding:6px;cursor:pointer;">Przenieś</button>' +
+            '<button type="button" onclick="openCollageDeleteWizard(\'' + safeFull + '\')" style="padding:6px;background:#b91c1c;color:#fff;border:none;cursor:pointer;">Usuń</button>' +
+            '<div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">' +
+              '<button type="button" onclick="publishCollageToFacebook(\'' + safeFull + '\')" style="padding:7px;background:#1877F2;color:#fff;border:none;border-radius:4px;font-weight:700;cursor:pointer;">📢 Upublicznij FB</button>' +
+              '<button type="button" ' + (hasFb ? ('onclick="deletePhotoFromFacebook(' + c.items[0].id + ')"') : 'disabled') + ' style="' + delFbStyle + '">🗑️ Usuń z FB</button>' +
+            '</div>' +
+          '</div></div>';
+      }).join('');
+      mgr.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><h4 style="color:#38bdf8;margin:0;font-size:16px;">🧩 Folder: Kolaże (' + collages.length + ')</h4><button type="button" onclick="closeCollageFolderView()" class="btn-card btn-card-gold" style="padding:7px 14px;font-size:13px;cursor:pointer;">← Wróć do Zdjęć i Albumów</button></div><div class="admin-photo-grid">' + cardsHtml + '</div>';
+      return;
+    }
+
+    if (modHeaderEl) modHeaderEl.style.display = '';
+    if (adminGridEl) adminGridEl.style.display = '';
+    const baseFolders = [...new Set(allPhotos.map(p => String(p.album_name || '').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))].sort();
+    const foldersHtml = baseFolders.map(alb => {
+      const cnt = allPhotos.filter(p => String(p.album_name || '').split(' / ')[0].trim() === alb).length;
+      const safe = alb.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const edBtn = alb === 'TEST' ? '' : '<button type="button" onclick="renameCustomAlbum(\'' + safe + '\')" style="background:#C59B48;color:#141110;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edytuj</button>';
+      return '<div style="display:inline-flex;align-items:center;gap:7px;background:#241F1C;border:1px solid #C59B48;border-radius:8px;padding:7px 11px;font-size:13px;"><span>📁 <strong>' + escHtml(alb) + '</strong> (' + cnt + ')</span>' + edBtn + '<button type="button" onclick="openDeleteGroupDialog(\'' + safe + '\',false)" style="background:#991b1b;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Usuń</button></div>';
+    }).join('');
+    const collageFolderBtn = '<button type="button" onclick="openCollageFolderView()" style="display:inline-flex;align-items:center;gap:8px;background:#1e293b;border:1.5px solid #38bdf8;border-radius:8px;padding:8px 14px;color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;"><span>🧩 Kolaże (' + collages.length + ')</span><span style="color:#38bdf8;">Otwórz →</span></button>';
+    mgr.innerHTML = '<h4 style="color:#d4af37;margin-bottom:10px;">📁 Zarządzanie własnymi albumami i kolażami</h4><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' + collageFolderBtn + foldersHtml + '</div>';
+  };
+  setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 350);
+})();
+
 // === PRZENIESIENIE PLAKIETKI VPN POD NAZWE KLIENTA + ANALIZA STREFY PL (V56) ===
 (function(){
   if (window._jagaVpnBadgeUnderNameV56) return;
@@ -3483,6 +4459,344 @@ window.renameCollageGroup = function(fullColName) {
       return html;
     };
   }
+})();
+
+// === GLOBALNA BLOKADA WEJSCIA I PRZELACZANIA PODSTRON DLA VPN + ZAPIS STATYSTYK (V57) ===
+(function(){
+  return;
+  window._jagaGlobalVpnBlockV57 = true;
+
+  const showFullVpnLock = () => {
+    if (document.getElementById('jagaGlobalVpnOverlay')) return;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    const ov = document.createElement('div');
+    ov.id = 'jagaGlobalVpnOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    ov.innerHTML =
+      '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);">' +
+        '<div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div>' +
+        '<h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3>' +
+        '<p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa strona <strong>Jaga-Studio Splotów</strong> nie obsługuje połączeń przez sieci VPN ani serwery Proxy. Wyłącz VPN, aby przeglądać ofertę, album i opinie.</p>' +
+        '<button type="button" id="btnRecheckGlobalVpn" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnRecheckGlobalVpn').onclick = () => checkGlobalVpnEntry(true);
+  };
+
+  let lastLoggedVpnIp = '';
+  const checkGlobalVpnEntry = async (isRecheck) => {
+    if (typeof sb === 'undefined') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    if (window.isOwnerDeviceExcluded?.()) return;
+    window._jagaExtGeo = null; window._jagaGeoCache = null; window._jagaVpnCache = undefined;
+    const isVpn = await (window._jagaDetectVpnFull?.() || Promise.resolve(false));
+    if (!isVpn) {
+      lastLoggedVpnIp = '';
+      document.getElementById('jagaGlobalVpnOverlay')?.remove();
+      document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+      if (isRecheck) alert('Połączenie zweryfikowane poprawnie. Witamy na stronie!');
+      return;
+    }
+    const curIp = window._jagaExtGeo?.ip || window._jagaGeoCache?.ip || 'VPN';
+    if (curIp !== lastLoggedVpnIp) {
+      lastLoggedVpnIp = curIp;
+      localStorage.setItem('jaga_last_visit_ts', String(Date.now()));
+      await window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+      await window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+    }
+    showFullVpnLock();
+  };
+
+  window.addEventListener('load', () => setTimeout(() => checkGlobalVpnEntry(false), 600));
+  window.addEventListener('hashchange', () => checkGlobalVpnEntry(false));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkGlobalVpnEntry(false); });
+  setInterval(() => { if (document.visibilityState === 'visible') checkGlobalVpnEntry(false); }, 25000);
+})();
+
+// === SZYBKA WERYFIKACJA VPN (0ms + TIMEOUT 1.2s + OCHRONA AKCJI W LOCIE - V58) ===
+(function(){
+  return;
+  window._jagaFastVpnV58 = true;
+  let verifyingNow = false, lastVpnIp = '';
+
+  const showLockNow = () => {
+    if (document.getElementById('jagaGlobalVpnOverlay')) return;
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    const ov = document.createElement('div'); ov.id = 'jagaGlobalVpnOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    ov.innerHTML = '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);"><div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa strona <strong>Jaga-Studio Splotów</strong> nie obsługuje połączeń przez sieci VPN ani serwery Proxy. Wyłącz VPN, aby przeglądać ofertę, album i opinie.</p><button type="button" id="btnRecheckFastVpn" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnRecheckFastVpn').onclick = () => fastVerify(true);
+  };
+
+  if (sessionStorage.getItem('jaga_vpn_active') === '1') showLockNow();
+
+  const probeIpFast = async () => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1200);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.success === false) return null;
+      const sec = d.security || {}, conn = d.connection || {};
+      const isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const lang = (navigator.language || '').toLowerCase();
+      const vpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lang.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+      return { ip: d.ip || '', city: d.city || '', country: d.country || '', isp, vpn };
+    } catch (e) { clearTimeout(tid); return null; }
+  };
+
+  const fastVerify = async (isManual) => {
+    if (verifyingNow) return;
+    if (window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token'))) return;
+    verifyingNow = true;
+    try {
+      const info = await probeIpFast();
+      if (!info) return;
+      if (!info.vpn) {
+        lastVpnIp = ''; sessionStorage.removeItem('jaga_vpn_active');
+        document.getElementById('jagaGlobalVpnOverlay')?.remove();
+        document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+        if (isManual) alert('Połączenie zweryfikowane poprawnie!');
+        return;
+      }
+      sessionStorage.setItem('jaga_vpn_active', '1');
+      showLockNow();
+      if (info.ip && info.ip !== lastVpnIp) {
+        lastVpnIp = info.ip;
+        window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano stronę: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+        window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+      }
+    } finally { verifyingNow = false; }
+  };
+
+  document.addEventListener('click', (e) => { if (verifyingNow && !e.target.closest('#jagaGlobalVpnOverlay')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  fastVerify(false);
+  window.addEventListener('hashchange', () => fastVerify(false));
+  window.addEventListener('online', () => fastVerify(false));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fastVerify(false); });
+  setInterval(() => { if (document.visibilityState === 'visible') fastVerify(false); }, 8000);
+})();
+
+// === ZERO-MS BLOKADA INTERAKCJI PRZY ZMIANIE OKNA I WYSYLANIU FORMULARZY (V59) ===
+(function(){
+  return;
+  window._jagaZeroMsVpnV59 = true;
+  let lockPending = false, lastIp59 = '';
+
+  const isExcluded = () => !!(window.isOwnerDeviceExcluded?.() || Object.keys(localStorage).some(k => k.includes('auth-token')));
+
+  const openVpnWall59 = () => {
+    try { document.activeElement?.blur(); } catch (e) {}
+    if (document.getElementById('jagaGlobalVpnOverlay')) return;
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    const ov = document.createElement('div'); ov.id = 'jagaGlobalVpnOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#141110;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    ov.innerHTML = '<div style="max-width:480px;width:100%;background:#1e1916;border:2px solid #ef4444;border-radius:16px;padding:26px 20px;text-align:center;color:#F9F6F0;box-shadow:0 16px 45px rgba(0,0,0,0.9);"><div style="font-size:44px;margin-bottom:10px;">🛡️🚫</div><h3 style="color:#fca5a5;margin:0 0 10px 0;font-size:19px;">Dostęp zablokowany (Wykryto VPN / Proxy)</h3><p style="font-size:14px;color:#C8BFB6;line-height:1.5;margin-bottom:18px;">Ze względów bezpieczeństwa strona <strong>Jaga-Studio Splotów</strong> nie obsługuje połączeń przez sieci VPN ani serwery Proxy. Wyłącz VPN, aby korzystać ze strony.</p><button type="button" id="btnRecheckVpn59" class="btn-card btn-card-gold" style="width:100%;justify-content:center;cursor:pointer;">🔄 Wyłączyłem VPN – sprawdź ponownie</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById('btnRecheckVpn59').onclick = () => checkVpnStrict(true);
+  };
+
+  const checkVpnStrict = async (manual) => {
+    if (isExcluded()) { lockPending = false; return false; }
+    lockPending = true;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 1100);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      const d = r.ok ? await r.json() : null;
+      if (d && d.success !== false) {
+        const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+        const vpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+        if (vpn) {
+          sessionStorage.setItem('jaga_vpn_active', '1');
+          openVpnWall59();
+          if (d.ip && d.ip !== lastIp59) {
+            lastIp59 = d.ip;
+            window.recordVisitorActivity?.('🛡️ Próba wejścia z VPN (zablokowano: ' + '#home' + ') [SES:' + Date.now() + ']', '', true, false);
+            window.sendTelemetryPulse?.('Blokada VPN (' + '#home' + ')', 0, '🛡️ Zablokowano wejście na stronę (VPN/Proxy)');
+          }
+          return true;
+        }
+        lastIp59 = ''; sessionStorage.removeItem('jaga_vpn_active');
+        document.getElementById('jagaGlobalVpnOverlay')?.remove();
+        document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+        if (manual) alert('Połączenie zweryfikowane poprawnie!');
+      }
+      return false;
+    } catch (e) { clearTimeout(t); return false; }
+    finally { lockPending = false; }
+  };
+
+  const freezeIfNotAdmin = () => { if (!isExcluded()) lockPending = true; };
+  window.addEventListener('blur', freezeIfNotAdmin);
+  window.addEventListener('focus', () => checkVpnStrict(false));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) freezeIfNotAdmin(); else checkVpnStrict(false); });
+  ['pointerdown', 'click', 'submit', 'keydown'].forEach(ev => {
+    document.addEventListener(ev, (e) => {
+      if (e.target?.closest?.('#jagaGlobalVpnOverlay')) return;
+      if (sessionStorage.getItem('jaga_vpn_active') === '1' || lockPending) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (sessionStorage.getItem('jaga_vpn_active') === '1') openVpnWall59();
+        else checkVpnStrict(false);
+      }
+    }, true);
+  });
+})();
+
+// === BEZWARUNKOWY REJESTRATOR PELNYCH DANYCH VPN DO PELNEJ ANALITYKI (V60) ===
+(function(){
+  return;
+  window._jagaVpnForensicsV60 = true;
+
+  window.logVpnForensicsAlways = async function(d, pageHash) {
+    if (typeof sb === 'undefined' || !d || !d.ip) return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const cid = window.getJagaClientId?.() || '';
+    const conn = d.connection || {}, sec = d.security || {};
+    const isp = String(conn.isp || conn.org || '');
+    const asn = conn.asn ? ('AS' + conn.asn) : '';
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const lg = navigator.language || '';
+    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
+    const dev = {
+      type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer',
+      os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65),
+      screen: screen.width + 'x' + screen.height, lang: lg, tz: tz,
+      vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
+    };
+    const key = cid ? ('CID:' + cid) : ('IP:' + d.ip);
+    const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + ' | Strefa: ' + tz + ']';
+    try {
+      await Promise.resolve();
+    } catch (e) {}
+  };
+
+  const origFetch = window.fetch;
+  window.fetch = async function(res, init) {
+    const resp = await origFetch.apply(this, arguments);
+    try {
+      if (typeof res === 'string' && res.includes('ipwho.is') && resp.ok) {
+        const clone = resp.clone();
+        clone.json().then(d => {
+          if (!d || d.success === false) return;
+          const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+          const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+          if (isVpn) window.logVpnForensicsAlways(d, location.hash || '#home');
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    return resp;
+  };
+})();
+
+// === GWARANCJA ZAPISU STATYSTYK VPN W BAZIE (V61) ===
+(function(){
+  return;
+  window._jagaVpnSaveGuaranteeV61 = true;
+
+  window.logVpnForensicsAlways = async function(d, pageHash) {
+    if (typeof sb === 'undefined' || !d || !d.ip) return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const cid = window.getJagaClientId?.() || ('KL-' + Date.now().toString(36).toUpperCase());
+    const conn = d.connection || {}, sec = d.security || {};
+    const isp = String(conn.isp || conn.org || ''), asn = conn.asn ? ('AS' + conn.asn) : '';
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = navigator.language || '';
+    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
+    const key = 'IP:' + d.ip;
+    const savedName = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    const evtTxt = '🛡️ Próba wejścia z VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + ' | Strefa: ' + tz + '] [SES:' + Date.now() + ']';
+    const dev = {
+      type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer',
+      os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65),
+      screen: screen.width + 'x' + screen.height, lang: lg, tz: tz,
+      vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
+    };
+    try {
+      await Promise.resolve();
+      await Promise.resolve();
+    } catch (e) {}
+  };
+})();
+
+// === BEZPOSREDNI ZAPIS KAZDEJ PROBY VPN Z AWAIT DO SUPABASE (V62) ===
+(function(){
+  return;
+  window._jagaVpnDirectSaveV62 = true;
+  let lastSavedVpnKey = '';
+
+  const checkAndRecordVpnNow = async () => {
+    if (typeof sb === 'undefined') return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1400);
+    try {
+      const r = await fetch('https://ipwho.is', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.success === false || !d.ip) return;
+      const sec = d.security || {}, conn = d.connection || {}, isp = String(conn.isp || conn.org || '');
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = (navigator.language || '').toLowerCase();
+      const isVpn = !!(sec.vpn || sec.proxy || sec.tor || sec.hosting || (d.country && !/poland|polska/i.test(d.country) && (lg.startsWith('pl') || tz === 'Europe/Warsaw')) || /vpn|proxy|tor|hosting|datacenter|cloud|hetzner|ovh|digitalocean|amazon|google|microsoft|m247|nord|proton|surfshark|mullvad|expressvpn/i.test(isp));
+      if (!isVpn) { lastSavedVpnKey = ''; return; }
+      const tag = d.ip + '@' + '#home';
+      if (tag === lastSavedVpnKey) return;
+      lastSavedVpnKey = tag;
+      await window.logVpnForensicsAlways?.(d, location.hash || '#home');
+    } catch (e) { clearTimeout(tid); }
+  };
+
+  setTimeout(checkAndRecordVpnNow, 300);
+  window.addEventListener('hashchange', checkAndRecordVpnNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAndRecordVpnNow(); });
+  window.addEventListener('focus', checkAndRecordVpnNow);
+})();
+
+// === SCALANIE PROBY VPN POD WSPOLNY KLUCZ KLIENTA BEZ DUBLOWANIA (V63) ===
+(function(){
+  return;
+  window._jagaVpnMergeClientV63 = true;
+
+  window.logVpnForensicsAlways = async function(d, pageHash) {
+    if (typeof sb === 'undefined' || !d || !d.ip) return;
+    try { const { data } = await sb.auth.getSession(); if (data?.session) return; } catch (e) {}
+    const cid = window.getJagaClientId?.() || ('KL-' + Date.now().toString(36).toUpperCase());
+    const conn = d.connection || {}, sec = d.security || {};
+    const isp = String(conn.isp || conn.org || ''), asn = conn.asn ? ('AS' + conn.asn) : '';
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', lg = navigator.language || '';
+    const flags = [sec.vpn && 'VPN', sec.proxy && 'Proxy', sec.tor && 'Tor', sec.hosting && 'Datacenter'].filter(Boolean).join(', ') || 'Wykryto heurystycznie';
+    const savedName = (localStorage.getItem('jaga_saved_author_name') || '').trim();
+    const realIp = (localStorage.getItem('jaga_last_clean_ip') || '').trim();
+    const key = realIp ? ('IP:' + realIp) : (cid ? ('CID:' + cid) : ('IP:' + d.ip));
+    const evtTxt = '🛡️ VPN [' + d.ip + ' | ' + (d.country || '?') + ', ' + (d.city || '?') + ' | ' + (isp || 'ISP?') + ' | Flagi: ' + flags + '] [SES:' + Date.now() + ']';
+    const dev = {
+      type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Telefon' : 'Komputer',
+      os: navigator.platform || '', browser: navigator.userAgent.slice(0, 65),
+      screen: screen.width + 'x' + screen.height, lang: lg, tz: tz,
+      vpn_details: { ip: d.ip, city: d.city || '', region: d.region || '', country: d.country || '', postal: d.postal || '', isp, asn, flags, page: pageHash || '#home', at: new Date().toLocaleString('pl-PL') }
+    };
+    try {
+      await Promise.resolve();
+      await Promise.resolve();
+    } catch (e) {}
+  };
+
+  window.addEventListener('load', () => {
+    setTimeout(async () => {
+      try {
+        const g = await (window.getExtendedGeoInfo?.() || Promise.resolve({}));
+        if (g.ip && !g.is_vpn && /poland|polska/i.test(g.country || '')) localStorage.setItem('jaga_last_clean_ip', g.ip);
+      } catch (e) {}
+    }, 1500);
+  });
 })();
 
 // === UKRYWANIE W HISTORII BEZ KASOWANIA Z PELNEJ ANALITYKI + ZERO CACHE PO WYLACZENIU VPN (V64) ===
@@ -3963,6 +5277,33 @@ window.renameCollageGroup = function(fullColName) {
   setInterval(() => { if (document.visibilityState === 'visible') checkVersionNow(); }, 45000);
 })();
 
+// === PRZYWROCENIE WYGLADU PRZYCISKU I STRONY KOLAZY U ADMINA (V134) ===
+(function(){
+  if (window._jagaRestoreCollageViewV134) return; window._jagaRestoreCollageViewV134 = true;
+  const origMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof origMgr === 'function') origMgr();
+    const mgr = document.getElementById('admCustomAlbumsBox');
+    const photosTab = document.getElementById('admTab-photos');
+    if (!mgr || !photosTab) return;
+    const isOpen = !!window._admCollageFolderOpen;
+    Array.from(photosTab.children).forEach(el => {
+      if (el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid' || (el.tagName === 'H3' && /Moderacja zdjęć/i.test(el.textContent || ''))) return;
+      el.style.display = isOpen ? 'none' : '';
+    });
+    if (!isOpen) {
+      const cnt = (mgr.textContent.match(/Kolaże\s*\((\d+)\)/) || [0, '0'])[1];
+      mgr.style.cssText = 'margin:12px 0 20px;padding:0;background:transparent;border:none;';
+      mgr.innerHTML = '<button type="button" onclick="openCollageFolderView()" class="btn-card btn-card-outline" style="width:100%;justify-content:center;cursor:pointer;border-color:#38bdf8;color:#e0f2fe;">🧩 Zarządzaj Kolażami (' + cnt + ')</button>';
+    } else {
+      mgr.style.cssText = 'margin:10px 0 22px;padding:0;background:transparent;border:none;';
+      mgr.querySelector('button[onclick*="closeCollageFolderView"]')?.remove();
+    }
+  };
+  setTimeout(() => { if (typeof window.renderCustomAlbumsManager === 'function') window.renderCustomAlbumsManager(); }, 250);
+})();
+
+
 // === JEDYNY CZYSTY MODUL: USTAWIENIA (KOLAZE + ZDJECIA) + ANIMACJE + COFNIJ (V145) ===
 (function(){
   if (window._jagaUnifiedSettingsV145) return; window._jagaUnifiedSettingsV145 = true;
@@ -4152,6 +5493,38 @@ window.renameCollageGroup = function(fullColName) {
   };
 })();
 
+// === ZOLTA STRZALKA WSTECZ NA LAPTOPIE + CZYSTY PODGLAD BEZ SUWAKOW (V146-B) ===
+(function(){
+  // 1. Zolta strzalka (#btnBackTop) na laptopie cofa dokladnie o 1 poziom wstecz
+  document.addEventListener('click', (e) => {
+    const backBtn = e.target.closest?.('#btnBackTop');
+    if (!backBtn) return;
+    const admActive = document.getElementById('page-admin')?.classList.contains('active');
+    if (!admActive) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); try { history.replaceState({ page: 'admin', adminTab: 'photos', collageOpen: false }, '', '#admin-photos'); } catch (err) {} return; }
+    const curTab = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
+    if (curTab) { window.switchAdmTab?.('hub', false); return; }
+    window.showPage?.('home');
+  }, true);
+
+  // 2. Podpiecie podgladu karty rowniez pod okno potwierdzenia FB + ukrycie suwakow na podgladzie
+  new MutationObserver(() => {
+    document.querySelectorAll('.jaga-float-preview div, #jagaInstantBox > div:last-child div, #jagaMoveModal > div:last-child div, #jagaDelGroupModal > div:last-child div, #jagaFbConfirmModal > div:last-child div').forEach(el => {
+      if (el.style && el.style.overflowY === 'auto') { el.style.overflowY = 'hidden'; el.style.height = 'auto'; }
+    });
+    const fbM = document.getElementById('jagaFbConfirmModal');
+    if (fbM && fbM.dataset.hasPrev !== '1') {
+      const srcCard = document.querySelector('#admCustomAlbumsBox .admin-photo-card[data-col-full], #adminPhotoGrid .admin-photo-card');
+      if (srcCard) { fbM.dataset.hasPrev = '1'; }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
 // === RAMKA UPUBLICZNIJ FB (KOLAZE + ZDJECIA) PODNIESIONA WYZEJ Z PODGLADEM KARTY (V147) ===
 (function(){
   if (window._jagaFbConfirmUnifiedV147) return; window._jagaFbConfirmUnifiedV147 = true;
@@ -4223,6 +5596,50 @@ window.renameCollageGroup = function(fullColName) {
     });
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// === FIX LAPTOP: PRZENIES KOLAZ DO INNEGO FOLDERU (V148) ===
+window.moveCollageGroup = function(fullColName) {
+  const clean = String(fullColName || '').trim();
+  const items = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => String(p.album_name || '').trim() === clean);
+  if (!items.length) return alert('Nie znaleziono zdjęć tego kolażu.');
+  const parts = clean.split('/'), base = parts[0].trim(), sub = parts.slice(1).join('/').trim();
+  const baseFolders = [...new Set(['Ogólny', 'TEST', ...(typeof allPhotos !== 'undefined' ? allPhotos : []).map(p => String(p.album_name || '').split('/')[0].trim())].filter(Boolean))].sort();
+
+  document.getElementById('jagaMoveModal')?.remove();
+  const ov = document.createElement('div'); ov.id = 'jagaMoveModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 16px;gap:14px;overflow-y:auto;';
+  const btns = baseFolders.map(b => {
+    const isCur = b === base;
+    return '<button type="button" data-target="' + escHtml(b) + '" ' + (isCur ? 'disabled' : '') + ' style="width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:8px;background:' + (isCur ? '#2a2522' : '#141110') + ';border:1px solid ' + (isCur ? '#555' : '#38bdf8') + ';color:' + (isCur ? '#777' : '#F9F6F0') + ';font-size:13px;font-weight:700;cursor:' + (isCur ? 'default' : 'pointer') + ';">📁 ' + escHtml(b) + (isCur ? ' (obecny)' : '') + '</button>';
+  }).join('');
+  ov.innerHTML =
+    '<div style="background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:18px;width:100%;max-width:400px;color:#F9F6F0;flex-shrink:0;">' +
+      '<h4 style="color:#38bdf8;margin:0 0 10px 0;">🧩 Przenieś kolaż "' + escHtml(sub) + '" do folderu:</h4>' +
+      '<div style="max-height:32vh;overflow-y:auto;margin-bottom:10px;">' + btns + '</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
+        '<input type="text" id="jagaColMoveNewFolder" placeholder="Lub wpisz nowy folder..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #C59B48;background:#141110;color:#fff;font-size:13px;">' +
+        '<button type="button" id="jagaColMoveNewBtn" style="padding:9px 14px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;cursor:pointer;">OK</button>' +
+      '</div>' +
+      '<button type="button" id="jagaMoveCancelBtn" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  const closeAndReturn = () => { ov.remove(); window._reopenSettingsAfterAction?.(); };
+  const applyMove = async (newBase) => {
+    const cleanBase = String(newBase || '').replace(/\//g, '-').trim();
+    if (!cleanBase || cleanBase === base) { closeAndReturn(); return; }
+    ov.remove();
+    const nextFull = cleanBase + ' / ' + sub;
+    for (const p of items) await sb.from('photos').update({ album_name: nextFull }).eq('id', p.id);
+    if (typeof loadPhotos === 'function') await loadPhotos(cleanBase);
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+  };
+  ov.querySelectorAll('button[data-target]').forEach(b => { if (!b.disabled) b.onclick = () => applyMove(b.getAttribute('data-target')); });
+  document.getElementById('jagaColMoveNewBtn').onclick = () => applyMove(document.getElementById('jagaColMoveNewFolder').value);
+  document.getElementById('jagaMoveCancelBtn').onclick = closeAndReturn;
+  ov.onclick = (e) => { if (e.target === ov) closeAndReturn(); };
+};
 
 // === BEZPOSREDNIA OBSLUGA PRZENIES KOLAZ DO INNEGO FOLDERU (V149) ===
 (function(){
@@ -4385,84 +5802,252 @@ window._renderCollageStudioPanels = function(flipDir) {
 
 
 
-// === JEDEN CZYSTY KONTROLER: ZDJECIA, FOLDERY I KOLAZE U ADMINA (V170-A) ===
+// === PRZEBUDOWA ZAKLADKI ZDJECIA I ALBUMY (KWADRATOWE ZAKLADKI + OGOLNY + ZWIJANE FOLDERY - V162-A) ===
 (function(){
-  if (window._jagaCleanPhotosHubV170) return; window._jagaCleanPhotosHubV170 = true;
+  if (window._jagaPhotosFullRebuildV162) return; window._jagaPhotosFullRebuildV162 = true;
   window._admPhotosMainMode = 'closed';
   window._admExpandedFolders = new Set();
+  window._admSingleUploadOpen = false;
 
-  window.renderCustomAlbumsManager = function() { window.renderPhotosAndCollagesHub?.(); };
+  // Ostrzezenie przy usuwaniu zdjecia w folderze OGOLNY
+  const origDelPhoto = window.deletePhoto;
+  window.deletePhoto = async function(id, path) {
+    const ph = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.id) === Number(id));
+    const alb = String(ph?.album_name || 'Ogólny').trim();
+    const isInSub = alb !== 'Ogólny';
+    const extraWarn = isInSub
+      ? ('\n\n⚠️ UWAGA: To zdjęcie należy również do: "' + alb + '"!\nUsunięcie go w folderze OGÓLNY spowoduje TRWAŁE usunięcie go także z kolażu oraz z folderu osobistego!')
+      : '\n\n⚠️ UWAGA: Zdjęcie zostanie trwale usunięte z bazy oraz z każdego miejsca na stronie!';
+    if (!confirm('Czy na pewno usunąć zdjęcie Nr ' + (ph?.photo_number || id) + '?' + extraWarn)) return;
+    window._skipNextConfirm = true;
+    const origConf = window.confirm;
+    window.confirm = () => true;
+    try { if (typeof origDelPhoto === 'function') await origDelPhoto(id, path); }
+    finally { window.confirm = origConf; window._skipNextConfirm = false; }
+  };
 
-  window.renderPhotosAndCollagesHub = function() {
-    const photosTab = document.getElementById('admTab-photos');
-    if (!photosTab) return;
-    const list = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
-    const mode = window._admPhotosMainMode || 'closed';
-    const isCol = (mode === 'collages'), isPhotosOpen = (mode === 'photos');
-
-    Array.from(photosTab.children).forEach(el => {
-      if (!['jagaTwoFoldersShell', 'admCustomAlbumsBox', 'adminPhotoGrid', 'jagaCustomFoldersMount'].includes(el.id)) el.style.display = 'none';
-    });
-
-    let shell = document.getElementById('jagaTwoFoldersShell');
-    if (!shell) { shell = document.createElement('div'); shell.id = 'jagaTwoFoldersShell'; photosTab.insertBefore(shell, photosTab.firstChild); }
-
-    const colGroups = new Map();
-    list.forEach(p => { const a = String(p.album_name || '').trim(); if (a.includes(' / ')) { if (!colGroups.has(a)) colGroups.set(a, []); colGroups.get(a).push(p); } });
-
-    const sqTab = (act, id, lbl) => '<button type="button" id="' + id + '" style="flex:1;padding:12px 14px;border-radius:0px;border:1.5px solid #C59B48;background:' + (act ? '#C59B48' : '#1e1916') + ';color:' + (act ? '#141110' : '#F9F6F0') + ';font-size:14px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
-    shell.innerHTML =
-      '<div style="display:flex;gap:10px;margin-bottom:14px;">' +
-        sqTab(isPhotosOpen, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
-        sqTab(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colGroups.size + ')') +
-      '</div>';
-
-    document.getElementById('btnTabAdmPhotos').onclick = () => { window._admPhotosMainMode = isPhotosOpen ? 'closed' : 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub(); };
-    document.getElementById('btnTabAdmCollages').onclick = () => { window._admPhotosMainMode = isCol ? 'closed' : 'collages'; window._admCollageFolderOpen = !isCol; window.renderPhotosAndCollagesHub(); };
-    window._renderHubSectionBody?.(photosTab, list, colGroups, isCol, isPhotosOpen);
+  window.uploadDirectToFolder = function(folderName, isDirectory) {
+    const sel = document.getElementById('admAlbumSelect');
+    const inp = document.getElementById('admNewAlbumInput');
+    if (inp) inp.value = folderName;
+    if (sel) {
+      if (!Array.from(sel.options).some(o => o.value === folderName)) sel.add(new Option(folderName, folderName));
+      sel.value = folderName;
+    }
+    if (isDirectory) document.getElementById('folderPhotoInput')?.click();
+    else document.getElementById('admPhotoFile')?.click();
   };
 })();
 
-// === RYSOWANIE KART KOLAZY, FOLDEROW I ZDJEC (V170-B) ===
-window._renderHubSectionBody = function(photosTab, list, colGroups, isCol, isPhotosOpen) {
+// === WGRYWANIE ZDJEC Z KATALOGU BEZPOSREDNIO DO BIEZACEGO FOLDERU + UKLAD ZEWNETRZNY (V164-A) ===
+window._jagaActiveUploadTargetFolder = 'Ogólny';
+
+window.triggerDirectPhotosFromDir = function(targetFolder) {
+  window._jagaActiveUploadTargetFolder = targetFolder || 'Ogólny';
+  let inp = document.getElementById('jagaDirectDirFilesInp');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.id = 'jagaDirectDirFilesInp';
+    inp.type = 'file';
+    inp.setAttribute('webkitdirectory', '');
+    inp.setAttribute('directory', '');
+    inp.multiple = true;
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.onchange = async () => {
+      const files = Array.from(inp.files || []).filter(f => f.type && f.type.startsWith('image/'));
+      inp.value = '';
+      if (!files.length) return;
+      const dest = window._jagaActiveUploadTargetFolder || 'Ogólny';
+      const maxNum = (typeof allPhotos !== 'undefined' ? allPhotos : []).reduce((m, p) => Math.max(m, Number(p.photo_number || 0)), 0);
+      let nextNum = maxNum + 1;
+      for (const file of files) {
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const path = 'photos/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+        const { error: upErr } = await sb.storage.from('album-photos').upload(path, file);
+        if (!upErr) {
+          const pubUrl = sb.storage.from('album-photos').getPublicUrl(path).data?.publicUrl || '';
+          await sb.from('photos').insert({ photo_number: nextNum++, album_name: dest, image_url: pubUrl, storage_path: path, description: '', likes: 0 });
+        }
+      }
+      if (typeof loadPhotos === 'function') await loadPhotos(dest);
+      window.renderPhotosAndCollagesHub?.();
+      alert('✅ Dodano ' + files.length + ' zdjęć bezpośrednio do folderu "' + dest + '".');
+    };
+  }
+  inp.click();
+};
+
+// === RENDERER: OGOLNY NA ZEWNETRZNEJ LISCIE NAD FOLDERAMI + PRZYCISKI WEWNATRZ (V164-B) ===
+window.renderPhotosAndCollagesHub = function() {
+  const photosTab = document.getElementById('admTab-photos');
+  if (!photosTab) return;
+  const list = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+  const mode = window._admPhotosMainMode || 'closed';
+  const isCol = (mode === 'collages'), isPhotosOpen = (mode === 'photos');
+
+  const uploadBox = Array.from(photosTab.children).find(el => el.querySelector?.('#admPhotoFile'));
+  Array.from(photosTab.children).forEach(el => {
+    if (el.id === 'jagaTwoFoldersShell' || el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid' || el.id === 'jagaCustomFoldersMount') return;
+    if (uploadBox && el === uploadBox) { el.style.display = (isPhotosOpen && window._admSingleUploadOpen) ? 'block' : 'none'; return; }
+    el.style.display = 'none';
+  });
+
+  let shell = document.getElementById('jagaTwoFoldersShell');
+  if (!shell) { shell = document.createElement('div'); shell.id = 'jagaTwoFoldersShell'; photosTab.insertBefore(shell, photosTab.firstChild); }
+
+  const colCount = new Set(list.map(p => String(p.album_name || '').trim()).filter(a => a.includes(' / '))).size;
+  const sqTab = (act, id, lbl) => '<button type="button" id="' + id + '" style="flex:1;padding:12px 14px;border-radius:0px;border:1.5px solid #C59B48;background:' + (act ? '#C59B48' : '#1e1916') + ';color:' + (act ? '#141110' : '#F9F6F0') + ';font-size:14px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
+
+  shell.innerHTML =
+    '<div style="display:flex;gap:10px;margin-bottom:14px;">' +
+      sqTab(isPhotosOpen, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
+      sqTab(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colCount + ')') +
+    '</div>' +
+    (isPhotosOpen ? '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' : '');
+
+  document.getElementById('btnTabAdmPhotos').onclick = () => { window._admPhotosMainMode = isPhotosOpen ? 'closed' : 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub(); };
+  document.getElementById('btnTabAdmCollages').onclick = () => { window._admPhotosMainMode = isCol ? 'closed' : 'collages'; window._admCollageFolderOpen = !isCol; window.renderPhotosAndCollagesHub(); };
+  document.getElementById('btnActAddFolder')?.addEventListener('click', () => window.openJagaInstantInput('Nazwa nowego folderu:', '', false, (n) => {
+    const c = String(n || '').replace(/\//g, '-').trim(); if (!c || c === 'Ogólny') return;
+    window._admExpandedFolders.add(c); window._extraManualFolders = [...new Set([...(window._extraManualFolders || []), c])];
+    window.renderPhotosAndCollagesHub();
+  }));
+
   const mgr = document.getElementById('admCustomAlbumsBox'), grid = document.getElementById('adminPhotoGrid');
   let fMount = document.getElementById('jagaCustomFoldersMount');
   if (!fMount) { fMount = document.createElement('div'); fMount.id = 'jagaCustomFoldersMount'; photosTab.appendChild(fMount); }
   if (grid) grid.style.display = 'none';
-  const fBtn = (oc, bg, col, brd, lbl) => '<button type="button" onclick="' + oc + '" style="padding:9px 10px;border-radius:0px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:12px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
 
-  if (isCol) {
-    fMount.style.display = 'none';
-    if (!mgr) { const d = document.createElement('div'); d.id = 'admCustomAlbumsBox'; photosTab.appendChild(d); }
-    const box = document.getElementById('admCustomAlbumsBox');
-    box.style.cssText = 'display:block;margin:0;padding:0;background:transparent;border:none;';
-    const cols = Array.from(colGroups.entries()).sort((a, b) => a[0].localeCompare(b[0], 'pl'));
-    box.innerHTML = cols.length ? '<div class="admin-photo-grid">' + cols.map(([full, items]) => {
-      const parts = full.split(' / '), base = parts[0].trim(), sub = (parts[1] || '').trim(), safe = full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const thumbs = items.slice(0, 3).map(x => '<img src="' + x.image_url + '" style="width:100%;height:140px;object-fit:cover;border-radius:6px;">').join('');
-      const hasFb = items.some(x => x.fb_post_id && String(x.fb_post_id).trim()), desc = (items.find(x => x.description && x.description.trim())?.description || '').trim();
-      return '<div class="admin-photo-card" data-col-full="' + escHtml(full) + '" style="display:flex;flex-direction:column;justify-content:space-between;border-color:#38bdf8;"><div style="display:grid;grid-template-columns:repeat(' + Math.min(3, items.length) + ',1fr);gap:4px;margin-bottom:6px;">' + thumbs + '</div><div style="height:54px;overflow-y:auto;font-size:0.84rem;"><strong style="color:#38bdf8;">🧩 ' + escHtml(sub) + '</strong> (' + escHtml(base) + ' • ' + items.length + '/3)</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (desc ? escHtml(desc) : '<em>Brak legendy</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openCollageSettingsMenu(this,\'' + safe + '\',' + items[0].id + ',' + (hasFb ? 'true' : 'false') + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>';
-    }).join('') + '</div>' : '<p style="color:#8a827a;padding:12px;">Brak utworzonych kolaży.</p>';
-    return;
-  }
-
+  if (isCol) { fMount.style.display = 'none'; if (mgr) { mgr.style.display = 'block'; window.renderCustomAlbumsManager?.(); } return; }
   if (mgr) mgr.style.display = 'none';
   if (!isPhotosOpen) { fMount.style.display = 'none'; return; }
 
   fMount.style.display = 'block';
   const customFolders = [...new Set(['TEST', ...(window._extraManualFolders || []), ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))].sort((a, b) => a.localeCompare(b, 'pl'));
   const allFolders = ['Ogólny', ...customFolders];
-  fMount.innerHTML = '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' +
-    allFolders.map(f => {
-      const isSys = f === 'Ogólny', open = window._admExpandedFolders.has(f);
-      const fPhotos = isSys ? list : list.filter(p => String(p.album_name || '').split(' / ')[0].trim() === f);
-      const safe = f.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const twoBtns = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">' + fBtn('document.getElementById(\'admPhotoFile\')?.click()', '#C59B48', '#141110', 'none', '📷 Dodaj zdjęcie') + fBtn('document.getElementById(\'folderPhotoInput\')?.click()', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📁 Dodaj zdjęcia') + '</div>';
-      const extraBtns = isSys ? '' : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">' + fBtn('renameCustomAlbum(\'' + safe + '\')', '#241F1C', '#facc15', '1px solid #C59B48', '✏️ Zmień nazwę folderu') + fBtn('openDeleteGroupDialog(\'' + safe + '\',false)', '#991b1b', '#fff', '1px solid #ef4444', '🗑️ Usuń folder') + '</div>';
-      const cards = open ? (fPhotos.length ? '<div class="admin-photo-grid" style="margin-top:12px;">' + fPhotos.map(p => '<div class="admin-photo-card" data-photo-id="' + p.id + '" style="display:flex;flex-direction:column;justify-content:space-between;"><img src="' + p.image_url + '" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:6px;"><div style="height:54px;overflow-y:auto;font-size:0.83rem;"><strong>Nr ' + p.photo_number + '</strong> (' + escHtml(String(p.album_name || 'Ogólny').split(' / ')[0]) + ') • ♥ ' + (p.likes || 0) + '</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (p.description ? escHtml(p.description) : '<em>Brak opisu</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openPhotoSettingsMenu(this,' + p.id + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>').join('') + '</div>' : '<p style="color:#8a827a;font-size:13px;margin:10px 0 0;">Folder jest pusty.</p>') : '';
-      return '<div style="background:#141110;border:1.5px solid ' + (isSys ? '#C59B48' : (open ? '#facc15' : 'rgba(197,155,72,0.4)')) + ';margin-bottom:10px;padding:12px;"><div onclick="window._toggleAdmFolder(\'' + safe + '\')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;"><strong style="color:' + (isSys ? '#facc15' : (open ? '#facc15' : '#F9F6F0')) + ';font-size:14px;">' + (isSys ? '🏠' : (open ? '📂' : '📁')) + ' ' + escHtml(f) + ' (' + fPhotos.length + ')' + (isSys ? ' — systemowy' : '') + '</strong><span style="color:#C59B48;font-size:12px;font-weight:800;">' + (open ? '▲ Zwiń' : '▼ Rozwiń') + '</span></div>' + (open ? (twoBtns + extraBtns + cards) : '') + '</div>';
-    }).join('');
-  document.getElementById('btnActAddFolder').onclick = () => window.openJagaInstantInput('Nazwa nowego folderu:', '', false, (n) => { const c = String(n || '').replace(/\//g, '-').trim(); if (!c || c === 'Ogólny') return; window._admExpandedFolders.add(c); window._extraManualFolders = [...new Set([...(window._extraManualFolders || []), c])]; window.renderPhotosAndCollagesHub(); });
+  const fBtn = (oc, bg, col, brd, lbl) => '<button type="button" onclick="' + oc + '" style="padding:9px 10px;border-radius:0px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:12px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
+
+  fMount.innerHTML = allFolders.map(f => {
+    const isSys = f === 'Ogólny', open = window._admExpandedFolders.has(f);
+    const fPhotos = isSys ? list : list.filter(p => String(p.album_name || '').split(' / ')[0].trim() === f);
+    const safe = f.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const twoBtns = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">' +
+      fBtn('uploadDirectToFolder(\'' + safe + '\',false)', '#C59B48', '#141110', 'none', '📷 Dodaj zdjęcie') +
+      fBtn('triggerDirectPhotosFromDir(\'' + safe + '\')', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📁 Dodaj zdjęcia') +
+    '</div>';
+    const extraFolderBtns = isSys ? '' : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">' +
+      fBtn('renameCustomAlbum(\'' + safe + '\')', '#241F1C', '#facc15', '1px solid #C59B48', '✏️ Zmień nazwę folderu') +
+      fBtn('openDeleteGroupDialog(\'' + safe + '\',false)', '#991b1b', '#fff', '1px solid #ef4444', '🗑️ Usuń folder') +
+    '</div>';
+    const cards = open ? (fPhotos.length ? '<div class="admin-photo-grid" style="margin-top:12px;">' + fPhotos.map(p => {
+      const sub = String(p.album_name || '').includes(' / ') ? (' • 🧩 ' + escHtml(String(p.album_name).split(' / ')[1])) : '';
+      return '<div class="admin-photo-card" data-photo-id="' + p.id + '" style="display:flex;flex-direction:column;justify-content:space-between;"><img src="' + p.image_url + '" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:6px;"><div style="height:54px;overflow-y:auto;font-size:0.83rem;"><strong>Nr ' + p.photo_number + '</strong> (' + escHtml(String(p.album_name || 'Ogólny').split(' / ')[0]) + sub + ') • ♥ ' + (p.likes || 0) + '</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (p.description ? escHtml(p.description) : '<em>Brak opisu</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openPhotoSettingsMenu(this,' + p.id + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>';
+    }).join('') + '</div>' : '<p style="color:#8a827a;font-size:13px;margin:10px 0 0;">Folder jest pusty.</p>') : '';
+
+    return '<div style="background:#141110;border:1.5px solid ' + (isSys ? '#C59B48' : (open ? '#facc15' : 'rgba(197,155,72,0.4)')) + ';margin-bottom:10px;padding:12px;">' +
+      '<div onclick="window._toggleAdmFolder(\'' + safe + '\')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;">' +
+        '<strong style="color:' + (isSys ? '#facc15' : (open ? '#facc15' : '#F9F6F0')) + ';font-size:14px;">' + (isSys ? '🏠' : (open ? '📂' : '📁')) + ' ' + escHtml(f) + ' (' + fPhotos.length + ')' + (isSys ? ' — systemowy' : '') + '</strong>' +
+        '<span style="color:#C59B48;font-size:12px;font-weight:800;">' + (open ? '▲ Zwiń' : '▼ Rozwiń') + '</span>' +
+      '</div>' + (open ? (twoBtns + extraFolderBtns + cards) : '') +
+    '</div>';
+  }).join('');
 };
+
 window._toggleAdmFolder = function(f) { if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f); else window._admExpandedFolders.add(f); window.renderPhotosAndCollagesHub(); };
-const _prevSw170 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw170?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
+const _prevSw164 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw164?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
+const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') window.loadPhotos = async function(k) { await _prevLd164(k); if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.(); };
+
+// === USUNIECIE PRZYCISKU PANEL ADMINA Z PODSTRON + PELNY RESET PRZY KLIKNIECIU ADMIN (V165) ===
+(function(){
+  if (window._jagaCleanAdminEntryV165) return; window._jagaCleanAdminEntryV165 = true;
+
+  const hideSubBackHubBtns = () => {
+    document.querySelectorAll('#admBackHubBtn, button[onclick*="switchAdmTab(\'hub\')"]').forEach(b => { b.style.display = 'none'; });
+  };
+  new MutationObserver(hideSubBackHubBtns).observe(document.body, { childList: true, subtree: true });
+  hideSubBackHubBtns();
+
+  document.addEventListener('click', (e) => {
+    const navAdm = e.target.closest?.('#nav-admin');
+    if (!navAdm) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    // 1. Zamkniecie wszystkich otwartych okien i wyczyszczenie stanow zakladek
+    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
+    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = '';
+
+    window._admPhotosMainMode = 'closed';
+    window._admCollageFolderOpen = false;
+    window._admSingleUploadOpen = false;
+    window._admExpandedFolders?.clear?.();
+    window._currentAdmSubTab = 'hub';
+
+    // 2. Wyczyszczenie stosu historii wstecz do czystego stanu: #home -> #admin
+    try {
+      history.replaceState({ page: 'home' }, '', '#home');
+      history.pushState({ page: 'admin', adminTab: 'hub', collageOpen: false }, '', '#admin');
+    } catch (err) {}
+
+    // 3. Przejscie na glowny ekran Panelu Admina
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
+    window.syncActiveNavLink?.('admin');
+    window.syncTopBackButton?.('admin');
+    window.switchAdmTab?.('hub', true);
+    hideSubBackHubBtns();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, true);
+})();
+
+// === ZOLTA STRZALKA JAK COFNIJ + UKRYWANIE PRZY GORNYM MENU + RESET PO ZAKLADKACH (V166) ===
+(function(){
+  if (window._jagaUnifiedArrowAndNavV166) return; window._jagaUnifiedArrowAndNavV166 = true;
+
+  const syncYellowArrowVisibility = () => {
+    const arrow = document.getElementById('btnBackTop');
+    if (!arrow) return;
+    const admActive = !!document.getElementById('page-admin')?.classList.contains('active');
+    const navBar = document.querySelector('header nav, .nav-links, #mainNav');
+    const isMenuRevealed = !!document.body.classList.contains('nav-open') || (navBar && navBar.classList.contains('open'));
+    arrow.style.display = (admActive && !isMenuRevealed) ? 'inline-flex' : 'none';
+  };
+
+  new MutationObserver(syncYellowArrowVisibility).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+  setInterval(syncYellowArrowVisibility, 300);
+
+  // Krokowe cofanie zolta strzalka (identyczne jak Cofnij na telefonie)
+  document.addEventListener('click', (e) => {
+    const arrow = e.target.closest?.('#btnBackTop');
+    if (!arrow || !document.getElementById('page-admin')?.classList.contains('active')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+
+    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._admExpandedFolders && window._admExpandedFolders.size > 0) { const lastF = Array.from(window._admExpandedFolders).pop(); window._admExpandedFolders.delete(lastF); window.renderPhotosAndCollagesHub?.(); return; }
+    if (window._admPhotosMainMode && window._admPhotosMainMode !== 'closed') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); return; }
+    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); return; }
+    const curSub = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
+    if (curSub) { window.switchAdmTab?.('hub', false); syncYellowArrowVisibility(); return; }
+    window.showPage?.('home');
+    syncYellowArrowVisibility();
+  }, true);
+
+  // Klikniecie dowolnej pozycji z gornego menu (Wizytowka ... Admin) kasuje pamiec cofania strzalki
+  document.addEventListener('click', (e) => {
+    const topLink = e.target.closest?.('nav a, .nav-links a, header a[id^="nav-"]');
+    if (!topLink) return;
+    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
+    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+    window._admPhotosMainMode = 'closed';
+    window._admCollageFolderOpen = false;
+    window._admSingleUploadOpen = false;
+    window._admExpandedFolders?.clear?.();
+    window._currentAdmSubTab = 'hub';
+    const targetHash = topLink.getAttribute('href') || '#home';
+    try { history.replaceState({ page: targetHash.replace('#', '') || 'home' }, '', targetHash); } catch (err) {}
+    setTimeout(syncYellowArrowVisibility, 50);
+  }, true);
+})();
