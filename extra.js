@@ -4385,220 +4385,46 @@ window._renderCollageStudioPanels = function(flipDir) {
 
 
 
-// === PRZEBUDOWA ZAKLADKI ZDJECIA I ALBUMY (KWADRATOWE ZAKLADKI + OGOLNY + ZWIJANE FOLDERY - V162-A) ===
+// === JEDEN CZYSTY KONTROLER: ZDJECIA, FOLDERY I KOLAZE U ADMINA (V170-A) ===
 (function(){
-  if (window._jagaPhotosFullRebuildV162) return; window._jagaPhotosFullRebuildV162 = true;
+  if (window._jagaCleanPhotosHubV170) return; window._jagaCleanPhotosHubV170 = true;
   window._admPhotosMainMode = 'closed';
   window._admExpandedFolders = new Set();
-  window._admSingleUploadOpen = false;
 
-  // Ostrzezenie przy usuwaniu zdjecia w folderze OGOLNY
-  const origDelPhoto = window.deletePhoto;
-  window.deletePhoto = async function(id, path) {
-    const ph = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.id) === Number(id));
-    const alb = String(ph?.album_name || 'Ogólny').trim();
-    const isInSub = alb !== 'Ogólny';
-    const extraWarn = isInSub
-      ? ('\n\n⚠️ UWAGA: To zdjęcie należy również do: "' + alb + '"!\nUsunięcie go w folderze OGÓLNY spowoduje TRWAŁE usunięcie go także z kolażu oraz z folderu osobistego!')
-      : '\n\n⚠️ UWAGA: Zdjęcie zostanie trwale usunięte z bazy oraz z każdego miejsca na stronie!';
-    if (!confirm('Czy na pewno usunąć zdjęcie Nr ' + (ph?.photo_number || id) + '?' + extraWarn)) return;
-    window._skipNextConfirm = true;
-    const origConf = window.confirm;
-    window.confirm = () => true;
-    try { if (typeof origDelPhoto === 'function') await origDelPhoto(id, path); }
-    finally { window.confirm = origConf; window._skipNextConfirm = false; }
-  };
+  window.renderCustomAlbumsManager = function() { window.renderPhotosAndCollagesHub?.(); };
 
-  window.uploadDirectToFolder = function(folderName, isDirectory) {
-    const sel = document.getElementById('admAlbumSelect');
-    const inp = document.getElementById('admNewAlbumInput');
-    if (inp) inp.value = folderName;
-    if (sel) {
-      if (!Array.from(sel.options).some(o => o.value === folderName)) sel.add(new Option(folderName, folderName));
-      sel.value = folderName;
-    }
-    if (isDirectory) document.getElementById('folderPhotoInput')?.click();
-    else document.getElementById('admPhotoFile')?.click();
+  window.renderPhotosAndCollagesHub = function() {
+    const photosTab = document.getElementById('admTab-photos');
+    if (!photosTab) return;
+    const list = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    const mode = window._admPhotosMainMode || 'closed';
+    const isCol = (mode === 'collages'), isPhotosOpen = (mode === 'photos');
+
+    Array.from(photosTab.children).forEach(el => {
+      if (!['jagaTwoFoldersShell', 'admCustomAlbumsBox', 'adminPhotoGrid', 'jagaCustomFoldersMount'].includes(el.id)) el.style.display = 'none';
+    });
+
+    let shell = document.getElementById('jagaTwoFoldersShell');
+    if (!shell) { shell = document.createElement('div'); shell.id = 'jagaTwoFoldersShell'; photosTab.insertBefore(shell, photosTab.firstChild); }
+
+    const colGroups = new Map();
+    list.forEach(p => { const a = String(p.album_name || '').trim(); if (a.includes(' / ')) { if (!colGroups.has(a)) colGroups.set(a, []); colGroups.get(a).push(p); } });
+
+    const sqTab = (act, id, lbl) => '<button type="button" id="' + id + '" style="flex:1;padding:12px 14px;border-radius:0px;border:1.5px solid #C59B48;background:' + (act ? '#C59B48' : '#1e1916') + ';color:' + (act ? '#141110' : '#F9F6F0') + ';font-size:14px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
+    shell.innerHTML =
+      '<div style="display:flex;gap:10px;margin-bottom:14px;">' +
+        sqTab(isPhotosOpen, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
+        sqTab(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colGroups.size + ')') +
+      '</div>';
+
+    document.getElementById('btnTabAdmPhotos').onclick = () => { window._admPhotosMainMode = isPhotosOpen ? 'closed' : 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub(); };
+    document.getElementById('btnTabAdmCollages').onclick = () => { window._admPhotosMainMode = isCol ? 'closed' : 'collages'; window._admCollageFolderOpen = !isCol; window.renderPhotosAndCollagesHub(); };
+    window._renderHubSectionBody?.(photosTab, list, colGroups, isCol, isPhotosOpen);
   };
 })();
 
-// === WGRYWANIE ZDJEC Z KATALOGU BEZPOSREDNIO DO BIEZACEGO FOLDERU + UKLAD ZEWNETRZNY (V164-A) ===
-window._jagaActiveUploadTargetFolder = 'Ogólny';
-
-window.triggerDirectPhotosFromDir = function(targetFolder) {
-  window._jagaActiveUploadTargetFolder = targetFolder || 'Ogólny';
-  let inp = document.getElementById('jagaDirectDirFilesInp');
-  if (!inp) {
-    inp = document.createElement('input');
-    inp.id = 'jagaDirectDirFilesInp';
-    inp.type = 'file';
-    inp.setAttribute('webkitdirectory', '');
-    inp.setAttribute('directory', '');
-    inp.multiple = true;
-    inp.style.display = 'none';
-    document.body.appendChild(inp);
-    inp.onchange = async () => {
-      const files = Array.from(inp.files || []).filter(f => f.type && f.type.startsWith('image/'));
-      inp.value = '';
-      if (!files.length) return;
-      const dest = window._jagaActiveUploadTargetFolder || 'Ogólny';
-      const maxNum = (typeof allPhotos !== 'undefined' ? allPhotos : []).reduce((m, p) => Math.max(m, Number(p.photo_number || 0)), 0);
-      let nextNum = maxNum + 1;
-      for (const file of files) {
-        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-        const path = 'photos/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
-        const { error: upErr } = await sb.storage.from('album-photos').upload(path, file);
-        if (!upErr) {
-          const pubUrl = sb.storage.from('album-photos').getPublicUrl(path).data?.publicUrl || '';
-          await sb.from('photos').insert({ photo_number: nextNum++, album_name: dest, image_url: pubUrl, storage_path: path, description: '', likes: 0 });
-        }
-      }
-      if (typeof loadPhotos === 'function') await loadPhotos(dest);
-      window.renderPhotosAndCollagesHub?.();
-      alert('✅ Dodano ' + files.length + ' zdjęć bezpośrednio do folderu "' + dest + '".');
-    };
-  }
-  inp.click();
-};
-
-// === USUNIECIE PRZYCISKU PANEL ADMINA Z PODSTRON + PELNY RESET PRZY KLIKNIECIU ADMIN (V165) ===
-(function(){
-  if (window._jagaCleanAdminEntryV165) return; window._jagaCleanAdminEntryV165 = true;
-
-  const hideSubBackHubBtns = () => {
-    document.querySelectorAll('#admBackHubBtn, button[onclick*="switchAdmTab(\'hub\')"]').forEach(b => { b.style.display = 'none'; });
-  };
-  new MutationObserver(hideSubBackHubBtns).observe(document.body, { childList: true, subtree: true });
-  hideSubBackHubBtns();
-
-  document.addEventListener('click', (e) => {
-    const navAdm = e.target.closest?.('#nav-admin');
-    if (!navAdm) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    // 1. Zamkniecie wszystkich otwartych okien i wyczyszczenie stanow zakladek
-    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
-    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-    document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = '';
-
-    window._admPhotosMainMode = 'closed';
-    window._admCollageFolderOpen = false;
-    window._admSingleUploadOpen = false;
-    window._admExpandedFolders?.clear?.();
-    window._currentAdmSubTab = 'hub';
-
-    // 2. Wyczyszczenie stosu historii wstecz do czystego stanu: #home -> #admin
-    try {
-      history.replaceState({ page: 'home' }, '', '#home');
-      history.pushState({ page: 'admin', adminTab: 'hub', collageOpen: false }, '', '#admin');
-    } catch (err) {}
-
-    // 3. Przejscie na glowny ekran Panelu Admina
-    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
-    window.syncActiveNavLink?.('admin');
-    window.syncTopBackButton?.('admin');
-    window.switchAdmTab?.('hub', true);
-    hideSubBackHubBtns();
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, true);
-})();
-
-// === ZOLTA STRZALKA JAK COFNIJ + UKRYWANIE PRZY GORNYM MENU + RESET PO ZAKLADKACH (V166) ===
-(function(){
-  if (window._jagaUnifiedArrowAndNavV166) return; window._jagaUnifiedArrowAndNavV166 = true;
-
-  const syncYellowArrowVisibility = () => {
-    const arrow = document.getElementById('btnBackTop');
-    if (!arrow) return;
-    const admActive = !!document.getElementById('page-admin')?.classList.contains('active');
-    const navBar = document.querySelector('header nav, .nav-links, #mainNav');
-    const isMenuRevealed = !!document.body.classList.contains('nav-open') || (navBar && navBar.classList.contains('open'));
-    arrow.style.display = (admActive && !isMenuRevealed) ? 'inline-flex' : 'none';
-  };
-
-  new MutationObserver(syncYellowArrowVisibility).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
-  setInterval(syncYellowArrowVisibility, 300);
-
-  // Krokowe cofanie zolta strzalka (identyczne jak Cofnij na telefonie)
-  document.addEventListener('click', (e) => {
-    const arrow = e.target.closest?.('#btnBackTop');
-    if (!arrow || !document.getElementById('page-admin')?.classList.contains('active')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-
-    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
-    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
-    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
-    if (window._admExpandedFolders && window._admExpandedFolders.size > 0) { const lastF = Array.from(window._admExpandedFolders).pop(); window._admExpandedFolders.delete(lastF); window.renderPhotosAndCollagesHub?.(); return; }
-    if (window._admPhotosMainMode && window._admPhotosMainMode !== 'closed') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); return; }
-    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); return; }
-    const curSub = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
-    if (curSub) { window.switchAdmTab?.('hub', false); syncYellowArrowVisibility(); return; }
-    window.showPage?.('home');
-    syncYellowArrowVisibility();
-  }, true);
-
-  // Klikniecie dowolnej pozycji z gornego menu (Wizytowka ... Admin) kasuje pamiec cofania strzalki
-  document.addEventListener('click', (e) => {
-    const topLink = e.target.closest?.('nav a, .nav-links a, header a[id^="nav-"]');
-    if (!topLink) return;
-    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
-    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-    window._admPhotosMainMode = 'closed';
-    window._admCollageFolderOpen = false;
-    window._admSingleUploadOpen = false;
-    window._admExpandedFolders?.clear?.();
-    window._currentAdmSubTab = 'hub';
-    const targetHash = topLink.getAttribute('href') || '#home';
-    try { history.replaceState({ page: targetHash.replace('#', '') || 'home' }, '', targetHash); } catch (err) {}
-    setTimeout(syncYellowArrowVisibility, 50);
-  }, true);
-})();
-
-
-
-
-
-
-// === PRZYWROCONY RENDERER Z AKTUALIZACJI #595 (V164-B) ===
-window.renderPhotosAndCollagesHub = function() {
-  const photosTab = document.getElementById('admTab-photos');
-  if (!photosTab) return;
-  const list = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
-  const mode = window._admPhotosMainMode || 'closed';
-  const isCol = (mode === 'collages'), isPhotosOpen = (mode === 'photos');
-
-  const uploadBox = Array.from(photosTab.children).find(el => el.querySelector?.('#admPhotoFile'));
-  Array.from(photosTab.children).forEach(el => {
-    if (el.id === 'jagaTwoFoldersShell' || el.id === 'admCustomAlbumsBox' || el.id === 'adminPhotoGrid' || el.id === 'jagaCustomFoldersMount') return;
-    if (uploadBox && el === uploadBox) { el.style.display = (isPhotosOpen && window._admSingleUploadOpen) ? 'block' : 'none'; return; }
-    el.style.display = 'none';
-  });
-
-  let shell = document.getElementById('jagaTwoFoldersShell');
-  if (!shell) { shell = document.createElement('div'); shell.id = 'jagaTwoFoldersShell'; photosTab.insertBefore(shell, photosTab.firstChild); }
-
-  const colCount = new Set(list.map(p => String(p.album_name || '').trim()).filter(a => a.includes(' / '))).size;
-  const sqTab = (act, id, lbl) => '<button type="button" id="' + id + '" style="flex:1;padding:12px 14px;border-radius:0px;border:1.5px solid #C59B48;background:' + (act ? '#C59B48' : '#1e1916') + ';color:' + (act ? '#141110' : '#F9F6F0') + ';font-size:14px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
-
-  shell.innerHTML =
-    '<div style="display:flex;gap:10px;margin-bottom:14px;">' +
-      sqTab(isPhotosOpen, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
-      sqTab(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colCount + ')') +
-    '</div>' +
-    (isPhotosOpen ? '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' : '');
-
-  document.getElementById('btnTabAdmPhotos').onclick = () => { window._admPhotosMainMode = isPhotosOpen ? 'closed' : 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub(); };
-  document.getElementById('btnTabAdmCollages').onclick = () => { window._admPhotosMainMode = isCol ? 'closed' : 'collages'; window._admCollageFolderOpen = !isCol; window.renderPhotosAndCollagesHub(); };
-  document.getElementById('btnActAddFolder')?.addEventListener('click', () => window.openJagaInstantInput('Nazwa nowego folderu:', '', false, (n) => {
-    const c = String(n || '').replace(/\//g, '-').trim(); if (!c || c === 'Ogólny') return;
-    window._admExpandedFolders.add(c); window._extraManualFolders = [...new Set([...(window._extraManualFolders || []), c])];
-    window.renderPhotosAndCollagesHub();
-  }));
-  window._render595Body?.(photosTab, list, isCol, isPhotosOpen);
-};
-
-window._render595Body = function(photosTab, list, isCol, isPhotosOpen) {
+// === RYSOWANIE KART KOLAZY, FOLDEROW I ZDJEC (V170-B) ===
+window._renderHubSectionBody = function(photosTab, list, colGroups, isCol, isPhotosOpen) {
   const mgr = document.getElementById('admCustomAlbumsBox'), grid = document.getElementById('adminPhotoGrid');
   let fMount = document.getElementById('jagaCustomFoldersMount');
   if (!fMount) { fMount = document.createElement('div'); fMount.id = 'jagaCustomFoldersMount'; photosTab.appendChild(fMount); }
@@ -4607,17 +4433,16 @@ window._render595Body = function(photosTab, list, isCol, isPhotosOpen) {
 
   if (isCol) {
     fMount.style.display = 'none';
-    if (!mgr) return;
-    mgr.style.cssText = 'display:block;margin:0;padding:0;background:transparent;border:none;';
-    const colGroups = new Map();
-    list.forEach(p => { const a = String(p.album_name || '').trim(); if (a.includes(' / ')) { if (!colGroups.has(a)) colGroups.set(a, []); colGroups.get(a).push(p); } });
+    if (!mgr) { const d = document.createElement('div'); d.id = 'admCustomAlbumsBox'; photosTab.appendChild(d); }
+    const box = document.getElementById('admCustomAlbumsBox');
+    box.style.cssText = 'display:block;margin:0;padding:0;background:transparent;border:none;';
     const cols = Array.from(colGroups.entries()).sort((a, b) => a[0].localeCompare(b[0], 'pl'));
-    mgr.innerHTML = cols.length ? '<div class="admin-photo-grid">' + cols.map(([full, items]) => {
+    box.innerHTML = cols.length ? '<div class="admin-photo-grid">' + cols.map(([full, items]) => {
       const parts = full.split(' / '), base = parts[0].trim(), sub = (parts[1] || '').trim(), safe = full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       const thumbs = items.slice(0, 3).map(x => '<img src="' + x.image_url + '" style="width:100%;height:140px;object-fit:cover;border-radius:6px;">').join('');
       const hasFb = items.some(x => x.fb_post_id && String(x.fb_post_id).trim()), desc = (items.find(x => x.description && x.description.trim())?.description || '').trim();
       return '<div class="admin-photo-card" data-col-full="' + escHtml(full) + '" style="display:flex;flex-direction:column;justify-content:space-between;border-color:#38bdf8;"><div style="display:grid;grid-template-columns:repeat(' + Math.min(3, items.length) + ',1fr);gap:4px;margin-bottom:6px;">' + thumbs + '</div><div style="height:54px;overflow-y:auto;font-size:0.84rem;"><strong style="color:#38bdf8;">🧩 ' + escHtml(sub) + '</strong> (' + escHtml(base) + ' • ' + items.length + '/3)</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (desc ? escHtml(desc) : '<em>Brak legendy</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openCollageSettingsMenu(this,\'' + safe + '\',' + items[0].id + ',' + (hasFb ? 'true' : 'false') + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>';
-    }).join('') + '</div>' : '<p style="color:#8a827a;">Brak kolaży.</p>';
+    }).join('') + '</div>' : '<p style="color:#8a827a;padding:12px;">Brak utworzonych kolaży.</p>';
     return;
   }
 
@@ -4627,19 +4452,17 @@ window._render595Body = function(photosTab, list, isCol, isPhotosOpen) {
   fMount.style.display = 'block';
   const customFolders = [...new Set(['TEST', ...(window._extraManualFolders || []), ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))].sort((a, b) => a.localeCompare(b, 'pl'));
   const allFolders = ['Ogólny', ...customFolders];
-  fMount.innerHTML = allFolders.map(f => {
-    const isSys = f === 'Ogólny', open = window._admExpandedFolders.has(f);
-    const fPhotos = isSys ? list : list.filter(p => String(p.album_name || '').split(' / ')[0].trim() === f);
-    const safe = f.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const twoBtns = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">' + fBtn('uploadDirectToFolder(\'' + safe + '\',false)', '#C59B48', '#141110', 'none', '📷 Dodaj zdjęcie') + fBtn('triggerDirectPhotosFromDir(\'' + safe + '\')', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📁 Dodaj zdjęcia') + '</div>';
-    const extraBtns = isSys ? '' : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">' + fBtn('renameCustomAlbum(\'' + safe + '\')', '#241F1C', '#facc15', '1px solid #C59B48', '✏️ Zmień nazwę folderu') + fBtn('openDeleteGroupDialog(\'' + safe + '\',false)', '#991b1b', '#fff', '1px solid #ef4444', '🗑️ Usuń folder') + '</div>';
-    const cards = open ? (fPhotos.length ? '<div class="admin-photo-grid" style="margin-top:12px;">' + fPhotos.map(p => {
-      const sub = String(p.album_name || '').includes(' / ') ? (' • 🧩 ' + escHtml(String(p.album_name).split(' / ')[1])) : '';
-      return '<div class="admin-photo-card" data-photo-id="' + p.id + '" style="display:flex;flex-direction:column;justify-content:space-between;"><img src="' + p.image_url + '" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:6px;"><div style="height:54px;overflow-y:auto;font-size:0.83rem;"><strong>Nr ' + p.photo_number + '</strong> (' + escHtml(String(p.album_name || 'Ogólny').split(' / ')[0]) + sub + ') • ♥ ' + (p.likes || 0) + '</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (p.description ? escHtml(p.description) : '<em>Brak opisu</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openPhotoSettingsMenu(this,' + p.id + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>';
-    }).join('') + '</div>' : '<p style="color:#8a827a;font-size:13px;margin:10px 0 0;">Folder jest pusty.</p>') : '';
-    return '<div style="background:#141110;border:1.5px solid ' + (isSys ? '#C59B48' : (open ? '#facc15' : 'rgba(197,155,72,0.4)')) + ';margin-bottom:10px;padding:12px;"><div onclick="window._toggleAdmFolder(\'' + safe + '\')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;"><strong style="color:' + (isSys ? '#facc15' : (open ? '#facc15' : '#F9F6F0')) + ';font-size:14px;">' + (isSys ? '🏠' : (open ? '📂' : '📁')) + ' ' + escHtml(f) + ' (' + fPhotos.length + ')' + (isSys ? ' — systemowy' : '') + '</strong><span style="color:#C59B48;font-size:12px;font-weight:800;">' + (open ? '▲ Zwiń' : '▼ Rozwiń') + '</span></div>' + (open ? (twoBtns + extraBtns + cards) : '') + '</div>';
-  }).join('');
+  fMount.innerHTML = '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' +
+    allFolders.map(f => {
+      const isSys = f === 'Ogólny', open = window._admExpandedFolders.has(f);
+      const fPhotos = isSys ? list : list.filter(p => String(p.album_name || '').split(' / ')[0].trim() === f);
+      const safe = f.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const twoBtns = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">' + fBtn('document.getElementById(\'admPhotoFile\')?.click()', '#C59B48', '#141110', 'none', '📷 Dodaj zdjęcie') + fBtn('document.getElementById(\'folderPhotoInput\')?.click()', '#241F1C', '#F9F6F0', '1px solid #C59B48', '📁 Dodaj zdjęcia') + '</div>';
+      const extraBtns = isSys ? '' : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">' + fBtn('renameCustomAlbum(\'' + safe + '\')', '#241F1C', '#facc15', '1px solid #C59B48', '✏️ Zmień nazwę folderu') + fBtn('openDeleteGroupDialog(\'' + safe + '\',false)', '#991b1b', '#fff', '1px solid #ef4444', '🗑️ Usuń folder') + '</div>';
+      const cards = open ? (fPhotos.length ? '<div class="admin-photo-grid" style="margin-top:12px;">' + fPhotos.map(p => '<div class="admin-photo-card" data-photo-id="' + p.id + '" style="display:flex;flex-direction:column;justify-content:space-between;"><img src="' + p.image_url + '" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:6px;"><div style="height:54px;overflow-y:auto;font-size:0.83rem;"><strong>Nr ' + p.photo_number + '</strong> (' + escHtml(String(p.album_name || 'Ogólny').split(' / ')[0]) + ') • ♥ ' + (p.likes || 0) + '</div><div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">' + (p.description ? escHtml(p.description) : '<em>Brak opisu</em>') + '</div><div style="display:block;margin-top:auto;"><button type="button" onclick="openPhotoSettingsMenu(this,' + p.id + ')" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>').join('') + '</div>' : '<p style="color:#8a827a;font-size:13px;margin:10px 0 0;">Folder jest pusty.</p>') : '';
+      return '<div style="background:#141110;border:1.5px solid ' + (isSys ? '#C59B48' : (open ? '#facc15' : 'rgba(197,155,72,0.4)')) + ';margin-bottom:10px;padding:12px;"><div onclick="window._toggleAdmFolder(\'' + safe + '\')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;"><strong style="color:' + (isSys ? '#facc15' : (open ? '#facc15' : '#F9F6F0')) + ';font-size:14px;">' + (isSys ? '🏠' : (open ? '📂' : '📁')) + ' ' + escHtml(f) + ' (' + fPhotos.length + ')' + (isSys ? ' — systemowy' : '') + '</strong><span style="color:#C59B48;font-size:12px;font-weight:800;">' + (open ? '▲ Zwiń' : '▼ Rozwiń') + '</span></div>' + (open ? (twoBtns + extraBtns + cards) : '') + '</div>';
+    }).join('');
+  document.getElementById('btnActAddFolder').onclick = () => window.openJagaInstantInput('Nazwa nowego folderu:', '', false, (n) => { const c = String(n || '').replace(/\//g, '-').trim(); if (!c || c === 'Ogólny') return; window._admExpandedFolders.add(c); window._extraManualFolders = [...new Set([...(window._extraManualFolders || []), c])]; window.renderPhotosAndCollagesHub(); });
 };
 window._toggleAdmFolder = function(f) { if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f); else window._admExpandedFolders.add(f); window.renderPhotosAndCollagesHub(); };
-const _prevSw595 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw595?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
-const _prevLd595 = window.loadPhotos; if (typeof _prevLd595 === 'function') window.loadPhotos = async function(k) { await _prevLd595(k); if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.(); };
+const _prevSw170 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw170?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
