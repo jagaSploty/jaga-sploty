@@ -5745,7 +5745,7 @@ window.moveCollageGroup = function(fullColName) {
   };
 })();
 
-// === LEWA LISTA IKON + PRAWA KOLUMNA KOLEJNOSCI KOLAZU (V150-B) ===
+// === LEWA KOLUMNA: 1 ZDJECIE W RZEDZIE, 5 WIDOCZNYCH W PIONIE (OGOLNY) + PRAWA KOLUMNA (V151) ===
 (function(){
   window._buildLaptopCollageStudio = function(modalEl, startPhotoId) {
     if (!modalEl || modalEl.dataset.studioBuilt === '1' || window.innerWidth < 769) return;
@@ -5754,20 +5754,22 @@ window.moveCollageGroup = function(fullColName) {
     const centerBox = modalEl.firstElementChild;
     if (!centerBox) return;
 
-    const allList = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
-    const startPh = allList.find(x => Number(x.id) === Number(startPhotoId));
+    const rawAll = (typeof allPhotos !== 'undefined' ? allPhotos : []).slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    const ogolnyList = rawAll.filter(p => String(p.album_name || 'Ogólny').trim() === 'Ogólny');
+    const sourceList = ogolnyList.length ? ogolnyList : rawAll;
+    const startPh = rawAll.find(x => Number(x.id) === Number(startPhotoId));
     let selected = startPh ? [startPh] : [];
 
     const shell = document.createElement('div');
-    shell.style.cssText = 'display:grid;grid-template-columns:230px minmax(360px,430px) 250px;gap:16px;align-items:start;width:100%;max-width:960px;margin:0 auto;';
+    shell.style.cssText = 'display:grid;grid-template-columns:215px minmax(360px,430px) 250px;gap:16px;align-items:start;width:100%;max-width:950px;margin:0 auto;';
 
     const leftCol = document.createElement('div');
-    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:12px;max-height:78vh;display:flex;flex-direction:column;';
-    leftCol.innerHTML = '<div style="color:#facc15;font-size:13px;font-weight:800;margin-bottom:8px;">📷 Wybierz zdjęcia (kliknij)</div><div id="jcsLeftGrid" style="overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-right:4px;"></div>';
+    leftCol.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:12px;display:flex;flex-direction:column;';
+    leftCol.innerHTML = '<div style="color:#facc15;font-size:13px;font-weight:800;margin-bottom:8px;">📁 Ogólny (' + sourceList.length + ' zdj.)</div><div id="jcsLeftGrid" style="height:560px;max-height:70vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;"></div>';
 
     const rightCol = document.createElement('div');
     rightCol.style.cssText = 'background:#1e1916;border:1.5px solid #38bdf8;border-radius:14px;padding:12px;max-height:78vh;display:flex;flex-direction:column;';
-    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:13px;font-weight:800;margin-bottom:4px;">🧩 Twój kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">Kliknij zdjęcie, aby wycofać • Kółko myszy / ▲▼ zmienia kolejność</div><div id="jcsRightList" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:140px;"></div>';
+    rightCol.innerHTML = '<div style="color:#38bdf8;font-size:13px;font-weight:800;margin-bottom:4px;">🧩 Twój kolaż (<span id="jcsSelCnt">0</span>/3)</div><div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">Kliknij zdjęcie = wycofaj • Kółko / ▲▼ = kolejność</div><div id="jcsRightList" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:140px;"></div>';
 
     modalEl.innerHTML = '';
     shell.appendChild(leftCol); shell.appendChild(centerBox); shell.appendChild(rightCol);
@@ -5779,16 +5781,16 @@ window.moveCollageGroup = function(fullColName) {
       if (cntEl) cntEl.textContent = String(selected.length);
       const selIds = new Set(selected.map(x => Number(x.id)));
 
-      lGrid.innerHTML = allList.map(p => {
+      lGrid.innerHTML = sourceList.map(p => {
         const isIn = selIds.has(Number(p.id));
-        return '<div data-add-pid="' + p.id + '" style="position:relative;border-radius:8px;overflow:hidden;border:2px solid ' + (isIn ? '#22c55e' : 'rgba(197,155,72,0.35)') + ';opacity:' + (isIn ? '0.45' : '1') + ';cursor:pointer;background:#141110;">' +
-          '<img src="' + p.image_url + '" style="width:100%;height:74px;object-fit:cover;display:block;">' +
-          '<div style="font-size:10px;text-align:center;color:#facc15;padding:2px;font-weight:700;">Nr ' + p.photo_number + (isIn ? ' ✓' : '') + '</div>' +
+        return '<div data-add-pid="' + p.id + '" style="flex-shrink:0;height:104px;border-radius:8px;overflow:hidden;border:2px solid ' + (isIn ? '#22c55e' : 'rgba(197,155,72,0.45)') + ';opacity:' + (isIn ? '0.45' : '1') + ';cursor:pointer;background:#141110;display:flex;flex-direction:column;">' +
+          '<img src="' + p.image_url + '" style="width:100%;height:82px;object-fit:cover;display:block;flex-shrink:0;">' +
+          '<div style="font-size:11px;line-height:20px;text-align:center;color:#facc15;font-weight:800;background:#141110;">Nr ' + p.photo_number + (isIn ? ' ✓ w kolażu' : '') + '</div>' +
         '</div>';
       }).join('');
 
       rList.innerHTML = selected.length ? selected.map((p, idx) =>
-        '<div data-rem-idx="' + idx + '" style="display:flex;align-items:center;gap:8px;background:#141110;border:1.5px solid #facc15;border-radius:10px;padding:6px;cursor:pointer;" title="Kliknij zdjęcie, aby wycofać z kolażu">' +
+        '<div data-rem-idx="' + idx + '" style="flex-shrink:0;display:flex;align-items:center;gap:8px;background:#141110;border:1.5px solid #facc15;border-radius:10px;padding:6px;cursor:pointer;" title="Kliknij zdjęcie, aby wycofać z kolażu">' +
           '<span style="background:#facc15;color:#141110;font-weight:900;font-size:11px;padding:2px 6px;border-radius:5px;">' + (idx + 1) + '</span>' +
           '<img src="' + p.image_url + '" style="width:68px;height:68px;object-fit:cover;border-radius:6px;flex-shrink:0;">' +
           '<div style="flex:1;min-width:0;font-size:11px;color:#eee;"><strong style="color:#facc15;">Nr ' + p.photo_number + '</strong><div style="color:#f87171;font-size:10px;margin-top:2px;">Kliknij = wycofaj</div></div>' +
@@ -5797,14 +5799,14 @@ window.moveCollageGroup = function(fullColName) {
             '<button type="button" data-mv-dn="' + idx + '" style="background:#241F1C;border:1px solid #C59B48;color:#facc15;border-radius:4px;padding:2px 6px;font-size:10px;cursor:pointer;">▼</button>' +
           '</div>' +
         '</div>'
-      ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:10px;padding:22px 10px;text-align:center;color:#8a827a;font-size:12px;">Kolaż jest pusty.<br>Kliknij zdjęcia po lewej stronie, aby dodać (1–3 szt.).</div>';
+      ).join('') : '<div style="border:1.5px dashed #4b5563;border-radius:10px;padding:22px 10px;text-align:center;color:#8a827a;font-size:12px;">Kolaż jest pusty.<br>Kliknij zdjęcia z folderu Ogólny po lewej (1–3 szt.).</div>';
 
       lGrid.querySelectorAll('[data-add-pid]').forEach(el => {
         el.onclick = () => {
           const id = Number(el.getAttribute('data-add-pid'));
           if (selIds.has(id)) return;
           if (selected.length >= 3) return alert('Kolaż może zawierać maksymalnie 3 zdjęcia.');
-          const found = allList.find(x => Number(x.id) === id);
+          const found = rawAll.find(x => Number(x.id) === id);
           if (found) { selected.push(found); renderPanels(); }
         };
       });
@@ -5813,7 +5815,6 @@ window.moveCollageGroup = function(fullColName) {
       rList.querySelectorAll('[data-rem-idx]').forEach(el => el.onclick = () => { selected.splice(Number(el.getAttribute('data-rem-idx')), 1); renderPanels(); });
     };
 
-    // Przewijanie kolkiem myszy gora/dol nad prawa kolumna zmienia kolejnosc zaznaczonego lub ostatniego zdjecia
     rightCol.addEventListener('wheel', (e) => {
       e.preventDefault(); e.stopPropagation();
       if (selected.length < 2) return;
@@ -5825,10 +5826,7 @@ window.moveCollageGroup = function(fullColName) {
     renderPanels();
     window._getCollageStudioSelected = () => selected.slice();
   };
-})();
 
-// === INTEGRACJA KREATORA Z PRZYCISKIEM ANULUJ / ZAMKNIJ I MOVEPHOTO (V150-C) ===
-(function(){
   const origMovePhoto = window.movePhoto;
   window.movePhoto = function(id, oldA) {
     origMovePhoto?.(id, oldA);
@@ -5842,20 +5840,12 @@ window.moveCollageGroup = function(fullColName) {
       const baseSel = m.querySelector('select')?.value.trim() || String(oldA || 'Ogólny').split('/')[0].trim();
       m.remove();
       document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-      if (sel.length === 0) {
-        window._reopenSettingsAfterAction?.();
-        return;
-      }
-      window._openCollageSaveDialog?.(sel, baseSel, colNameInp, () => {
-        window._reopenSettingsAfterAction?.();
-      });
+      if (sel.length === 0) { window._reopenSettingsAfterAction?.(); return; }
+      window._openCollageSaveDialog?.(sel, baseSel, colNameInp, () => { window._reopenSettingsAfterAction?.(); });
     };
 
     const cancelBtn = document.getElementById('jagaMoveCancelBtn');
-    if (cancelBtn) {
-      cancelBtn.textContent = 'Zakończ / Zamknij';
-      cancelBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); handleStudioExit(); };
-    }
+    if (cancelBtn) { cancelBtn.textContent = 'Zakończ / Zamknij'; cancelBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); handleStudioExit(); }; }
     m.onclick = (e) => { if (e.target === m) handleStudioExit(); };
   };
 })();
