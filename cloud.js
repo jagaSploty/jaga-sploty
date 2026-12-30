@@ -364,7 +364,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     ov.style.display = 'none'; inp.blur(); ov.remove();
     if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
     if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest);
-    restorePos();
+    if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction(); else restorePos();
   };
 
   const onVp = () => {
@@ -384,3 +384,4 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
   setTimeout(() => { inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length); }, 55);
 };
+
