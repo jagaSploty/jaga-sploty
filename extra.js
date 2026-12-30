@@ -5634,3 +5634,138 @@ window.renameCollageGroup = function(fullColName) {
   const prevCloseAdm = window.closeJagaAdminModal;
   window.closeJagaAdminModal = function(fromPop) { prevCloseAdm?.(fromPop); window._reopenSettingsAfterAction?.(); };
 })();
+
+
+// === WIELOSTOPNIOWE COFNIJ (USUN -> ZDJECIE) + PLYNNA ANIMACJA 420ms (V143-A) ===
+(function(){
+  if (window._jagaMultiStepFlowV143) return; window._jagaMultiStepFlowV143 = true;
+  let activeCardEl = null, returnMenuCtx = null;
+
+  const blockBg = (e) => {
+    if (!document.querySelector('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) return;
+    if (e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
+    e.preventDefault();
+  };
+  document.addEventListener('touchmove', blockBg, { passive: false, capture: true });
+  document.addEventListener('wheel', blockBg, { passive: false, capture: true });
+
+  // Przechwycenie klikniecia "Zdjecie" wewnatrz okna Usun kolaz -> dopisanie kroku do historii Cofnij
+  document.addEventListener('click', (e) => {
+    const subDelBtn = e.target.closest?.('#btnColDelPhoto');
+    if (!subDelBtn) return;
+    const modal = document.getElementById('jagaDelGroupModal');
+    if (modal && !modal.dataset.step1Html) {
+      modal.dataset.step1Html = modal.innerHTML;
+      try { history.pushState(Object.assign({}, history.state || {}, { jagaDelSubStep: true }), '', location.href); } catch (err) {}
+    }
+  }, true);
+
+  window.addEventListener('popstate', (e) => {
+    const modal = document.getElementById('jagaDelGroupModal');
+    if (modal && modal.dataset.step1Html) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      modal.innerHTML = modal.dataset.step1Html;
+      delete modal.dataset.step1Html;
+      const m = (modal.textContent || '').match(/Usuwanie kolażu:\s*([^\n]+)/);
+      const colCard = activeCardEl;
+      const fullKey = colCard?.dataset?.colFull || '';
+      if (fullKey) {
+        modal.remove();
+        window.openCollageDeleteWizard?.(fullKey);
+      }
+    }
+  }, true);
+
+  window._setJagaFlowContext = (card, ctx) => { activeCardEl = card; returnMenuCtx = ctx; };
+  window._getJagaActiveCard = () => activeCardEl;
+  window._reopenSettingsAfterAction = () => {
+    if (!returnMenuCtx) return;
+    const c = returnMenuCtx;
+    setTimeout(() => {
+      if (c.type === 'col') window.openCollageSettingsMenu?.(null, c.full, c.pid, c.hasFb, true);
+      else if (c.type === 'photo') window.openPhotoSettingsMenu?.(null, c.pid, true);
+    }, 90);
+  };
+})();
+
+// === JEDEN PRZYCISK USTAWIENIA DLA KOLAZY I ZDJEC + PLYNNA ANIMACJA (V143-B) ===
+(function(){
+  const itemBtn = (id, bg, col, brd, label, dis) => '<button type="button" id="' + id + '" ' + (dis ? 'disabled' : '') + ' style="width:100%;padding:11px 14px;border-radius:8px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:14px;font-weight:800;text-align:left;cursor:' + (dis ? 'not-allowed' : 'pointer') + ';opacity:' + (dis ? '0.55' : '1') + ';">' + label + '</button>';
+
+  const mountSheet = (card, title, rowsHtml, wireFn, fromRet) => {
+    document.getElementById('jagaColSettingsSheet')?.remove();
+    const ov = document.createElement('div'); ov.id = 'jagaColSettingsSheet';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.84);z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:16px;transition:background 0.42s ease;';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;box-shadow:0 14px 36px rgba(0,0,0,0.88);transition:transform 0.42s cubic-bezier(0.16,1,0.3,1),opacity 0.35s ease;';
+    panel.innerHTML = '<div style="color:#facc15;font-size:14px;font-weight:800;margin-bottom:4px;">' + title + '</div>' + rowsHtml + '<button type="button" id="csActCancel" style="margin-top:4px;width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>';
+    if (window.innerWidth >= 769 && card) {
+      const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:22px;max-width:760px;width:100%;';
+      const prev = card.cloneNode(true); prev.querySelector('button')?.parentElement?.remove(); prev.classList.add('jaga-float-preview');
+      prev.style.cssText = 'width:280px;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92),0 0 24px rgba(250,204,21,0.35);transition:transform 0.42s cubic-bezier(0.16,1,0.3,1),opacity 0.35s ease;pointer-events:none;';
+      wrap.appendChild(prev); wrap.appendChild(panel); ov.appendChild(wrap);
+    } else ov.appendChild(panel);
+    document.body.appendChild(ov);
+    if (fromRet) { panel.style.opacity = '0'; panel.style.transform = 'scale(0.94)'; requestAnimationFrame(() => { panel.style.opacity = '1'; panel.style.transform = 'scale(1)'; }); }
+    window.JagaRouter?.registerModalOpen?.('colSettings');
+    const runOpt = (fn) => { panel.style.opacity = '0'; panel.style.transform = 'scale(0.94)'; setTimeout(() => { window.closeCollageSettingsMenu(false, false); fn(); }, 180); };
+    wireFn(runOpt);
+    document.getElementById('csActCancel').onclick = () => window.closeCollageSettingsMenu(false, true);
+    ov.onclick = (e) => { if (e.target === ov) window.closeCollageSettingsMenu(false, true); };
+  };
+
+  window.closeCollageSettingsMenu = function(fromPop, keepFocus) {
+    const ov = document.getElementById('jagaColSettingsSheet'); if (!ov) return;
+    const prev = ov.querySelector('.jaga-float-preview'), card = window._getJagaActiveCard?.();
+    const done = () => { ov.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; if (!fromPop) window.JagaRouter?.consumeModalState?.('colSettings'); if (keepFocus !== false && card) requestAnimationFrame(() => card.scrollIntoView({ behavior: 'auto', block: 'center' })); };
+    if (keepFocus !== false && prev && card && document.body.contains(card)) {
+      const pr = prev.getBoundingClientRect(), tr = card.getBoundingClientRect();
+      prev.style.transform = 'translate3d(' + ((tr.left + tr.width/2) - (pr.left + pr.width/2)) + 'px,' + ((tr.top + tr.height/2) - (pr.top + pr.height/2)) + 'px,0) scale(' + Math.max(0.4, tr.width / (pr.width || 1)) + ')';
+      prev.style.opacity = '0.1'; ov.style.background = 'rgba(10,9,8,0)'; setTimeout(done, 410);
+    } else done();
+  };
+  window._closeColSettingsFromRouter = () => window.closeCollageSettingsMenu(true, true);
+
+  window.openCollageSettingsMenu = function(btn, full, pid, hasFb, fromRet) {
+    const card = btn?.closest?.('.admin-photo-card') || Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(c => c.dataset.colFull === full);
+    window._setJagaFlowContext?.(card, { type: 'col', full, pid, hasFb });
+    const rows = itemBtn('csE','#d4af37','#141110','none','✏️ Edytuj nazwę kolażu',false) + itemBtn('csD','#241F1C','#F9F6F0','1px solid #C59B48','📝 Opis / legenda kolażu',false) + itemBtn('csM','#241F1C','#38bdf8','1px solid #38bdf8','📁 Przenieś do innego folderu',false) + itemBtn('csX','#991b1b','#fff','1px solid #ef4444','🗑️ Usuń kolaż / zdjęcia',false) + itemBtn('csFp','#1877F2','#fff','none','📢 Upublicznij FB',false) + itemBtn('csFd',hasFb?'#dc2626':'#374151',hasFb?'#fff':'#9ca3af','1px solid #4b5563','🗑️ Usuń z FB',!hasFb);
+    mountSheet(card, '⚙️ Ustawienia kolażu', rows, (run) => {
+      document.getElementById('csE').onclick = () => run(() => window.renameCollageGroup?.(full));
+      document.getElementById('csD').onclick = () => run(() => window.editCollageDescription?.(full));
+      document.getElementById('csM').onclick = () => run(() => window.moveCollageGroup?.(full));
+      document.getElementById('csX').onclick = () => run(() => window.openCollageDeleteWizard?.(full));
+      document.getElementById('csFp').onclick = () => run(() => window.publishCollageToFacebook?.(full));
+      if (hasFb) document.getElementById('csFd').onclick = () => run(() => window.deletePhotoFromFacebook?.(pid));
+    }, fromRet);
+  };
+
+  window.openPhotoSettingsMenu = function(btn, pid, fromRet) {
+    const p = (window.allPhotos || []).find(x => Number(x.id) === Number(pid)); if (!p) return;
+    const card = btn?.closest?.('.admin-photo-card') || document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + pid + '"]');
+    window._setJagaFlowContext?.(card, { type: 'photo', pid });
+    const hasFb = !!(p.fb_post_id && String(p.fb_post_id).trim()), sp = String(p.storage_path || '').replace(/'/g, "\\'"), sa = String(p.album_name || 'Ogólny').replace(/'/g, "\\'");
+    const rows = itemBtn('psS','#d4af37','#141110','none','🔄 Wymień zdjęcie',false) + itemBtn('psD','#241F1C','#F9F6F0','1px solid #C59B48','📝 Opis / legenda zdjęcia',false) + itemBtn('psM','#241F1C','#38bdf8','1px solid #38bdf8','📁 Przenieś / dodaj do kolażu',false) + itemBtn('psX','#991b1b','#fff','1px solid #ef4444','🗑️ Usuń zdjęcie',false) + itemBtn('psFp','#1877F2','#fff','none','📢 Upublicznij FB',false) + itemBtn('psFd',hasFb?'#dc2626':'#374151',hasFb?'#fff':'#9ca3af','1px solid #4b5563','🗑️ Usuń z FB',!hasFb);
+    mountSheet(card, '⚙️ Ustawienia zdjęcia Nr ' + p.photo_number, rows, (run) => {
+      document.getElementById('psS').onclick = () => run(() => window.replacePhotoFile?.(p.id, sp, p.photo_number));
+      document.getElementById('psD').onclick = () => run(() => window.editPhotoDesc?.(p.id));
+      document.getElementById('psM').onclick = () => run(() => window.movePhoto?.(p.id, sa));
+      document.getElementById('psX').onclick = () => run(() => window.deletePhoto?.(p.id, sp));
+      document.getElementById('psFp').onclick = () => run(() => window.publishPhotoToFacebook?.(p.id));
+      if (hasFb) document.getElementById('psFd').onclick = () => run(() => window.deletePhotoFromFacebook?.(p.id));
+    }, fromRet);
+  };
+
+  setInterval(() => {
+    document.querySelectorAll('#adminPhotoGrid .admin-photo-card').forEach(c => {
+      const pid = Number(c.getAttribute('data-photo-id') || 0), g = c.children[3];
+      if (pid && g && !g.querySelector('.jaga-ph-set-btn')) {
+        c.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;';
+        if (c.children[1]) { c.children[1].style.height = '54px'; c.children[1].style.overflowY = 'auto'; }
+        if (c.children[2]) { c.children[2].style.height = '44px'; c.children[2].style.overflowY = 'auto'; }
+        g.style.cssText = 'display:block;margin-top:auto;';
+        g.innerHTML = '<button type="button" class="btn-card btn-card-gold jaga-ph-set-btn" onclick="openPhotoSettingsMenu(this,' + pid + ')" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button>';
+      }
+    });
+  }, 350);
+})();
