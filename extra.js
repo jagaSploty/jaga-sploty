@@ -5472,3 +5472,40 @@ window.renameCollageGroup = function(fullColName) {
     window.focusActiveCollageSettingsBtn?.();
   };
 })();
+
+// === ROWNE KARTY KOLAZY + BOCZNY SUWAK OPISU (V137) ===
+(function(){
+  if (window._jagaEqualCollageCardsV137) return; window._jagaEqualCollageCardsV137 = true;
+  const alignCards = () => {
+    if (!window._admCollageFolderOpen) return;
+    document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card').forEach(card => {
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+      card.style.justifyContent = 'space-between';
+      const titleBox = card.children[1];
+      const descBox = card.children[2];
+      const btnBox = card.children[3];
+      if (titleBox) {
+        titleBox.style.height = '38px';
+        titleBox.style.overflow = 'hidden';
+        titleBox.style.lineHeight = '1.3';
+      }
+      if (descBox) {
+        descBox.style.height = '44px';
+        descBox.style.minHeight = '44px';
+        descBox.style.maxHeight = '44px';
+        descBox.style.overflowY = 'auto';
+        descBox.style.paddingRight = '4px';
+        descBox.style.lineHeight = '1.35';
+        descBox.style.scrollbarWidth = 'thin';
+      }
+      if (btnBox) btnBox.style.marginTop = 'auto';
+    });
+  };
+  const prevMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (typeof prevMgr === 'function') prevMgr();
+    alignCards();
+  };
+  setTimeout(alignCards, 300);
+})();
