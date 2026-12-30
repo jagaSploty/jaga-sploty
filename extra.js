@@ -5849,3 +5849,24 @@ window.moveCollageGroup = function(fullColName) {
     m.onclick = (e) => { if (e.target === m) handleStudioExit(); };
   };
 })();
+
+// === GWARANCJA ODBLOKOWANIA PRZEWIJANIA PO WYJSCIU Z KREATORA KOLAZY (V152) ===
+(function(){
+  const forceUnlockPageScroll = () => {
+    const anyModal = document.querySelector('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSaveConfirm, #jagaFbConfirmModal, #jagaZoomOverlay');
+    if (!anyModal) {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.documentElement.style.overscrollBehavior = '';
+      document.body.style.overscrollBehavior = '';
+      document.documentElement.style.position = '';
+      document.body.style.position = '';
+    }
+  };
+  new MutationObserver(forceUnlockPageScroll).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('wheel', (e) => {
+    if (!document.querySelector('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSaveConfirm, #jagaFbConfirmModal, #jagaZoomOverlay')) {
+      forceUnlockPageScroll();
+    }
+  }, { capture: true, passive: true });
+})();
