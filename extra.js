@@ -5524,3 +5524,75 @@ window.renameCollageGroup = function(fullColName) {
     }
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// === RAMKA UPUBLICZNIJ FB (KOLAZE + ZDJECIA) PODNIESIONA WYZEJ Z PODGLADEM KARTY (V147) ===
+(function(){
+  if (window._jagaFbConfirmUnifiedV147) return; window._jagaFbConfirmUnifiedV147 = true;
+
+  const buildCardPreview = (cardEl) => {
+    if (!cardEl || !document.body.contains(cardEl)) return null;
+    const cl = cardEl.cloneNode(true);
+    cl.querySelector('button')?.parentElement?.remove();
+    cl.querySelectorAll('div').forEach(d => { if (d.style && d.style.overflowY === 'auto') { d.style.overflowY = 'hidden'; d.style.height = 'auto'; } });
+    cl.style.cssText = 'width:265px;max-width:85vw;flex-shrink:0;background:#1e1916;border:2px solid #facc15;border-radius:14px;padding:12px;box-shadow:0 18px 46px rgba(0,0,0,0.95),0 0 24px rgba(250,204,21,0.4);pointer-events:none;';
+    return cl;
+  };
+
+  window.showJagaFbConfirmModal = function(title, msg, cardEl, onConfirm) {
+    document.getElementById('jagaFbConfirmModal')?.remove();
+    const ov = document.createElement('div'); ov.id = 'jagaFbConfirmModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.86);z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 16px;gap:14px;overflow-y:auto;';
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #1877F2;border-radius:14px;padding:18px;width:100%;max-width:410px;color:#F9F6F0;box-shadow:0 14px 36px rgba(0,0,0,0.9);flex-shrink:0;">' +
+        '<h4 style="color:#60a5fa;margin:0 0 8px 0;font-size:16px;">📢 ' + title + '</h4>' +
+        '<p style="font-size:13px;color:#C8BFB6;line-height:1.45;margin-bottom:16px;white-space:pre-line;">' + msg + '</p>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="jagaFbConfYes" style="flex:1;padding:10px;border-radius:8px;background:#1877F2;color:#fff;border:none;font-weight:800;font-size:14px;cursor:pointer;">OK, upublicznij</button>' +
+          '<button type="button" id="jagaFbConfNo" style="padding:10px 16px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button>' +
+        '</div>' +
+      '</div>';
+    const prev = buildCardPreview(cardEl);
+    if (prev) ov.appendChild(prev);
+    document.body.appendChild(ov);
+    const closeAndReturn = () => { ov.remove(); window._reopenSettingsAfterAction?.(); };
+    document.getElementById('jagaFbConfNo').onclick = closeAndReturn;
+    ov.onclick = (e) => { if (e.target === ov) closeAndReturn(); };
+    document.getElementById('jagaFbConfYes').onclick = async () => { ov.remove(); await onConfirm(); window._reopenSettingsAfterAction?.(); };
+  };
+})();
+
+(function(){
+  const sendPhotoWebhook = async (ph) => {
+    const DEFAULT_HOOK = 'https://hook.eu1.' + 'make.com' + '/6rc98n4qt6ai1udemujgoglrq91ulrvj';
+    const webhookUrl = (localStorage.getItem('jaga_fb_webhook_url') || DEFAULT_HOOK).trim();
+    const desc = (ph.description && ph.description.trim()) ? ph.description.trim() : 'Nowa realizacja w Jaga-Studio Splotów!';
+    const caption = desc + '\n\n✨ Jaga-Studio Splotów • 58-260 Bielawa (dolnośląskie) • Wysyłka cała Polska\n🌐 Zobacz więcej i zamów termin: https://jaga-sploty.pl';
+    try {
+      const res = await fetch(webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photo_id: ph.id, photo_number: ph.photo_number, album_name: ph.album_name || 'Ogólny', image_url: ph.image_url, description: desc, caption, site_url: 'https://jaga-sploty.pl' }) });
+      alert(res.ok ? ('✅ Wysłano zdjęcie Nr ' + ph.photo_number + ' wraz z opisem i linkiem do bota Make.com!') : ('⚠️ Bot odpowiedział błędem HTTP ' + res.status + '.'));
+    } catch (err) { alert('❌ Błąd połączenia z botem: ' + String(err)); }
+  };
+
+  window.publishPhotoToFacebook = function(photoId) {
+    const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
+    if (!ph) return alert('Nie znaleziono danych zdjęcia.');
+    const card = document.querySelector('#adminPhotoGrid .admin-photo-card[data-photo-id="' + ph.id + '"]');
+    const descTxt = (ph.description && ph.description.trim()) ? ('Opis: "' + ph.description.trim() + '"') : 'Bez opisu?';
+    window.showJagaFbConfirmModal('Upublicznij zdjęcie na FB', 'Czy na pewno chcesz upublicznić zdjęcie Nr ' + ph.photo_number + ' na Facebooku?\n\n' + descTxt, card, () => sendPhotoWebhook(ph));
+  };
+
+  window.publishCollageToFacebook = function(fullColName) {
+    const clean = String(fullColName || '').trim();
+    const items = (window.allPhotos || []).filter(p => String(p.album_name || '').trim() === clean);
+    if (!items.length) return;
+    const sub = clean.split(' / ')[1] || clean;
+    const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(c => c.dataset.colFull === clean);
+    window.showJagaFbConfirmModal('Upublicznij kolaż na FB', 'Czy na pewno chcesz upublicznić kolaż "' + sub + '" (' + items.length + ' zdj.) na Facebooku?', card, () => sendPhotoWebhook(items[0]));
+  };
+
+  new MutationObserver(() => {
+    document.querySelectorAll('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal').forEach(m => {
+      m.style.justifyContent = 'flex-start'; m.style.paddingTop = '7vh';
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+})();
