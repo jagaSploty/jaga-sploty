@@ -5957,3 +5957,46 @@ window.renderPhotosAndCollagesHub = function() {
 window._toggleAdmFolder = function(f) { if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f); else window._admExpandedFolders.add(f); window.renderPhotosAndCollagesHub(); };
 const _prevSw164 = window.switchAdmTab; window.switchAdmTab = function(n, fp) { _prevSw164?.(n, fp); if (n === 'photos') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; setTimeout(() => window.renderPhotosAndCollagesHub?.(), 60); } };
 const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') window.loadPhotos = async function(k) { await _prevLd164(k); if (document.getElementById('admTab-photos')?.style.display !== 'none') window.renderPhotosAndCollagesHub?.(); };
+
+// === USUNIECIE PRZYCISKU PANEL ADMINA Z PODSTRON + PELNY RESET PRZY KLIKNIECIU ADMIN (V165) ===
+(function(){
+  if (window._jagaCleanAdminEntryV165) return; window._jagaCleanAdminEntryV165 = true;
+
+  const hideSubBackHubBtns = () => {
+    document.querySelectorAll('#admBackHubBtn, button[onclick*="switchAdmTab(\'hub\')"]').forEach(b => { b.style.display = 'none'; });
+  };
+  new MutationObserver(hideSubBackHubBtns).observe(document.body, { childList: true, subtree: true });
+  hideSubBackHubBtns();
+
+  document.addEventListener('click', (e) => {
+    const navAdm = e.target.closest?.('#nav-admin');
+    if (!navAdm) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    // 1. Zamkniecie wszystkich otwartych okien i wyczyszczenie stanow zakladek
+    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
+    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = ''; document.body.style.overscrollBehavior = '';
+
+    window._admPhotosMainMode = 'closed';
+    window._admCollageFolderOpen = false;
+    window._admSingleUploadOpen = false;
+    window._admExpandedFolders?.clear?.();
+    window._currentAdmSubTab = 'hub';
+
+    // 2. Wyczyszczenie stosu historii wstecz do czystego stanu: #home -> #admin
+    try {
+      history.replaceState({ page: 'home' }, '', '#home');
+      history.pushState({ page: 'admin', adminTab: 'hub', collageOpen: false }, '', '#admin');
+    } catch (err) {}
+
+    // 3. Przejscie na glowny ekran Panelu Admina
+    document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-admin'));
+    window.syncActiveNavLink?.('admin');
+    window.syncTopBackButton?.('admin');
+    window.switchAdmTab?.('hub', true);
+    hideSubBackHubBtns();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, true);
+})();
