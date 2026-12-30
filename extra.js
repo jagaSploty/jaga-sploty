@@ -5447,3 +5447,80 @@ window.renameCollageGroup = function(fullColName) {
   const prevCloseAdm = window.closeJagaAdminModal;
   window.closeJagaAdminModal = function(fromPop) { prevCloseAdm?.(fromPop); window._reopenSettingsAfterAction?.(); };
 })();
+
+// === FIX LAPTOP: USUN KOLAZ + OKNO UPUBLICZNIJ FB Z POWROTEM DO USTAWIEN (V146-A) ===
+(function(){
+  if (window._jagaLaptopFixesV146) return; window._jagaLaptopFixesV146 = true;
+
+  // 1. Niezawodne otwieranie kreatora usuwania kolazu (dopasowanie nazwy po trim)
+  const origDelWiz = window.openCollageDeleteWizard;
+  window.openCollageDeleteWizard = function(fullColName) {
+    const cleanTarget = String(fullColName || '').trim();
+    const match = (window.allPhotos || []).find(p => String(p.album_name || '').trim() === cleanTarget);
+    const exactKey = match ? String(match.album_name) : cleanTarget;
+    if (typeof origDelWiz === 'function') origDelWiz(exactKey);
+  };
+
+  // 2. Wlasne okno potwierdzenia Upublicznij FB (dla kolazy i zdjec) z powrotem do listy Ustawienia
+  const showFbConfirmModal = (title, msg, onConfirm) => {
+    document.getElementById('jagaFbConfirmModal')?.remove();
+    const ov = document.createElement('div'); ov.id = 'jagaFbConfirmModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.86);z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;';
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #1877F2;border-radius:14px;padding:18px;width:100%;max-width:400px;color:#F9F6F0;box-shadow:0 14px 36px rgba(0,0,0,0.9);">' +
+        '<h4 style="color:#60a5fa;margin:0 0 8px 0;font-size:16px;">📢 ' + title + '</h4>' +
+        '<p style="font-size:13px;color:#C8BFB6;line-height:1.45;margin-bottom:16px;white-space:pre-line;">' + msg + '</p>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="jagaFbConfYes" style="flex:1;padding:10px;border-radius:8px;background:#1877F2;color:#fff;border:none;font-weight:800;font-size:14px;cursor:pointer;">OK, upublicznij</button>' +
+          '<button type="button" id="jagaFbConfNo" style="padding:10px 16px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    const closeAndReturn = () => { ov.remove(); window._reopenSettingsAfterAction?.(); };
+    document.getElementById('jagaFbConfNo').onclick = closeAndReturn;
+    ov.onclick = (e) => { if (e.target === ov) closeAndReturn(); };
+    document.getElementById('jagaFbConfYes').onclick = async () => { ov.remove(); await onConfirm(); window._reopenSettingsAfterAction?.(); };
+  };
+
+  window.publishCollageToFacebook = function(fullColName) {
+    const items = (window.allPhotos || []).filter(p => String(p.album_name || '').trim() === String(fullColName || '').trim());
+    if (!items.length) return;
+    const sub = String(fullColName || '').split(' / ')[1] || fullColName;
+    showFbConfirmModal('Upublicznij kolaż na FB', 'Czy na pewno chcesz upublicznić kolaż "' + sub + '" (' + items.length + ' zdj.) na Facebooku?', async () => {
+      window._skipNextConfirm = true;
+      await window.publishPhotoToFacebook?.(items[0].id);
+    });
+  };
+})();
+
+// === ZOLTA STRZALKA WSTECZ NA LAPTOPIE + CZYSTY PODGLAD BEZ SUWAKOW (V146-B) ===
+(function(){
+  // 1. Zolta strzalka (#btnBackTop) na laptopie cofa dokladnie o 1 poziom wstecz
+  document.addEventListener('click', (e) => {
+    const backBtn = e.target.closest?.('#btnBackTop');
+    if (!backBtn) return;
+    const admActive = document.getElementById('page-admin')?.classList.contains('active');
+    if (!admActive) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._admCollageFolderOpen) { window.closeCollageFolderView?.(false); return; }
+    const curTab = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
+    if (curTab) { window.switchAdmTab?.('hub', false); return; }
+    window.showPage?.('home');
+  }, true);
+
+  // 2. Podpiecie podgladu karty rowniez pod okno potwierdzenia FB + ukrycie suwakow na podgladzie
+  new MutationObserver(() => {
+    document.querySelectorAll('.jaga-float-preview div, #jagaInstantBox > div:last-child div, #jagaMoveModal > div:last-child div, #jagaDelGroupModal > div:last-child div, #jagaFbConfirmModal > div:last-child div').forEach(el => {
+      if (el.style && el.style.overflowY === 'auto') { el.style.overflowY = 'hidden'; el.style.height = 'auto'; }
+    });
+    const fbM = document.getElementById('jagaFbConfirmModal');
+    if (fbM && fbM.dataset.hasPrev !== '1') {
+      const srcCard = document.querySelector('#admCustomAlbumsBox .admin-photo-card[data-col-full], #adminPhotoGrid .admin-photo-card');
+      if (srcCard) { fbM.dataset.hasPrev = '1'; }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+})();
