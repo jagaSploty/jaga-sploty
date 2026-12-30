@@ -331,64 +331,71 @@ if (sb) startApp();
 
 
 
-// === FIX ZAMYKANIA KLAWIATURY I RAMKI OD 1. WEJSCIA (CLOUD V131) ===
-window._baseFullScreenH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
-window.addEventListener('resize', () => {
-  if (!document.getElementById('jagaInstantBox')) {
-    const h = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
-    if (h > (window._baseFullScreenH || 0)) window._baseFullScreenH = h;
-  }
-});
-
+// === KONTROLER OKNA EDYCJI TEKSTU (BEZ WPLYWU KLAWIATURY NA HISTORIE - V132) ===
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
-  const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
+  const triggerBtn = document.activeElement;
   const colCard = triggerBtn?.closest?.('#admCustomAlbumsBox .admin-photo-card');
   const colKey = colCard?.dataset?.colFull || '';
+  const btnAction = triggerBtn?.getAttribute?.('onclick') || '';
+  const savedScrollY = window.scrollY || 0;
   document.getElementById('jagaInstantBox')?.remove();
-  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false, wasKbd = false;
-  const baseH = Math.max(window._baseFullScreenH || 0, window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
 
-  const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
-  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;height:100vh;background:rgba(10,9,8,0.85);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
+  const orig = String(initialVal ?? '');
+  let liveText = orig, done = false;
+
+  const ov = document.createElement('div');
+  ov.id = 'jagaInstantBox';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.86);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
   ov.innerHTML = '<form id="jagaInstantForm" style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 12px 35px rgba(0,0,0,0.85);"><div style="color:#facc15;font-size:14px;font-weight:700;margin-bottom:8px;">' + escHtml(title) + '</div><input type="text" id="jagaInstantInp" enterkeyhint="done" autocomplete="off" style="width:100%;padding:12px;border-radius:8px;border:1.5px solid #C59B48;background:#141110;color:#fff;font-size:16px;box-sizing:border-box;"><div style="display:flex;gap:8px;margin-top:10px;"><button type="submit" id="jagaInstantSubmit" style="flex:1;padding:10px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">Zapisz</button><button type="button" id="jagaInstantCancel" style="padding:10px 14px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button></div></form>';
   document.body.appendChild(ov);
-  const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp'); inp.value = orig;
+
+  const frm = document.getElementById('jagaInstantForm'), inp = document.getElementById('jagaInstantInp');
+  inp.value = orig;
   inp.addEventListener('input', () => { liveText = String(inp.value ?? ''); });
 
-  const restorePos = () => {
-    window._lockTopScroll?.(1600);
-    const go = () => {
-      const byCol = colKey ? Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === colKey) : null;
-      const t = byCol || (returnSelector ? document.querySelector(returnSelector) : null) || triggerBtn;
-      if (t && document.body.contains(t)) { t.scrollIntoView({ behavior: 'auto', block: 'center' }); t.focus?.({ preventScroll: true }); }
-      else window.scrollTo(0, savedScrollY);
-    };
-    go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 360);
+  const restoreFocusSingle = () => {
+    requestAnimationFrame(() => {
+      let target = null;
+      if (colKey) {
+        const card = Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(x => x.dataset.colFull === colKey);
+        if (card) target = (btnAction ? card.querySelector('button[onclick*="' + btnAction.split('(')[0] + '"]') : null) || card;
+      }
+      if (!target && returnSelector) target = document.querySelector(returnSelector);
+      if (!target && triggerBtn && document.body.contains(triggerBtn)) target = triggerBtn;
+      if (target) {
+        target.scrollIntoView({ behavior: 'auto', block: 'center' });
+        target.focus?.({ preventScroll: true });
+      } else {
+        window.scrollTo(0, savedScrollY);
+      }
+    });
   };
 
-  const kbdPoll = setInterval(() => {
-    if (done) { clearInterval(kbdPoll); return; }
-    const curH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (curH < baseH - 70) wasKbd = true;
-    else if (wasKbd && curH >= baseH - 35 && !saveClicked) finish(false);
-  }, 110);
-
-  const finish = (saveWanted) => {
-    if (done) return; done = true; clearInterval(kbdPoll);
-    window._lockTopScroll?.(1600);
+  const closeBox = async (saveWanted, fromPop) => {
+    if (done) return;
+    done = true;
     const latest = String(inp.value ?? liveText).trim();
-    ov.style.display = 'none'; inp.blur(); ov.remove();
-    setTimeout(async () => { if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest); restorePos(); }, 70);
+    inp.blur();
+    ov.remove();
+    if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
+    if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest);
+    restoreFocusSingle();
   };
-  window._closeInstantFromPop = () => finish(false);
 
-  document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
-  frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; finish(true); });
-  document.getElementById('jagaInstantCancel').onclick = () => finish(false);
-  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; finish(true); } else if (e.key === 'Escape' || e.key === 'Back' || e.keyCode === 4) { e.preventDefault(); finish(false); } });
-  ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); finish(false); } });
-  inp.focus(); if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
+  window._closeInstantFromRouter = () => closeBox(false, true);
+  window.JagaRouter?.registerModalOpen?.('instant', { colKey });
+
+  frm.addEventListener('submit', e => { e.preventDefault(); closeBox(true, false); });
+  document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
+  inp.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); closeBox(true, false); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); }
+  });
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
+  inp.focus();
+  if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
 };
+
 window.editPhotoDesc = function(id) {
   const p = allPhotos.find(x => x.id === id); if (!p) return;
   const sel = '#adminPhotoGrid .admin-photo-card[data-photo-id="' + id + '"] button[onclick*="editPhotoDesc"]';

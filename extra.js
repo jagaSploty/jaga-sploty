@@ -1458,11 +1458,7 @@ window.loadReviews = async function() {
     }
   };
 
-  window.addEventListener('popstate', () => {
-    if(document.getElementById('jagaZoomOverlay')) {
-      oClose?.();
-    }
-  });
+  
 
   const svg = (ok) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (ok ? '#facc15' : '#8a827a') + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
   const paint = () => {
@@ -5164,58 +5160,106 @@ window.renameCollageGroup = function(fullColName) {
   setTimeout(async () => { try { const r = await fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? (r.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null; const n = m ? Number(m[1]) : 0; if (n > 0) { const s = Number(localStorage.getItem('jaga_gh_seen') || String(n)); isNewer = n > s; ghNum = n; localStorage.setItem('jaga_gh_exact', String(n)); placeTopStatus(); } } catch (e) {} }, 500);
 })();
 
-// === ZERO NABIJANIA HISTORII COFNIJ + AUTO-DETEKCJA AKTUALIZACJI (V129) ===
+
+// === CENTRALNY ROUTER HISTORII I KONTROLER MODALI (V132 - CZESC 1) ===
 (function(){
-  if (window._jagaNoHistoryStackV129) return; window._jagaNoHistoryStackV129 = true;
-  const MODAL_SEL = '#jagaMoveModal, #jagaDelGroupModal, #jagaInstantBox';
+  if (window.JagaRouter) return;
+  let ignorePop = false;
+  const MODAL_IDS = ['jagaInstantBox', 'jagaMoveModal', 'jagaDelGroupModal', 'jagaZoomOverlay'];
 
-  // Przechwycenie systemowego Cofnij gdy jakakolwiek ramka jest otwarta (BEZ nabijania pushState!)
-  window.addEventListener('popstate', function(e) {
-    const m = document.querySelector(MODAL_SEL);
-    if (!m) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const backHash = window._admCollageFolderOpen ? '#admin-collages' : (location.hash || '#admin');
-    try { history.replaceState({ adm: backHash.replace('#', '') }, '', backHash); } catch (err) {}
-    if (m.id === 'jagaInstantBox' && typeof window._closeInstantFromPop === 'function') {
-      window._closeInstantFromPop();
-    } else {
-      m.style.display = 'none';
-      m.remove();
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
-    }
-  }, true);
+  const getActiveModalId = () => MODAL_IDS.find(id => !!document.getElementById(id)) || null;
 
-  // Automatyczne sprawdzanie nowej wersji na GitHub co 10s bez odswiezania strony
-  const loadedV = (Array.from(document.scripts).find(s => (s.src || '').includes('extra.js?v='))?.src.match(/\?v=(\d+)/) || [])[1] || '';
-  const autoPollUpdate = async () => {
-    const pill = document.getElementById('jagaAdminGhVerPill');
-    if (!pill) return;
-    let ghN = Number(localStorage.getItem('jaga_gh_exact') || '548'), foundNew = false;
-    try {
-      const [rApi, rHtml] = await Promise.all([
-        fetch('https://api.github' + '.com/repos/jagaSploty/jaga-sploty/commits?per_page=1&_=' + Date.now(), { cache: 'no-store' }),
-        fetch(location.origin + '/index.html?nc=' + Date.now(), { cache: 'no-store' })
-      ]);
-      const m = rApi.ok ? (rApi.headers.get('Link') || '').match(/[?&]page=(\d+)>;\s*rel="last"/) : null;
-      const srvN = m ? Number(m[1]) : 0;
-      const htmlTxt = rHtml.ok ? await rHtml.text() : '';
-      const srvV = (htmlTxt.match(/extra\.js\?v=(\d+)/) || [])[1] || '';
-      if (srvN > ghN) { ghN = srvN; localStorage.setItem('jaga_gh_exact', String(srvN)); foundNew = true; }
-      if (srvV && loadedV && srvV !== loadedV) { foundNew = true; if (srvN <= ghN) ghN = Math.max(ghN, Number(localStorage.getItem('jaga_gh_seen') || ghN) + 1); }
-    } catch (x) {}
-    if (foundNew) {
-      const isPh = document.documentElement.classList.contains('is-phone') || window.innerWidth <= 1024;
-      const st = pill.querySelector('strong');
-      if (st) st.textContent = isPh ? ('#' + ghN + ' Klik') : ('Aktualizacja: #' + ghN + ' (NOWA! Kliknij)');
-      pill.style.borderColor = '#facc15';
-      pill.style.boxShadow = '0 0 12px rgba(250,204,21,0.55)';
-    }
+  const lockScroll = (on) => {
+    document.documentElement.style.overflow = on ? 'hidden' : '';
+    document.body.style.overflow = on ? 'hidden' : '';
   };
-  setInterval(autoPollUpdate, 10000);
-  setTimeout(autoPollUpdate, 2000);
+
+  window.JagaRouter = {
+    registerModalOpen(type, ctx) {
+      lockScroll(true);
+      if (history.state?.jagaModal === type) return;
+      try {
+        history.pushState(Object.assign({}, history.state || {}, { jagaModal: type, ctx: ctx || null }), '', location.href);
+      } catch (e) {}
+    },
+    consumeModalState(type) {
+      lockScroll(!!getActiveModalId());
+      if (history.state?.jagaModal === type) {
+        ignorePop = true;
+        try { history.back(); } catch (e) { ignorePop = false; }
+      }
+    },
+    closeActiveModalFromPop() {
+      const mId = getActiveModalId();
+      if (!mId) return false;
+      if (mId === 'jagaInstantBox' && typeof window._closeInstantFromRouter === 'function') window._closeInstantFromRouter();
+      else if (mId === 'jagaZoomOverlay' && typeof window.closeJagaFeed === 'function') window.closeJagaFeed(true);
+      else document.getElementById(mId)?.remove();
+      lockScroll(false);
+      return true;
+    },
+    navigateAdmin(subTab, collageOpen) {
+      const nextHash = collageOpen ? '#admin-collages' : (subTab && subTab !== 'hub' ? '#admin-' + subTab : '#admin');
+      if (location.hash !== nextHash) {
+        try { history.pushState({ page: 'admin', adminTab: subTab || 'hub', collageOpen: !!collageOpen }, '', nextHash); } catch (e) {}
+      }
+    },
+    isIgnoringPop() { return ignorePop; },
+    clearIgnorePop() { ignorePop = false; }
+  };
 })();
 
+// === CENTRALNY LISTENER POPSTATE I INTEGRACJA KOLAZY/MODALI (V132 - CZESC 2) ===
+(function(){
+  if (window._jagaRouterWiredV132) return; window._jagaRouterWiredV132 = true;
 
+  new MutationObserver(() => {
+    const m = document.querySelector('#jagaMoveModal, #jagaDelGroupModal');
+    if (m && !m.dataset.routed) {
+      m.dataset.routed = '1';
+      window.JagaRouter.registerModalOpen(m.id);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 
+  window.closeJagaAdminModal = function(fromPop) {
+    const m = document.getElementById('jagaMoveModal') || document.getElementById('jagaDelGroupModal');
+    if (!m) return;
+    const id = m.id;
+    m.remove();
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    if (!fromPop) window.JagaRouter.consumeModalState(id);
+  };
+
+  window.openCollageFolderView = function() {
+    const hasCols = (window.allPhotos || []).some(p => String(p.album_name || '').includes(' / '));
+    if (!hasCols) return alert('Brak kolaży — utwórz kolaż przyciskiem „Przenieś” przy zdjęciu.');
+    window._admCollageFolderOpen = true;
+    window.renderCustomAlbumsManager?.();
+    window.JagaRouter.navigateAdmin('photos', true);
+  };
+
+  window.closeCollageFolderView = function(fromPop) {
+    window._admCollageFolderOpen = false;
+    window.renderCustomAlbumsManager?.();
+    if (!fromPop && location.hash === '#admin-collages') { try { history.back(); } catch (e) {} }
+    requestAnimationFrame(() => document.querySelector('#admCustomAlbumsBox button[onclick*="openCollageFolderView"]')?.focus());
+  };
+
+  const origSwitch = window.switchAdmTab;
+  window.switchAdmTab = function(n, fromPop) {
+    const target = ['hub', 'photos', 'blacklist', 'lock', 'stats', 'offer'].includes(n) ? n : 'hub';
+    window._admCollageFolderOpen = false;
+    if (!fromPop) window.JagaRouter.navigateAdmin(target, false);
+    if (typeof origSwitch === 'function') origSwitch(target, true);
+  };
+
+  window.addEventListener('popstate', function(e) {
+    if (window.JagaRouter.isIgnoringPop()) { window.JagaRouter.clearIgnorePop(); e.stopImmediatePropagation(); return; }
+    if (window.JagaRouter.closeActiveModalFromPop()) { e.stopImmediatePropagation(); return; }
+    const h = location.hash || '#home';
+    if (window._admCollageFolderOpen && h !== '#admin-collages') { e.stopImmediatePropagation(); window.closeCollageFolderView(true); return; }
+    if (h.startsWith('#admin-')) { e.stopImmediatePropagation(); window.switchAdmTab(h.replace('#admin-', ''), true); return; }
+    if (h === '#admin') { e.stopImmediatePropagation(); window.switchAdmTab('hub', true); return; }
+  }, true);
+})();
