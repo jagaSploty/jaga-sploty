@@ -1,4 +1,4 @@
-﻿// Service worker: network-first, without removing unrelated caches.
+﻿// Service worker v621: network-first
 self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', event => {
