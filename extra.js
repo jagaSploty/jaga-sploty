@@ -5164,8 +5164,8 @@ window.renameCollageGroup = function(fullColName) {
   };
 })();
 
-// === CENTRALNY LISTENER POPSTATE I INTEGRACJA KOLAZY/MODALI (V132 - CZESC 2) ===
-(function(){
+// === V132-2 WYLACZONY ===
+(function(){ return;
   if (window._jagaRouterWiredV132) return; window._jagaRouterWiredV132 = true;
 
   new MutationObserver(() => {
@@ -5277,8 +5277,8 @@ window.renameCollageGroup = function(fullColName) {
   setInterval(() => { if (document.visibilityState === 'visible') checkVersionNow(); }, 45000);
 })();
 
-// === PRZYWROCENIE WYGLADU PRZYCISKU I STRONY KOLAZY U ADMINA (V134) ===
-(function(){
+// === V134 WYLACZONY ===
+(function(){ return;
   if (window._jagaRestoreCollageViewV134) return; window._jagaRestoreCollageViewV134 = true;
   const origMgr = window.renderCustomAlbumsManager;
   window.renderCustomAlbumsManager = function() {
@@ -6008,105 +6008,59 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
 
 
-// === MODUL V172: CZYSTY STOS LIFO ZOLTEJ STRZALKI W ADMINIE (LAPTOP) ===
+
+// === MODUL V172: CZYSTY STOS LIFO ZOLTEJ STRZALKI W ADMINIE ===
 (function(){
   if (window._jagaNavV172) return; window._jagaNavV172 = true;
-  const state = { stack: [{ tab: 'hub', sub: '', folder: '' }], restoring: false };
-  const sameV = (a, b) => a && b && (a.tab||'') === (b.tab||'') && (a.sub||'') === (b.sub||'') && (a.folder||'') === (b.folder||'');
-  const isAdmActive = () => !!document.getElementById('page-admin')?.classList.contains('active');
-
-  const hideLegacyUploadForm = () => {
-    const pt = document.getElementById('admTab-photos'); if (!pt) return;
-    Array.from(pt.children).forEach(el => {
-      if (el.id !== 'jagaTwoFoldersShell' && el.id !== 'admCustomAlbumsBox' && el.id !== 'jagaCustomFoldersMount') {
-        el.style.setProperty('display', 'none', 'important');
-      }
-    });
-  };
-
-  const paintArrow = () => {
-    let b = document.getElementById('btnBackTop');
-    if (!b) { b = document.createElement('button'); b.id = 'btnBackTop'; b.type = 'button'; document.body.appendChild(b); }
-    const hasModal = !!document.querySelector('#jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
-    const show = isAdmActive() && (state.stack.length > 1 || hasModal);
-    const hdr = document.querySelector('header');
-    const hdrBot = hdr ? Math.max(0, Math.round(hdr.getBoundingClientRect().bottom)) : 0;
+  const st = { stack: [{ tab: 'hub', sub: '', folder: '' }], busy: false };
+  const isAdm = () => !!document.getElementById('page-admin')?.classList.contains('active');
+  const hideOld = () => { const pt = document.getElementById('admTab-photos'); if (!pt) return; Array.from(pt.children).forEach(el => { if (el.id !== 'jagaTwoFoldersShell' && el.id !== 'admCustomAlbumsBox' && el.id !== 'jagaCustomFoldersMount') el.style.setProperty('display', 'none', 'important'); }); };
+  const paint = () => {
+    let b = document.getElementById('btnBackTop'); if (!b) { b = document.createElement('button'); b.id = 'btnBackTop'; b.type = 'button'; document.body.appendChild(b); }
+    const hasM = !!document.querySelector('#jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
+    const show = isAdm() && (st.stack.length > 1 || hasM);
+    const hb = document.querySelector('header')?.getBoundingClientRect().bottom || 0;
     if (b.parentElement !== document.body) document.body.appendChild(b);
-    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); window.JagaNav.BACK(); };
-    b.style.cssText = 'display:' + (show ? 'inline-flex' : 'none') + '!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:' + (hdrBot > 10 ? hdrBot + 8 : 14) + 'px!important;left:12px!important;padding:7px 11px!important;background:#141110!important;border:2px solid #facc15!important;border-radius:8px!important;z-index:2147483645!important;cursor:pointer!important;visibility:visible!important;opacity:1!important;';
+    b.onclick = e => { e.preventDefault(); e.stopPropagation(); window.JagaNav.BACK(); };
+    b.style.cssText = 'display:' + (show ? 'inline-flex' : 'none') + '!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:' + (hb > 10 ? Math.round(hb) + 8 : 14) + 'px!important;left:12px!important;padding:7px 11px!important;background:#141110!important;border:2px solid #facc15!important;border-radius:8px!important;z-index:2147483645!important;cursor:pointer!important;';
     b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
   };
-  window.syncTopBackButton = paintArrow;
-  window.addEventListener('scroll', paintArrow, { passive: true });
-
-  const applyAdmView = (v) => {
-    state.restoring = true;
+  window.syncTopBackButton = paint; window.addEventListener('scroll', paint, { passive: true });
+  const oSw = window.switchAdmTab;
+  const apply = v => {
+    st.busy = true;
     try {
-      window.ensureAdminOfferTab?.(); window.ensureAdminStatsTab?.(); window.ensureAdminHubTab?.();
       const t = v.tab || 'hub';
       ['hub','photos','blacklist','lock','stats','offer'].forEach(k => { const el = document.getElementById('admTab-' + k); if (el) el.style.display = (k === t ? 'block' : 'none'); });
       window.renderDynamicAdminNav?.(t);
       window._admPhotosMainMode = (t === 'photos' && v.sub) ? v.sub : 'closed';
       window._admCollageFolderOpen = (t === 'photos' && v.sub === 'collages');
-      window._admExpandedFolders?.clear?.();
-      if (v.folder) window._admExpandedFolders?.add?.(v.folder);
-      if (t === 'photos') { window.renderPhotosAndCollagesHub?.(); hideLegacyUploadForm(); }
+      window._admExpandedFolders?.clear?.(); if (v.folder) window._admExpandedFolders?.add?.(v.folder);
+      if (t === 'photos') { window.renderPhotosAndCollagesHub?.(); hideOld(); }
       if (t === 'blacklist') window.loadBlacklist?.();
       if (t === 'lock') window.buildFullSettingsTab?.();
       if (t === 'offer') window.renderAdminOfferManager?.();
-      if (t === 'stats') {
-        window.loadAdminStats?.();
-        const sBox = document.getElementById('admStatsBox'), vM = document.getElementById('admVisitorsMount'), dM = document.getElementById('admDesktopAnalyticsMount');
-        if (sBox) sBox.style.display = (!v.sub || v.sub === 'summary') ? 'block' : 'none';
-        if (vM) { vM.style.display = (v.sub === 'history') ? 'block' : 'none'; if (v.sub === 'history') window.renderVisitorsHistoryTab?.(); }
-        if (dM) { dM.style.display = (v.sub === 'full') ? 'block' : 'none'; if (v.sub === 'full') window.renderDesktopFullAnalytics?.(); }
-      }
-      window.scrollTo(0, 0);
-    } finally { state.restoring = false; paintArrow(); }
+      if (t === 'stats') { window.loadAdminStats?.(); const s = document.getElementById('admStatsBox'), vm = document.getElementById('admVisitorsMount'), dm = document.getElementById('admDesktopAnalyticsMount'); if (s) s.style.display = (!v.sub || v.sub === 'summary') ? 'block' : 'none'; if (vm) { vm.style.display = v.sub === 'history' ? 'block' : 'none'; if (v.sub === 'history') window.renderVisitorsHistoryTab?.(); } if (dm) { dm.style.display = v.sub === 'full' ? 'block' : 'none'; if (v.sub === 'full') window.renderDesktopFullAnalytics?.(); } }
+    } finally { st.busy = false; paint(); }
   };
-
   window.JagaNav = {
-    get state() { return state; },
-    RESET_ADMIN() { document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove()); state.stack = [{ tab: 'hub', sub: '', folder: '' }]; applyAdmView(state.stack[0]); },
-    PUSH(v) { if (state.restoring || !isAdmActive()) return; const top = state.stack[state.stack.length - 1] || { tab: 'hub', sub: '', folder: '' }; const next = Object.assign({ tab: top.tab, sub: '', folder: '' }, v); if (!sameV(top, next)) state.stack.push(next); paintArrow(); },
-    BACK() {
-      if (!isAdmActive()) { paintArrow(); return; }
-      if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); paintArrow(); return; }
-      if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); paintArrow(); return; }
-      if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); paintArrow(); return; }
-      if (state.stack.length <= 1) { paintArrow(); return; }
-      state.stack.pop();
-      applyAdmView(state.stack[state.stack.length - 1]);
-    }
+    get state() { return st; },
+    RESET_ADMIN() { document.querySelectorAll('#jagaColSettingsSheet,#jagaInstantBox,#jagaMoveModal,#jagaDelGroupModal,#jagaFbConfirmModal').forEach(e => e.remove()); st.stack = [{ tab: 'hub', sub: '', folder: '' }]; apply(st.stack[0]); },
+    PUSH(v) { if (st.busy || !isAdm()) return; const top = st.stack[st.stack.length - 1], nx = Object.assign({ tab: top.tab, sub: '', folder: '' }, v); if (top.tab !== nx.tab || top.sub !== nx.sub || top.folder !== nx.folder) st.stack.push(nx); paint(); },
+    BACK() { if (!isAdm()) return; if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); paint(); return; } if (document.querySelector('#jagaInstantBox,#jagaMoveModal,#jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); paint(); return; } if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); paint(); return; } if (st.stack.length <= 1) { paint(); return; } st.stack.pop(); apply(st.stack[st.stack.length - 1]); }
   };
-
-  const origHub = window.renderPhotosAndCollagesHub;
+  window.switchAdmTab = function(n, fp) { const t = ['hub','photos','blacklist','lock','stats','offer'].includes(n) ? n : 'hub'; oSw?.(t, true); if (!st.busy) { if (t === 'hub') st.stack = [{ tab: 'hub', sub: '', folder: '' }]; else window.JagaNav.PUSH({ tab: t, sub: t === 'photos' ? 'closed' : '' }); } hideOld(); paint(); };
+  const oHub = window.renderPhotosAndCollagesHub;
   window.renderPhotosAndCollagesHub = function() {
-    origHub?.(); hideLegacyUploadForm();
+    oHub?.(); hideOld();
     const m = window._admPhotosMainMode || 'closed', r = document.getElementById('btnTabAdmPhotos')?.parentElement;
     if (r) r.style.display = (m === 'closed') ? 'flex' : 'none';
     const bP = document.getElementById('btnTabAdmPhotos'), bC = document.getElementById('btnTabAdmCollages');
-    if (bP && !bP.dataset.navW) { bP.dataset.navW = '1'; const o1 = bP.onclick; bP.onclick = () => { o1?.(); window.JagaNav.PUSH({ tab: 'photos', sub: window._admPhotosMainMode || 'closed' }); }; }
-    if (bC && !bC.dataset.navW) { bC.dataset.navW = '1'; const o2 = bC.onclick; bC.onclick = () => { o2?.(); window.JagaNav.PUSH({ tab: 'photos', sub: window._admPhotosMainMode || 'closed' }); }; }
-    paintArrow();
+    if (bP) bP.onclick = () => { window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false; window.JagaNav.PUSH({ tab: 'photos', sub: 'photos' }); window.renderPhotosAndCollagesHub(); };
+    if (bC) bC.onclick = () => { window._admPhotosMainMode = 'collages'; window._admCollageFolderOpen = true; window.JagaNav.PUSH({ tab: 'photos', sub: 'collages' }); window.renderPhotosAndCollagesHub(); };
+    paint();
   };
-  const origToggle = window._toggleAdmFolder;
-  window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); origToggle?.(f); window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: op ? f : '' }); };
-
-  document.addEventListener('click', (e) => {
-    const topL = e.target.closest?.('header a, header button, .nav-links a');
-    if (topL && !topL.closest('.menu-toggle')) {
-      const m = (topL.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/);
-      const raw = m ? m[1] : ((topL.id || '').replace('nav-', '') || (topL.getAttribute('href') || '').replace('#', '') || 'home');
-      if (raw === 'admin') window.JagaNav.RESET_ADMIN(); else { state.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paintArrow, 40); }
-      return;
-    }
-    if (state.restoring || !isAdmActive()) return;
-    const admTile = e.target.closest?.('#admTab-hub button[onclick*="switchAdmTab("]');
-    if (admTile) { const m = (admTile.getAttribute('onclick') || '').match(/switchAdmTab\(['"]([^'"]+)/); if (m && m[1] !== 'hub') window.JagaNav.PUSH({ tab: m[1], sub: m[1] === 'photos' ? 'closed' : '' }); return; }
-    if (e.target.closest?.('#jagaVisitorsSubTabBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); return; }
-    if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); return; }
-    if (e.target.closest?.('#jagaSummarySubTabBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); return; }
-  }, true);
-  setTimeout(() => { hideLegacyUploadForm(); paintArrow(); }, 120);
+  window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); if (op) window._admExpandedFolders.add(f); else window._admExpandedFolders.delete(f); window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: op ? f : '' }); window.renderPhotosAndCollagesHub(); };
+  document.addEventListener('click', e => { const tl = e.target.closest?.('header a, .nav-links a'); if (tl) { const raw = (tl.id || '').replace('nav-', '') || 'home'; if (raw === 'admin') window.JagaNav.RESET_ADMIN(); else { st.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paint, 40); } } if (!st.busy && isAdm()) { if (e.target.closest?.('#jagaVisitorsSubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); if (e.target.closest?.('#jagaSummarySubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); } }, true);
+  setTimeout(() => { hideOld(); paint(); }, 120);
 })();
