@@ -5493,8 +5493,8 @@ window.renameCollageGroup = function(fullColName) {
   };
 })();
 
-// === ZOLTA STRZALKA WSTECZ NA LAPTOPIE + CZYSTY PODGLAD BEZ SUWAKOW (V146-B) ===
-(function(){
+// === V146-B WYLACZONY ===
+(function(){ return;
   // 1. Zolta strzalka (#btnBackTop) na laptopie cofa dokladnie o 1 poziom wstecz
   document.addEventListener('click', (e) => {
     const backBtn = e.target.closest?.('#btnBackTop');
@@ -6007,12 +6007,22 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
 
 
-// === MODUL V172: STOS LIFO ZOLTEJ STRZALKI WYLACZNIE W SEKCJI ADMINA ===
+
+// === MODUL V172: CZYSTY STOS LIFO ZOLTEJ STRZALKI W ADMINIE (LAPTOP) ===
 (function(){
   if (window._jagaNavV172) return; window._jagaNavV172 = true;
   const state = { stack: [{ tab: 'hub', sub: '', folder: '' }], restoring: false };
   const sameV = (a, b) => a && b && (a.tab||'') === (b.tab||'') && (a.sub||'') === (b.sub||'') && (a.folder||'') === (b.folder||'');
   const isAdmActive = () => !!document.getElementById('page-admin')?.classList.contains('active');
+
+  const hideLegacyUploadForm = () => {
+    const pt = document.getElementById('admTab-photos'); if (!pt) return;
+    Array.from(pt.children).forEach(el => {
+      if (el.id !== 'jagaTwoFoldersShell' && el.id !== 'admCustomAlbumsBox' && el.id !== 'jagaCustomFoldersMount') {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+  };
 
   const paintArrow = () => {
     let b = document.getElementById('btnBackTop');
@@ -6028,7 +6038,6 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   window.syncTopBackButton = paintArrow;
   window.addEventListener('scroll', paintArrow, { passive: true });
-  window.addEventListener('resize', paintArrow, { passive: true });
 
   const applyAdmView = (v) => {
     state.restoring = true;
@@ -6041,7 +6050,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       window._admCollageFolderOpen = (t === 'photos' && v.sub === 'collages');
       window._admExpandedFolders?.clear?.();
       if (v.folder) window._admExpandedFolders?.add?.(v.folder);
-      if (t === 'photos') window.renderPhotosAndCollagesHub?.();
+      if (t === 'photos') { window.renderPhotosAndCollagesHub?.(); hideLegacyUploadForm(); }
       if (t === 'blacklist') window.loadBlacklist?.();
       if (t === 'lock') window.buildFullSettingsTab?.();
       if (t === 'offer') window.renderAdminOfferManager?.();
@@ -6072,27 +6081,32 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
 
   const origHub = window.renderPhotosAndCollagesHub;
-  window.renderPhotosAndCollagesHub = function() { origHub?.(); const m = window._admPhotosMainMode || 'closed', r = document.getElementById('btnTabAdmPhotos')?.parentElement; if (r) r.style.display = (m === 'closed') ? 'flex' : 'none'; paintArrow(); };
+  window.renderPhotosAndCollagesHub = function() {
+    origHub?.(); hideLegacyUploadForm();
+    const m = window._admPhotosMainMode || 'closed', r = document.getElementById('btnTabAdmPhotos')?.parentElement;
+    if (r) r.style.display = (m === 'closed') ? 'flex' : 'none';
+    const bP = document.getElementById('btnTabAdmPhotos'), bC = document.getElementById('btnTabAdmCollages');
+    if (bP && !bP.dataset.navW) { bP.dataset.navW = '1'; const o1 = bP.onclick; bP.onclick = () => { o1?.(); window.JagaNav.PUSH({ tab: 'photos', sub: window._admPhotosMainMode || 'closed' }); }; }
+    if (bC && !bC.dataset.navW) { bC.dataset.navW = '1'; const o2 = bC.onclick; bC.onclick = () => { o2?.(); window.JagaNav.PUSH({ tab: 'photos', sub: window._admPhotosMainMode || 'closed' }); }; }
+    paintArrow();
+  };
   const origToggle = window._toggleAdmFolder;
-  window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); origToggle?.(f); if (op) window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: f }); else window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: '' }); };
+  window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); origToggle?.(f); window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: op ? f : '' }); };
 
   document.addEventListener('click', (e) => {
     const topL = e.target.closest?.('header a, header button, .nav-links a');
     if (topL && !topL.closest('.menu-toggle')) {
       const m = (topL.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/);
       const raw = m ? m[1] : ((topL.id || '').replace('nav-', '') || (topL.getAttribute('href') || '').replace('#', '') || 'home');
-      if (raw === 'admin') { window.JagaNav.RESET_ADMIN(); }
-      else { state.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paintArrow, 40); }
+      if (raw === 'admin') window.JagaNav.RESET_ADMIN(); else { state.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paintArrow, 40); }
       return;
     }
     if (state.restoring || !isAdmActive()) return;
     const admTile = e.target.closest?.('#admTab-hub button[onclick*="switchAdmTab("]');
     if (admTile) { const m = (admTile.getAttribute('onclick') || '').match(/switchAdmTab\(['"]([^'"]+)/); if (m && m[1] !== 'hub') window.JagaNav.PUSH({ tab: m[1], sub: m[1] === 'photos' ? 'closed' : '' }); return; }
-    if (e.target.closest?.('#btnTabAdmPhotos')) { const next = (window._admPhotosMainMode === 'photos') ? 'closed' : 'photos'; window.JagaNav.PUSH({ tab: 'photos', sub: next }); return; }
-    if (e.target.closest?.('#btnTabAdmCollages')) { const next = (window._admPhotosMainMode === 'collages') ? 'closed' : 'collages'; window.JagaNav.PUSH({ tab: 'photos', sub: next }); return; }
     if (e.target.closest?.('#jagaVisitorsSubTabBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); return; }
     if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); return; }
     if (e.target.closest?.('#jagaSummarySubTabBtn')) { window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); return; }
   }, true);
-  setTimeout(paintArrow, 100);
+  setTimeout(() => { hideLegacyUploadForm(); paintArrow(); }, 120);
 })();
