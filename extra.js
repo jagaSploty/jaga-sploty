@@ -6005,6 +6005,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
 
 
+
 // === MODUL V172: DETERMINISTYCZNY STOS LIFO (ROOT / DEEP / BACK) ===
 (function(){
   if (window._jagaNavV172) return; window._jagaNavV172 = true;
@@ -6028,7 +6029,8 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
 
   const paintArrow = () => {
-    const b = document.getElementById('btnBackTop'); if (!b) return;
+    let b = document.getElementById('btnBackTop');
+    if (!b) { b = document.createElement('button'); b.id = 'btnBackTop'; b.type = 'button'; document.body.appendChild(b); }
     const hasModal = !!document.querySelector('#jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
     const show = (state.stack.length > 0 || hasModal);
     const hdr = document.querySelector('header');
@@ -6041,15 +6043,15 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window.syncTopBackButton = paintArrow;
   window.addEventListener('scroll', paintArrow, { passive: true });
   window.addEventListener('resize', paintArrow, { passive: true });
+  const origShowPage = window.showPage;
   const applyView = (v) => {
     state.restoring = true;
     try {
-      const targetId = 'page-' + (v.page || 'home');
-      document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === targetId));
-      window.syncActiveNavLink?.(v.page);
-      if (v.page === 'opinie') window.loadReviews?.();
-      if (v.page === 'album') window.renderAlbum?.();
-      if (v.page === 'admin') {
+      const pg = v.page || 'home';
+      if (typeof origShowPage === 'function') origShowPage(pg);
+      else document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + pg));
+      window.syncActiveNavLink?.(pg);
+      if (pg === 'admin') {
         window.ensureAdminOfferTab?.(); window.ensureAdminStatsTab?.(); window.ensureAdminHubTab?.();
         const t = v.tab || 'hub';
         ['hub','photos','blacklist','lock','stats','offer'].forEach(k => { const el = document.getElementById('admTab-' + k); if (el) el.style.display = (k === t ? 'block' : 'none'); });
