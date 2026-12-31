@@ -2213,7 +2213,7 @@ window.loadReviews = async function() {
   else setTimeout(window.checkUnreadVisitsBadge, 700);
 })();
 
-window.deleteVisitorRow = async function(id) { if (!confirm('Usunąć ten wpis?')) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
+window.deleteVisitorRow = async function(id) { if (!(await window.jagaDialog('Czy na pewno usunąć ten wpis?', true))) return; const { error } = await sb.rpc('jaga_delete_visitor_log', { p_id: id }); if (error) return alert('Błąd: ' + error.message); await window.renderVisitorsHistoryTab(); await window.checkUnreadVisitsBadge(); };
 
 // === DEDYKOWANY TRACKER FORMULARZY KONTAKTOWYCH ===
 (function(){
@@ -3113,7 +3113,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   window.deletePhotoFromFacebook = async function(photoId) {
     const ph = (typeof allPhotos !== 'undefined') ? allPhotos.find(x => Number(x.id) === Number(photoId)) : null;
     if (!ph || !ph.fb_post_id) return;
-    if (!confirm('Czy na pewno chcesz USUNĄĆ post ze zdjęciem Nr ' + ph.photo_number + ' z Facebooka?')) return;
+    if (!(await window.jagaDialog('Czy na pewno chcesz USUNĄĆ post ze zdjęciem Nr ' + ph.photo_number + ' z Facebooka?', true))) return;
     alert('Gotowe do podpięcia Webhooka usuwania w kroku 2 (ID posta: ' + ph.fb_post_id + ').');
   };
 
@@ -3520,7 +3520,7 @@ window.openDeleteGroupDialog = function(groupName, isCollage) {
     window.renderCustomAlbumsManager?.();
   };
   document.getElementById('btnDelFolderAndPhotos').onclick = async () => {
-    if (!confirm('Czy na pewno TRWALE usunąć ' + list.length + ' zdjęć wraz z folderem "' + groupName + '"?')) return;
+    if (!(await window.jagaDialog('Czy na pewno TRWALE usunąć ' + list.length + ' zdjęć wraz z folderem "' + groupName + '"?', true))) return;
     ov.remove();
     const paths = list.map(p => p.storage_path).filter(Boolean);
     if (paths.length) await sb.storage.from('album-photos').remove(paths);
@@ -4281,7 +4281,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
     };
 
     document.getElementById('btnColDelAll').onclick = async () => {
-      if (!confirm('Czy na pewno TRWALE usunąć kolaż "' + grp.sub + '" wraz ze wszystkimi zdjęciami (' + grp.items.length + ')?')) return;
+      if (!(await window.jagaDialog('Czy na pewno TRWALE usunąć kolaż "' + grp.sub + '" wraz ze wszystkimi zdjęciami (' + grp.items.length + ')?', true))) return;
       window.closeJagaAdminModal?.(false);
       const paths = grp.items.map(p => p.storage_path).filter(Boolean);
       if (paths.length) await sb.storage.from('album-photos').remove(paths);
@@ -4854,7 +4854,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
 
   const origDelRow = window.deleteVisitorRow;
   window.deleteVisitorRow = async function(id) {
-    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    if (!(await window.jagaDialog('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)', true))) return;
     const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
     if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
     document.querySelector('tr[data-vid="' + id + '"]')?.remove();
@@ -4881,7 +4881,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   
 
   window.deleteVisitorLog = async function(id) {
-    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    if (!(await window.jagaDialog('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)', true))) return;
     const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
     if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
     const btn = document.querySelector('#admVisitorHistoryList button[onclick*="deleteVisitorLog(' + id + ')"]');
@@ -4917,7 +4917,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
   };
 
   window.deleteVisitorLog = async function(id) {
-    if (!confirm('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)')) return;
+    if (!(await window.jagaDialog('Usunąć ten wpis z Historii odwiedzających? (Dane pozostaną zachowane w Pełnej analityce)', true))) return;
     const hidden = JSON.parse(localStorage.getItem('jaga_hidden_hist_ids') || '[]');
     if (!hidden.includes(String(id))) { hidden.push(String(id)); localStorage.setItem('jaga_hidden_hist_ids', JSON.stringify(hidden)); }
     document.querySelectorAll('button[onclick*="deleteVisitorLog(' + id + ')"]').forEach(btn => {
@@ -5818,7 +5818,7 @@ window._renderCollageStudioPanels = function(flipDir) {
     const extraWarn = isInSub
       ? ('\n\n⚠️ UWAGA: To zdjęcie należy również do: "' + alb + '"!\nUsunięcie go w folderze OGÓLNY spowoduje TRWAŁE usunięcie go także z kolażu oraz z folderu osobistego!')
       : '\n\n⚠️ UWAGA: Zdjęcie zostanie trwale usunięte z bazy oraz z każdego miejsca na stronie!';
-    if (!confirm('Czy na pewno usunąć zdjęcie Nr ' + (ph?.photo_number || id) + '?' + extraWarn)) return;
+    if (!(await window.jagaDialog('Czy na pewno usunąć zdjęcie Nr ' + (ph?.photo_number || id) + '?' + extraWarn, true))) return;
     window._skipNextConfirm = true;
     const origConf = window.confirm;
     window.confirm = () => true;
@@ -6075,4 +6075,56 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); if (op) window._admExpandedFolders.add(f); else window._admExpandedFolders.delete(f); window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: op ? f : '' }); window.renderPhotosAndCollagesHub(); };
   document.addEventListener('click', e => { const tl = e.target.closest?.('header a, .nav-links a'); if (tl) { const raw = (tl.id || '').replace('nav-', '') || 'home'; if (raw === 'admin') window.JagaNav.RESET_ADMIN(); else { st.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paint, 40); } } if (!st.busy && isAdm()) { if (e.target.closest?.('#jagaVisitorsSubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); if (e.target.closest?.('#jagaSummarySubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); } }, true);
   setTimeout(() => { hideOld(); paint(); }, 120);
+})();
+// === MODUL V173: WLASNE RAMKI INFORMACYJNE I POTWIERDZENIA W STYLU JAGA-STUDIO ===
+(function(){
+  if (window._jagaStyledDialogsV173) return; window._jagaStyledDialogsV173 = true;
+
+  window.jagaDialog = function(message, isConfirm, titleText) {
+    return new Promise((resolve) => {
+      document.getElementById('jagaStyledAlertOverlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'jagaStyledAlertOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+
+      const box = document.createElement('div');
+      box.style.cssText = 'background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:20px 18px;width:100%;max-width:410px;color:#F9F6F0;box-shadow:0 18px 46px rgba(0,0,0,0.95),0 0 20px rgba(197,155,72,0.25);margin:auto;text-align:center;';
+
+      const title = titleText || (isConfirm ? '⚠️ Potwierdzenie' : '✨ Jaga-Studio Splotów');
+      const btnsHtml = isConfirm
+        ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">' +
+            '<button type="button" id="jagaDlgYes" style="padding:11px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">OK</button>' +
+            '<button type="button" id="jagaDlgNo" style="padding:11px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:14px;cursor:pointer;">Anuluj</button>' +
+          '</div>'
+        : '<div style="margin-top:16px;">' +
+            '<button type="button" id="jagaDlgYes" style="width:100%;padding:11px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:14px;cursor:pointer;">OK</button>' +
+          '</div>';
+
+      box.innerHTML =
+        '<div style="color:#facc15;font-size:16px;font-weight:800;margin-bottom:10px;">' + String(title) + '</div>' +
+        '<div style="font-size:14px;color:#F9F6F0;line-height:1.5;white-space:pre-line;word-break:break-word;">' + String(message ?? '').replace(/</g, '&lt;') + '</div>' +
+        btnsHtml;
+
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+
+      const finish = (val) => {
+        document.removeEventListener('keydown', onKey, true);
+        ov.remove();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
+      };
+      document.addEventListener('keydown', onKey, true);
+      document.getElementById('jagaDlgYes').onclick = () => finish(true);
+      const noBtn = document.getElementById('jagaDlgNo');
+      if (noBtn) noBtn.onclick = () => finish(false);
+      ov.onclick = (e) => { if (e.target === ov) finish(false); };
+      document.getElementById('jagaDlgYes').focus();
+    });
+  };
+
+  window.alert = function(msg) { window.jagaDialog(msg, false); };
 })();
