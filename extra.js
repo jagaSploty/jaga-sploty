@@ -6540,3 +6540,28 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   new MutationObserver(cleanClientAlbumUI).observe(document.body, { childList: true, subtree: true });
   setInterval(cleanClientAlbumUI, 500);
 })();
+// === MODUL V185: TRWALY ZAPIS PUSTYCH FOLDEROW W LOCALSTORAGE ===
+(function(){
+  if (window._jagaPersistEmptyFoldersV185) return; window._jagaPersistEmptyFoldersV185 = true;
+  const KEY = 'jaga_custom_albums_v1';
+
+  const loadStoredFolders = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const list = Array.isArray(raw) ? raw.map(x => String(x || '').trim()).filter(x => x && x !== 'Ogólny') : [];
+      window._extraManualFolders = Array.from(new Set([...(window._extraManualFolders || []), ...list]));
+    } catch (e) {}
+  };
+
+  loadStoredFolders();
+
+  const origHub185 = window.renderPhotosAndCollagesHub;
+  window.renderPhotosAndCollagesHub = function() {
+    loadStoredFolders();
+    if (typeof origHub185 === 'function') origHub185();
+    try {
+      const cur = Array.isArray(window._extraManualFolders) ? window._extraManualFolders.filter(x => x && x !== 'Ogólny') : [];
+      localStorage.setItem(KEY, JSON.stringify(Array.from(new Set(cur))));
+    } catch (e) {}
+  };
+})();
