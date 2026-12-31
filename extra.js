@@ -6296,3 +6296,101 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     });
   };
 })();
+// === MODUL V181: PELNA OBSLUGA ZMIANY NAZWY, USUWANIA FOLDERU I STOSU STRZALKI ===
+(function(){
+  if (window._jagaFolderLifecycleV181) return; window._jagaFolderLifecycleV181 = true;
+
+  const syncLocalFolderList = (removeName, addName) => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('jaga_custom_albums_v1') || '[]');
+      let list = Array.isArray(raw) ? raw.map(x => String(x || '').trim()).filter(Boolean) : [];
+      if (removeName) list = list.filter(x => x !== removeName && !x.startsWith(removeName + ' / '));
+      if (addName && addName !== 'Ogólny' && !list.includes(addName)) list.push(addName);
+      localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(list));
+    } catch (e) {}
+  };
+
+  window.renameCustomAlbum = function(oldName) {
+    const oldClean = String(oldName || '').trim();
+    if (!oldClean || oldClean === 'Ogólny') return alert('Album systemowy "Ogólny" nie może być edytowany.');
+    window.openJagaInstantInput('Nowa nazwa dla folderu "' + oldClean + '":', oldClean, false, async (newNameRaw) => {
+      const newName = String(newNameRaw || '').trim().replace(/\s+/g, ' ');
+      if (!newName || newName === oldClean) return;
+      if (newName === 'Ogólny') return alert('Nazwa "Ogólny" jest zarezerwowana dla folderu systemowego.');
+
+      const client = (typeof sb !== 'undefined' ? sb : null) || window.sb || window.supabaseClient;
+      if (!client) return alert('Brak połączenia z bazą Supabase.');
+
+      const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+      const matching = list.filter(ph => {
+        const a = String(ph.album_name || '').trim();
+        return a === oldClean || a.startsWith(oldClean + ' / ');
+      });
+
+      for (const ph of matching) {
+        const curA = String(ph.album_name || '').trim();
+        const nextA = curA === oldClean ? newName : (newName + curA.slice(oldClean.length));
+        const { data, error } = await client.from('photos').update({ album_name: nextA }).eq('id', ph.id).select('id');
+        if (error) return alert('Błąd Supabase: ' + error.message);
+        if (!data || !data.length) return alert('Baza Supabase zablokowała zmianę nazwy (brak uprawnień UPDATE dla photos).');
+        ph.album_name = nextA;
+      }
+
+      syncLocalFolderList(oldClean, newName);
+      if (typeof currentAlbum !== 'undefined' && currentAlbum === oldClean) currentAlbum = newName;
+      if (window._admExpandedFolders) {
+        window._admExpandedFolders.delete(oldClean);
+        window._admExpandedFolders.add(newName);
+      }
+      if (window.JagaNav && Array.isArray(window.JagaNav.stack)) {
+        window.JagaNav.stack.forEach(item => {
+          if (item && item.folder === oldClean) item.folder = newName;
+        });
+      }
+      if (typeof loadPhotos === 'function') await loadPhotos();
+      window.renderPhotosAndCollagesHub?.();
+    });
+  };
+  window.jagaDeleteFolderClean = async function(folderName, deletePhotosToo) {
+    const clean = String(folderName || '').trim();
+    if (!clean || clean === 'Ogólny') return;
+    const client = (typeof sb !== 'undefined' ? sb : null) || window.sb || window.supabaseClient;
+    if (!client) return alert('Brak połączenia z bazą Supabase.');
+
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+    const matching = list.filter(ph => {
+      const a = String(ph.album_name || '').trim();
+      return a === clean || a.startsWith(clean + ' / ');
+    });
+
+    if (deletePhotosToo) {
+      if (!(await window.jagaDialog('Czy na pewno TRWALE usunąć folder "' + clean + '" wraz ze wszystkimi zdjęciami (' + matching.length + ')?', true))) return;
+      for (const ph of matching) {
+        if (ph.storage_path) { try { await client.storage.from('photos').remove([ph.storage_path]); } catch (e) {} }
+        const { error } = await client.from('photos').delete().eq('id', ph.id);
+        if (error) return alert('Błąd usuwania zdjęcia: ' + error.message);
+      }
+    } else {
+      for (const ph of matching) {
+        const { error } = await client.from('photos').update({ album_name: 'Ogólny' }).eq('id', ph.id);
+        if (error) return alert('Błąd przenoszenia zdjęcia do Ogólny: ' + error.message);
+        ph.album_name = 'Ogólny';
+      }
+    }
+
+    syncLocalFolderList(clean, null);
+    if (window._admExpandedFolders) window._admExpandedFolders.delete(clean);
+    if (window.JagaNav && Array.isArray(window.JagaNav.stack)) {
+      while (window.JagaNav.stack.length && window.JagaNav.stack[window.JagaNav.stack.length - 1]?.folder === clean) {
+        window.JagaNav.stack.pop();
+      }
+    }
+    document.getElementById('jagaDelGroupModal')?.remove();
+    if (typeof loadPhotos === 'function') await loadPhotos();
+    window.renderPhotosAndCollagesHub?.();
+    window.syncTopBackButton?.();
+  };
+
+  window.deleteCustomAlbum = function(folderName) { window.jagaDeleteFolderClean(folderName, false); };
+  window.deleteGroupAndPhotos = function(folderName) { window.jagaDeleteFolderClean(folderName, true); };
+})();
