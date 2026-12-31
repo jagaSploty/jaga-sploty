@@ -6004,6 +6004,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
 
 
+
 // === MODUL V172: DETERMINISTYCZNY STOS LIFO (ROOT / DEEP / BACK) ===
 (function(){
   if (window._jagaNavV172) return; window._jagaNavV172 = true;
@@ -6028,13 +6029,13 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
   const paintArrow = () => {
     const b = document.getElementById('btnBackTop'); if (!b) return;
-    b.removeAttribute('onclick');
     const hasModal = !!document.querySelector('#jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
     const show = (state.stack.length > 0 || hasModal);
     const hdr = document.querySelector('header');
     const hdrBot = hdr ? Math.max(0, Math.round(hdr.getBoundingClientRect().bottom)) : 0;
     if (b.parentElement !== document.body) document.body.appendChild(b);
-    b.style.cssText = 'display:' + (show ? 'inline-flex' : 'none') + '!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:' + (hdrBot > 10 ? hdrBot + 8 : 14) + 'px!important;left:12px!important;padding:6px 9px!important;background:rgba(20,17,16,0.95)!important;border:1.5px solid #facc15!important;border-radius:8px!important;z-index:2147483000!important;cursor:pointer!important;';
+    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); window.JagaNav.BACK(); };
+    b.style.cssText = 'display:' + (show ? 'inline-flex' : 'none') + '!important;align-items:center!important;justify-content:center!important;position:fixed!important;top:' + (hdrBot > 10 ? hdrBot + 8 : 14) + 'px!important;left:12px!important;padding:7px 11px!important;background:#141110!important;border:2px solid #facc15!important;border-radius:8px!important;z-index:2147483645!important;cursor:pointer!important;visibility:visible!important;opacity:1!important;';
     b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
   };
   window.syncTopBackButton = paintArrow;
@@ -6043,7 +6044,8 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   const applyView = (v) => {
     state.restoring = true;
     try {
-      document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === 'page-' + v.page));
+      const targetId = 'page-' + (v.page || 'home');
+      document.querySelectorAll('.page-view').forEach(s => s.classList.toggle('active', s.id === targetId));
       window.syncActiveNavLink?.(v.page);
       if (v.page === 'opinie') window.loadReviews?.();
       if (v.page === 'album') window.renderAlbum?.();
@@ -6091,9 +6093,16 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window._toggleAdmFolder = function(f) { if (!window._admExpandedFolders?.has(f)) window.JagaNav.DEEP({ page: 'admin', tab: 'photos', sub: 'photos', folder: f }); origToggle?.(f); };
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest?.('#btnBackTop')) { e.preventDefault(); e.stopImmediatePropagation(); window.JagaNav.BACK(); return; }
-    const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
-    if (topL) { e.preventDefault(); e.stopImmediatePropagation(); const page = (topL.id || '').replace('nav-', '') || 'home'; window.JagaNav.ROOT({ page, tab: page === 'admin' ? 'hub' : '' }); return; }
+    const topL = e.target.closest?.('header a, header button, .nav-links a');
+    if (topL && !topL.closest('.menu-toggle')) {
+      const oc = topL.getAttribute('onclick') || '';
+      const m = oc.match(/showPage\(['"]([^'"]+)/);
+      const raw = m ? m[1] : ((topL.id || '').replace('nav-', '') || (topL.getAttribute('href') || '').replace('#', '') || 'home');
+      const page = document.getElementById('page-' + raw) ? raw : 'home';
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.JagaNav.ROOT({ page, tab: page === 'admin' ? 'hub' : '' });
+      return;
+    }
     if (state.restoring) return;
     const pgBtn = e.target.closest?.('[onclick*="showPage("]');
     if (pgBtn && !pgBtn.closest('header')) { const m = (pgBtn.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/); if (m) window.JagaNav.DEEP({ page: m[1], tab: m[1] === 'admin' ? 'hub' : '' }); return; }
