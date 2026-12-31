@@ -6258,3 +6258,41 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     return true;
   };
 })();
+// === MODUL V179: PEWNE NADPISANIE ZMIANY NAZWY FOLDERU W SUPABASE ===
+(function(){
+  if (window._jagaRenameAlbumFinalV179) return; window._jagaRenameAlbumFinalV179 = true;
+
+  window.renameCustomAlbum = function(oldName) {
+    const oldClean = String(oldName || '').trim();
+    if (!oldClean || oldClean === 'Ogólny') return alert('Album systemowy "Ogólny" nie może być edytowany.');
+
+    window.openJagaInstantInput('Nowa nazwa dla albumu "' + oldClean + '":', oldClean, false, async (newNameRaw) => {
+      const newName = String(newNameRaw || '').trim().replace(/\s+/g, ' ');
+      if (!newName || newName === oldClean) return;
+      if (newName === 'Ogólny') return alert('Nazwa "Ogólny" jest zarezerwowana dla albumu systemowego.');
+
+      const client = (typeof sb !== 'undefined' ? sb : null) || window.sb || window.supabaseClient;
+      if (!client) return alert('Brak połączenia z bazą Supabase.');
+
+      const { error } = await client.from('photos').update({ album_name: newName }).eq('album_name', oldClean);
+      if (error) return alert('Błąd zmiany nazwy albumu: ' + error.message);
+
+      if (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) {
+        allPhotos.forEach(ph => { if (String(ph.album_name || '').trim() === oldClean) ph.album_name = newName; });
+      }
+      try {
+        const custom = JSON.parse(localStorage.getItem('jaga_custom_albums_v1') || '[]');
+        const updated = Array.from(new Set(custom.map(x => (x === oldClean ? newName : x)).concat(newName)));
+        localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(updated));
+      } catch (e) {}
+
+      if (typeof currentAlbum !== 'undefined' && currentAlbum === oldClean) currentAlbum = newName;
+      if (window._admExpandedFolders) {
+        window._admExpandedFolders.delete(oldClean);
+        window._admExpandedFolders.add(newName);
+      }
+      if (typeof loadPhotos === 'function') await loadPhotos();
+      if (typeof window.renderPhotosAndCollagesHub === 'function') window.renderPhotosAndCollagesHub();
+    });
+  };
+})();
