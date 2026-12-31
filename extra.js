@@ -6488,7 +6488,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
     const pubRoot = document.getElementById('gallerySection') || document.getElementById('publicGallery') || document.querySelector('main') || document.body;
     pubRoot.querySelectorAll('#albumSelectPublic option, #albumFilter option, .album-pill, .album-btn, [data-album]').forEach(el => {
-      if (el.closest('#adminPanelBox, footer, .footer, #adminLoginModal, #secretAdminTrigger')) return;
+      if (el.id === 'nav-admin' || el.closest('#adminPanelBox, header, nav, footer, .footer, #adminLoginModal, #secretAdminTrigger')) return;
       const v = el.value || el.getAttribute('data-album') || el.textContent || '';
       if (isProtected(v)) el.remove();
     });
@@ -6515,7 +6515,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
   const cleanClientAlbumUI = () => {
     document.querySelectorAll('button, a, option, [data-album]').forEach(el => {
-      if (el.closest('#adminPanelBox, footer, .footer, #adminLoginModal, #secretAdminTrigger')) return;
+      if (el.id === 'nav-admin' || el.closest('#adminPanelBox, header, nav, footer, .footer, #adminLoginModal, #secretAdminTrigger')) return;
       const txt = (el.textContent || el.value || el.getAttribute('data-album') || '').trim();
       if (txt && txt.length < 80 && hasAdminWord(txt)) el.remove();
     });
