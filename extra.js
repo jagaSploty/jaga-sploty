@@ -6565,3 +6565,53 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     } catch (e) {}
   };
 })();
+// === MODUL V186: ZATRZYMANIE LISTY FOLDEROW W MIEJSCU PO COFNIECIU / USUNIECIU ===
+(function(){
+  if (window._jagaRestoreFolderFocusV186) return; window._jagaRestoreFolderFocusV186 = true;
+
+  const focusFolderOnList = (folderName, fallbackPrevName) => {
+    const mount = document.getElementById('jagaCustomFoldersMount');
+    if (!mount) return;
+    const rows = Array.from(mount.querySelectorAll('div[onclick*="_toggleAdmFolder"]'));
+    if (!rows.length) return;
+    const findRow = (name) => name ? rows.find(r => (r.getAttribute('onclick') || '').includes("'" + name.replace(/'/g, "\\'") + "'")) : null;
+    const target = findRow(folderName) || findRow(fallbackPrevName) || rows[0];
+    if (!target) return;
+    const box = target.parentElement || target;
+    box.scrollIntoView({ behavior: 'auto', block: 'center' });
+    box.style.outline = '2px solid #facc15';
+    setTimeout(() => { if (box) box.style.outline = ''; }, 1400);
+  };
+
+  const origTog186 = window._toggleAdmFolder;
+  window._toggleAdmFolder = function(f) {
+    window._lastOpenedAdmFolder = f;
+    if (typeof origTog186 === 'function') origTog186(f);
+  };
+
+  if (window.JagaNav && typeof window.JagaNav.BACK === 'function') {
+    const origBack186 = window.JagaNav.BACK.bind(window.JagaNav);
+    window.JagaNav.BACK = function() {
+      const prevFolder = window._admExpandedFolders && window._admExpandedFolders.size > 0
+        ? Array.from(window._admExpandedFolders)[0]
+        : (window._lastOpenedAdmFolder || '');
+      origBack186();
+      if (prevFolder && (!window._admExpandedFolders || window._admExpandedFolders.size === 0)) {
+        setTimeout(() => focusFolderOnList(prevFolder, null), 40);
+      }
+    };
+  }
+
+  const origDel186 = window.jagaDeleteFolderClean;
+  if (typeof origDel186 === 'function') {
+    window.jagaDeleteFolderClean = async function(folderName, deletePhotosToo) {
+      const clean = String(folderName || '').trim();
+      const custom = Array.isArray(window._extraManualFolders) ? window._extraManualFolders.slice().sort((a, b) => a.localeCompare(b, 'pl')) : [];
+      const all = ['Ogólny', ...custom.filter(x => x && x !== 'Ogólny')];
+      const idx = all.indexOf(clean);
+      const prevNeighbor = idx > 0 ? all[idx - 1] : 'Ogólny';
+      await origDel186(folderName, deletePhotosToo);
+      setTimeout(() => focusFolderOnList(prevNeighbor, 'Ogólny'), 60);
+    };
+  }
+})();
