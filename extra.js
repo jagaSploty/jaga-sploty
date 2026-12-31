@@ -6184,3 +6184,26 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }).observe(document.body, { childList: true, subtree: true });
 })();
+// === MODUL V176: CZYSTY NAGLOWEK OTWARTEGO FOLDERU (BEZ PRZYCISKU ZWIN I BEZ KLIKALNOSCI) ===
+(function(){
+  if (window._jagaStaticOpenHeaderV176) return; window._jagaStaticOpenHeaderV176 = true;
+  const cleanOpenHeader = () => {
+    const mount = document.getElementById('jagaCustomFoldersMount');
+    if (!mount) return;
+    mount.querySelectorAll('div').forEach(el => {
+      if (el.textContent && el.textContent.includes('▲ Zwiń') && el.children.length <= 3 && el.offsetHeight > 0 && el.offsetHeight < 80) {
+        el.removeAttribute('onclick');
+        el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); };
+        el.style.cursor = 'default';
+        el.style.userSelect = 'none';
+        el.querySelectorAll('span, div, button').forEach(ch => {
+          if (ch.textContent && ch.textContent.trim() === '▲ Zwiń') {
+            ch.style.display = 'none';
+            ch.textContent = '';
+          }
+        });
+      }
+    });
+  };
+  new MutationObserver(cleanOpenHeader).observe(document.body, { childList: true, subtree: true });
+})();
