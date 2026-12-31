@@ -6128,3 +6128,48 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
   window.alert = function(msg) { window.jagaDialog(msg, false); };
 })();
+// === MODUL V174: WIDOK FOLDEROW + STRZALKA #btnBackTop TYLKO DO STRON I PODSTRON ===
+(function(){
+  if (window._jagaFixFoldersReturnV174) return; window._jagaFixFoldersReturnV174 = true;
+
+  const hasAnyModal = () => !!document.querySelector('#jagaStyledAlertOverlay, #jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
+
+  const restorePhotosModeView = () => {
+    if (window._admPhotosMainMode === 'photos') {
+      const mgr = document.getElementById('admCustomAlbumsBox');
+      if (mgr) mgr.style.display = 'none';
+      window.renderPhotosAndCollagesHub?.();
+    }
+  };
+
+  const origMgr174 = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (window._admPhotosMainMode === 'photos') {
+      restorePhotosModeView();
+      return;
+    }
+    if (typeof origMgr174 === 'function') origMgr174();
+  };
+
+  const origCloseAdm174 = window.closeJagaAdminModal;
+  window.closeJagaAdminModal = function(fromPop) {
+    if (typeof origCloseAdm174 === 'function') origCloseAdm174(fromPop);
+    setTimeout(restorePhotosModeView, 20);
+  };
+
+  const origSyncBtn = window.syncTopBackButton;
+  window.syncTopBackButton = function() {
+    if (typeof origSyncBtn === 'function') origSyncBtn();
+    const b = document.getElementById('btnBackTop');
+    if (b && hasAnyModal()) b.style.setProperty('display', 'none', 'important');
+  };
+
+  if (window.JagaNav && typeof window.JagaNav.BACK === 'function') {
+    const origBack174 = window.JagaNav.BACK.bind(window.JagaNav);
+    window.JagaNav.BACK = function() {
+      if (hasAnyModal()) return;
+      origBack174();
+      setTimeout(restorePhotosModeView, 30);
+    };
+  }
+})();
