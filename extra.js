@@ -6394,3 +6394,60 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window.deleteCustomAlbum = function(folderName) { window.jagaDeleteFolderClean(folderName, false); };
   window.deleteGroupAndPhotos = function(folderName) { window.jagaDeleteFolderClean(folderName, true); };
 })();
+// === MODUL V182: OCHRONA FOLDEROW ADMINA (SLOWA KLUCZOWE: ADMIN / ADMINISTRATOR) ===
+(function(){
+  if (window._jagaAdminOnlyFolderGuardV182) return; window._jagaAdminOnlyFolderGuardV182 = true;
+
+  window.isAdminProtectedFolder = function(albumName) {
+    return /\badmin(istrator[a-z]*)?\b|admina/i.test(String(albumName || ''));
+  };
+
+  const hideProtectedInClientGallery = () => {
+    const gal = document.getElementById('gallery') || document.getElementById('galleryGrid') || document.querySelector('.gallery-grid');
+    if (!gal) return;
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+    const protectedIds = new Set(list.filter(ph => window.isAdminProtectedFolder(ph.album_name)).map(ph => String(ph.id)));
+    if (!protectedIds.size) return;
+    gal.querySelectorAll('[data-id], [data-photo-id]').forEach(card => {
+      const pid = card.getAttribute('data-id') || card.getAttribute('data-photo-id');
+      if (pid && protectedIds.has(String(pid))) card.remove();
+    });
+    document.querySelectorAll('#albumFilter option, .album-pill, .album-tab, [data-album]').forEach(el => {
+      const val = el.value || el.getAttribute('data-album') || el.textContent || '';
+      if (window.isAdminProtectedFolder(val)) el.remove();
+    });
+  };
+
+  new MutationObserver(hideProtectedInClientGallery).observe(document.body, { childList: true, subtree: true });
+
+  const autoRenameTestOnce = async () => {
+    const client = (typeof sb !== 'undefined' ? sb : null) || window.sb || window.supabaseClient;
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+    if (!client || !list.length) return;
+    const targetName = 'TEST (do wglądu admina)';
+    const toFix = list.filter(ph => {
+      const root = String(ph.album_name || '').split(' / ')[0].trim();
+      return root === 'TEST' || root === 'TESTu';
+    });
+    if (!toFix.length) return;
+    for (const ph of toFix) {
+      const curA = String(ph.album_name || '').trim();
+      const root = curA.split(' / ')[0].trim();
+      const nextA = curA === root ? targetName : (targetName + curA.slice(root.length));
+      const { error } = await client.from('photos').update({ album_name: nextA }).eq('id', ph.id);
+      if (!error) ph.album_name = nextA;
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem('jaga_custom_albums_v1') || '[]');
+      const nextList = Array.from(new Set(raw.filter(x => x !== 'TEST' && x !== 'TESTu').concat(targetName)));
+      localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(nextList));
+      window._extraManualFolders = nextList;
+    } catch (e) {}
+    window.renderPhotosAndCollagesHub?.();
+  };
+
+  setInterval(() => {
+    hideProtectedInClientGallery();
+    if (document.body.classList.contains('admin-mode') || localStorage.getItem('admin_session') === '1') autoRenameTestOnce();
+  }, 1500);
+})();
