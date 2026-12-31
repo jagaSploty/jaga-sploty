@@ -5916,7 +5916,7 @@ window.renderPhotosAndCollagesHub = function() {
       sqTab(isPhotosOpen, 'btnTabAdmPhotos', '🖼️ Ustawienia Zdjęcia (' + list.length + ')') +
       sqTab(isCol, 'btnTabAdmCollages', '🧩 Ustawienia Kolaże (' + colCount + ')') +
     '</div>' +
-    (isPhotosOpen ? '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' : '');
+    ((isPhotosOpen && (!window._admExpandedFolders || window._admExpandedFolders.size === 0)) ? '<button type="button" id="btnActAddFolder" style="width:100%;padding:11px 14px;margin-bottom:14px;border-radius:0px;border:1.5px solid #C59B48;background:#C59B48;color:#141110;font-size:14px;font-weight:800;cursor:pointer;">➕ Dodaj folder</button>' : '');
 
   document.getElementById('btnTabAdmPhotos').onclick = () => { window._admPhotosMainMode = isPhotosOpen ? 'closed' : 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub(); };
   document.getElementById('btnTabAdmCollages').onclick = () => { window._admPhotosMainMode = isCol ? 'closed' : 'collages'; window._admCollageFolderOpen = !isCol; window.renderPhotosAndCollagesHub(); };
