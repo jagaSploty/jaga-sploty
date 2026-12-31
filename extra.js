@@ -5949,7 +5949,7 @@ window.renderPhotosAndCollagesHub = function() {
   if (!isPhotosOpen) { fMount.style.display = 'none'; return; }
 
   fMount.style.display = 'block';
-  const customFolders = [...new Set(['TEST', ...(window._extraManualFolders || []), ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))].sort((a, b) => a.localeCompare(b, 'pl'));
+  const customFolders = [...new Set([...(window._extraManualFolders || []), ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))].sort((a, b) => a.localeCompare(b, 'pl'));
   const expandedOne = (window._admExpandedFolders && window._admExpandedFolders.size > 0) ? Array.from(window._admExpandedFolders)[0] : '';
   const allFolders = expandedOne ? [expandedOne] : ['Ogólny', ...customFolders];
   const fBtn = (oc, bg, col, brd, lbl) => '<button type="button" onclick="' + oc + '" style="padding:9px 10px;border-radius:0px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:12px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
@@ -6306,7 +6306,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       let list = Array.isArray(raw) ? raw.map(x => String(x || '').trim()).filter(Boolean) : [];
       if (removeName) list = list.filter(x => x !== removeName && !x.startsWith(removeName + ' / '));
       if (addName && addName !== 'Ogólny' && !list.includes(addName)) list.push(addName);
-      localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(list));
+      localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(list)); window._extraManualFolders = list;
     } catch (e) {}
   };
 
