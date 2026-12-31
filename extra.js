@@ -2882,8 +2882,8 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     const photosTab = document.getElementById('admTab-photos');
     if (!tabsBar || !photosTab) return;
 
-    if (!document.getElementById('admBtn-hub')) {
-      tabsBar.insertAdjacentHTML('afterbegin',
+    if (false && !document.getElementById('admBtn-hub')) {
+      if (false) tabsBar.insertAdjacentHTML('afterbegin',
         '<button type="button" id="admBtn-hub" class="btn-card btn-card-gold" onclick="switchAdmTab(\'hub\')" style="cursor:pointer;">🎛️ Panel Admina</button>'
       );
     }
@@ -2937,7 +2937,7 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   setInterval(() => {
     const panel = document.getElementById('adminPanelBox');
     if (panel && panel.style.display !== 'none') {
-      if (!document.getElementById('admBtn-hub')) {
+      if (false && !document.getElementById('admBtn-hub')) {
         window.ensureAdminHubTab();
         window.switchAdmTab('hub');
       }
