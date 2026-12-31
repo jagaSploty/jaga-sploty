@@ -6207,3 +6207,41 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   new MutationObserver(cleanOpenHeader).observe(document.body, { childList: true, subtree: true });
 })();
+// === MODUL V178: PEWNY ZAPIS ZMIANY NAZWY FOLDERU (ZAPISZ + ENTER) W SUPABASE ===
+(function(){
+  if (window._jagaRenameFolderFixV178) return; window._jagaRenameFolderFixV178 = true;
+
+  window.renameFolderOrGroup = async function(oldName, newNameRaw) {
+    const oldClean = String(oldName || '').trim();
+    const newClean = String(newNameRaw || '').trim().replace(/\s+/g, ' ');
+    if (!oldClean || oldClean === 'Ogólny' || !newClean || newClean === 'Ogólny' || oldClean === newClean) return false;
+
+    try {
+      const custom = JSON.parse(localStorage.getItem('jaga_custom_albums_v1') || '[]');
+      const updated = Array.from(new Set(custom.map(x => (x === oldClean ? newClean : x)).concat(newClean)));
+      localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(updated));
+    } catch (e) {}
+
+    if (window.supabaseClient) {
+      const photos = Array.isArray(window.allPhotos) ? window.allPhotos : [];
+      const toUpdate = photos.filter(ph => {
+        const a = String(ph.album_name || 'Ogólny').trim();
+        return a === oldClean || a.startsWith(oldClean + ' / ');
+      });
+      for (const ph of toUpdate) {
+        const curA = String(ph.album_name || '').trim();
+        const nextA = curA === oldClean ? newClean : (newClean + curA.slice(oldClean.length));
+        const { error } = await window.supabaseClient.from('photos').update({ album_name: nextA }).eq('id', ph.id);
+        if (!error) ph.album_name = nextA;
+      }
+    }
+
+    if (window._admExpandedFolders) {
+      window._admExpandedFolders.delete(oldClean);
+      window._admExpandedFolders.add(newClean);
+    }
+    if (typeof window.fetchPhotos === 'function') await window.fetchPhotos();
+    if (typeof window.renderPhotosAndCollagesHub === 'function') window.renderPhotosAndCollagesHub();
+    return true;
+  };
+})();
