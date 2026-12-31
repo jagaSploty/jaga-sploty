@@ -6093,7 +6093,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('#btnBackTop')) { e.preventDefault(); e.stopImmediatePropagation(); window.JagaNav.BACK(); return; }
     const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
-    if (topL) { e.preventDefault(); e.stopImmediatePropagation(); const p = (topL.id || '').replace('nav-', '') || 'home'; window.JagaNav.ROOT({ page, tab: page === 'admin' ? 'hub' : '' }); return; }
+    if (topL) { e.preventDefault(); e.stopImmediatePropagation(); const page = (topL.id || '').replace('nav-', '') || 'home'; window.JagaNav.ROOT({ page, tab: page === 'admin' ? 'hub' : '' }); return; }
     if (state.restoring) return;
     const pgBtn = e.target.closest?.('[onclick*="showPage("]');
     if (pgBtn && !pgBtn.closest('header')) { const m = (pgBtn.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/); if (m) window.JagaNav.DEEP({ page: m[1], tab: m[1] === 'admin' ? 'hub' : '' }); return; }
