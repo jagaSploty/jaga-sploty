@@ -6001,63 +6001,12 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   }, true);
 })();
 
-// === ZOLTA STRZALKA JAK COFNIJ + UKRYWANIE PRZY GORNYM MENU + RESET PO ZAKLADKACH (V166) ===
+
+// === MODUL V171: JEDYNY STOS COFANIA ZOLTEJ STRZALKI (LAPTOP) + CZYSTY WIDOK ZDJEC ===
 (function(){
-  if (window._jagaUnifiedArrowAndNavV166) return; window._jagaUnifiedArrowAndNavV166 = true;
+  if (!document.documentElement.classList.contains('is-desktop')) return;
+  if (window._jagaV171) return; window._jagaV171 = true;
 
-  const syncYellowArrowVisibility = () => {
-    const arrow = document.getElementById('btnBackTop');
-    if (!arrow) return;
-    const admActive = !!document.getElementById('page-admin')?.classList.contains('active');
-    const navBar = document.querySelector('header nav, .nav-links, #mainNav');
-    const isMenuRevealed = !!document.body.classList.contains('nav-open') || (navBar && navBar.classList.contains('open'));
-    arrow.style.display = (admActive && !isMenuRevealed) ? 'inline-flex' : 'none';
-  };
-
-  new MutationObserver(syncYellowArrowVisibility).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
-  setInterval(syncYellowArrowVisibility, 300);
-
-  // Krokowe cofanie zolta strzalka (identyczne jak Cofnij na telefonie)
-  document.addEventListener('click', (e) => {
-    const arrow = e.target.closest?.('#btnBackTop');
-    if (!arrow || !document.getElementById('page-admin')?.classList.contains('active')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-
-    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
-    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
-    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
-    if (window._admExpandedFolders && window._admExpandedFolders.size > 0) { const lastF = Array.from(window._admExpandedFolders).pop(); window._admExpandedFolders.delete(lastF); window.renderPhotosAndCollagesHub?.(); return; }
-    if (window._admPhotosMainMode && window._admPhotosMainMode !== 'closed') { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); return; }
-    if (window._admCollageFolderOpen) { window._admCollageFolderOpen = false; window.renderCustomAlbumsManager?.(); return; }
-    const curSub = ['photos', 'offer', 'blacklist', 'lock', 'stats'].find(t => document.getElementById('admTab-' + t)?.style.display === 'block');
-    if (curSub) { window.switchAdmTab?.('hub', false); syncYellowArrowVisibility(); return; }
-    window.showPage?.('home');
-    syncYellowArrowVisibility();
-  }, true);
-
-  // Klikniecie dowolnej pozycji z gornego menu (Wizytowka ... Admin) kasuje pamiec cofania strzalki
-  document.addEventListener('click', (e) => {
-    const topLink = e.target.closest?.('nav a, .nav-links a, header a[id^="nav-"]');
-    if (!topLink) return;
-    document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal').forEach(el => el.remove());
-    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
-    window._admPhotosMainMode = 'closed';
-    window._admCollageFolderOpen = false;
-    window._admSingleUploadOpen = false;
-    window._admExpandedFolders?.clear?.();
-    window._currentAdmSubTab = 'hub';
-    const targetHash = topLink.getAttribute('href') || '#home';
-    try { history.replaceState({ page: targetHash.replace('#', '') || 'home' }, '', targetHash); } catch (err) {}
-    setTimeout(syncYellowArrowVisibility, 50);
-  }, true);
-})();
-
-
-
-
-// === MODUL V170: JEDYNA STRZALKA PONIZEJ GORNEGO MENU + CZYSTY WIDOK ZDJEC ===
-(function(){
-  if (window._jagaV170) return; window._jagaV170 = true;
   const loadSt = () => { try { return JSON.parse(sessionStorage.getItem('jaga_bs') || '["home"]'); } catch(e){ return ['home']; } };
   const saveSt = (a) => { window._jagaBackStack = a; try { sessionStorage.setItem('jaga_bs', JSON.stringify(a)); } catch(e){} };
   if (!sessionStorage.getItem('jaga_bs')) saveSt(['home']);
@@ -6091,25 +6040,42 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     const mode = window._admPhotosMainMode || 'closed';
     const row = document.getElementById('btnTabAdmPhotos')?.parentElement;
     if (row) row.style.display = (mode === 'closed') ? 'flex' : 'none';
-    if (mode === 'photos') pushS('adm:photos:list');
+    if (mode === 'photos' && window._admExpandedFolders.size === 0) pushS('adm:photos:list');
     else if (mode === 'collages') pushS('adm:photos:col');
     paintArrow();
   };
 
-  document.addEventListener('click', (e) => {
-    const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
-    if (topL) { const p = (topL.id || '').replace('nav-', '') || 'home'; saveSt(p === 'home' ? ['home'] : ['home', p]); setTimeout(paintArrow, 30); return; }
-    const c = e.target.closest?.('[onclick*="showPage("]');
-    if (c && !c.closest('header')) { const m = (c.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/); if (m) { pushS(m[1]); setTimeout(paintArrow, 30); } }
-  }, true);
-
-  const oSw = window.switchAdmTab;
-  window.switchAdmTab = function(n, fp) { oSw?.(n, fp); if (!fp && n && n !== 'hub') pushS('adm:' + n); setTimeout(paintArrow, 30); };
   window._toggleAdmFolder = function(f) {
-    if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f);
-    else { window._admExpandedFolders.add(f); pushS('adm:folder:' + f); }
+    if (window._admExpandedFolders.has(f)) {
+      window._admExpandedFolders.delete(f);
+    } else {
+      window._admExpandedFolders.add(f);
+      pushS('adm:folder:' + f);
+    }
     window.renderPhotosAndCollagesHub?.();
   };
+
+  document.addEventListener('click', (e) => {
+    const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
+    if (topL) {
+      const p = (topL.id || '').replace('nav-', '') || 'home';
+      saveSt(p === 'home' ? ['home'] : ['home', p]);
+      setTimeout(paintArrow, 40);
+      return;
+    }
+    const admTile = e.target.closest?.('#admTab-hub button[onclick*="switchAdmTab("]');
+    if (admTile) {
+      const m = (admTile.getAttribute('onclick') || '').match(/switchAdmTab\(['"]([^'"]+)/);
+      if (m && m[1] !== 'hub') pushS('adm:' + m[1]);
+      setTimeout(paintArrow, 40);
+      return;
+    }
+    const pgBtn = e.target.closest?.('[onclick*="showPage("]');
+    if (pgBtn && !pgBtn.closest('header')) {
+      const m = (pgBtn.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/);
+      if (m) { pushS(m[1]); setTimeout(paintArrow, 40); }
+    }
+  }, true);
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest?.('#btnBackTop')) return;
@@ -6117,15 +6083,34 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
     if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
     if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+
     const st = loadSt();
     if (st.length > 1) st.pop();
     saveSt(st);
     const prev = st[st.length - 1] || 'home';
-    if (prev.startsWith('adm:folder:')) { const fn = prev.slice(11); window._admExpandedFolders.clear(); window._admExpandedFolders.add(fn); window._admPhotosMainMode = 'photos'; window.renderPhotosAndCollagesHub?.(); }
-    else if (prev === 'adm:photos:list') { window._admExpandedFolders.clear(); window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); }
-    else if (prev === 'adm:photos:col') { window._admPhotosMainMode = 'collages'; window._admCollageFolderOpen = true; window.renderPhotosAndCollagesHub?.(); }
-    else if (prev.startsWith('adm:')) { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; oSw?.(prev.slice(4), true); }
-    else { window.showPage?.(prev); }
-    setTimeout(paintArrow, 30);
+
+    if (prev.startsWith('adm:folder:')) {
+      const fn = prev.slice(11);
+      window._admExpandedFolders.clear(); window._admExpandedFolders.add(fn);
+      window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false;
+      window.renderPhotosAndCollagesHub?.();
+    } else if (prev === 'adm:photos:list') {
+      window._admExpandedFolders.clear();
+      window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false;
+      window.renderPhotosAndCollagesHub?.();
+    } else if (prev === 'adm:photos:col') {
+      window._admPhotosMainMode = 'collages'; window._admCollageFolderOpen = true;
+      window.renderPhotosAndCollagesHub?.();
+    } else if (prev.startsWith('adm:')) {
+      window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false;
+      window.switchAdmTab?.(prev.slice(4), true);
+    } else if (prev === 'admin') {
+      window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false;
+      window.showPage?.('admin');
+      window.switchAdmTab?.('hub', true);
+    } else {
+      window.showPage?.(prev);
+    }
+    setTimeout(paintArrow, 40);
   }, true);
 })();
