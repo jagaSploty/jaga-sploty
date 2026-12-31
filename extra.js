@@ -6508,3 +6508,35 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   new MutationObserver(purgeProtectedDom).observe(document.body, { childList: true, subtree: true });
   setInterval(purgeProtectedDom, 800);
 })();
+// === MODUL V184: UKRYCIE PRZYCISKOW I ZDJEC ADMIN W PUBLICZNYM ALBUMIE KLIENTA ===
+(function(){
+  if (window._jagaHideAdminAlbumBtnsV184) return; window._jagaHideAdminAlbumBtnsV184 = true;
+  const hasAdminWord = (s) => /\badmin(istrator[a-z]*)?\b|admina/i.test(String(s || ''));
+
+  const cleanClientAlbumUI = () => {
+    document.querySelectorAll('button, a, option, [data-album]').forEach(el => {
+      if (el.closest('#adminPanelBox')) return;
+      const txt = (el.textContent || el.value || el.getAttribute('data-album') || '').trim();
+      if (txt && txt.length < 80 && hasAdminWord(txt)) el.remove();
+    });
+
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+    const hiddenPhotos = list.filter(ph => hasAdminWord(ph.album_name));
+    if (!hiddenPhotos.length) return;
+    const blockedParts = hiddenPhotos.map(ph => String(ph.image_url || ph.url || '').split('?')[0].slice(-36)).filter(Boolean);
+    const blockedNums = hiddenPhotos.map(ph => ph.photo_number).filter(Boolean);
+
+    document.querySelectorAll('.gallery-card, .photo-card, .album-card, .collage-slide, [data-photo-id]').forEach(card => {
+      if (card.closest('#adminPanelBox')) return;
+      const img = card.querySelector('img');
+      const src = img ? String(img.getAttribute('src') || img.src || '').split('?')[0] : '';
+      const txt = card.textContent || '';
+      const bySrc = src && blockedParts.some(part => src.includes(part));
+      const byNum = blockedNums.some(n => new RegExp('(^|\\D)' + n + '(\\D|$)').test(txt));
+      if (bySrc || byNum) card.remove();
+    });
+  };
+
+  new MutationObserver(cleanClientAlbumUI).observe(document.body, { childList: true, subtree: true });
+  setInterval(cleanClientAlbumUI, 500);
+})();
