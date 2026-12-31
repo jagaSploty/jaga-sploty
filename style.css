@@ -1042,3 +1042,16 @@ html.is-phone header #btnBackTop {
 #jagaDelGroupModal > div {
   margin: auto !important;
 }
+/* jaga-center-add-folder-modal */
+#jagaAddFolderModal,
+div[style*="z-index: 2147483647"]:has(input) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  box-sizing: border-box !important;
+}
+#jagaAddFolderModal > div,
+div[style*="z-index: 2147483647"]:has(input) > div {
+  margin: auto !important;
+}
