@@ -6207,3 +6207,165 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   new MutationObserver(cleanOpenHeader).observe(document.body, { childList: true, subtree: true });
 })();
+// === MODUL V177: WLASNA RAMKA WYBORU ZDJEC I FOLDEROW (LAPTOP IS-DESKTOP) ===
+(function(){
+  if (window._jagaExplorerPickerV177) return; window._jagaExplorerPickerV177 = true;
+  const isImgFile = (name) => /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(name || '');
+  const escHtml = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  window.openJagaFileExplorer = function(opts) {
+    const mode = (opts && opts.mode) || 'files';
+    const targetFolder = (opts && opts.targetFolder) || 'Ogólny';
+    return new Promise((resolve) => {
+      document.getElementById('jagaExplorerOverlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'jagaExplorerOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.9);z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
+      const win = document.createElement('div');
+      win.style.cssText = 'background:#1a1512;border:1.5px solid #C59B48;border-radius:14px;width:100%;max-width:880px;height:min(620px,88vh);display:flex;flex-direction:column;color:#F9F6F0;box-shadow:0 22px 60px rgba(0,0,0,0.96),0 0 26px rgba(197,155,72,0.22);overflow:hidden;';
+      win.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:#14100e;border-bottom:1px solid rgba(197,155,72,0.3);">' +
+          '<div style="display:flex;align-items:center;gap:8px;font-weight:800;color:#facc15;font-size:14px;">' +
+            '<span>' + (mode === 'directory' ? '📁 Dodaj folder ze zdjęciami' : '🖼️ Otwieranie zdjęć') + '</span>' +
+            '<span style="color:#aaa;font-weight:600;font-size:12px;">→ ' + escHtml(targetFolder) + '</span>' +
+          '</div>' +
+          '<button type="button" id="jgExpCloseX" style="background:transparent;border:none;color:#ccc;font-size:18px;font-weight:800;cursor:pointer;padding:2px 6px;">✕</button>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;background:#211b17;border-bottom:1px solid rgba(197,155,72,0.22);">' +
+          '<button type="button" id="jgExpUpBtn" title="Folder wyżej" style="padding:6px 10px;border-radius:7px;background:#2b231e;border:1px solid rgba(197,155,72,0.35);color:#facc15;font-weight:800;cursor:pointer;">↑</button>' +
+          '<div id="jgExpBreadcrumbs" style="flex:1;min-width:200px;background:#14100e;border:1px solid rgba(197,155,72,0.3);border-radius:7px;padding:6px 11px;font-size:13px;color:#F9F6F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Wybierz lokalizację po lewej lub upuść pliki tutaj</div>' +
+          '<input type="text" id="jgExpSearch" placeholder="🔍 Przeszukaj obrazy..." style="width:200px;background:#14100e;border:1px solid rgba(197,155,72,0.3);border-radius:7px;padding:6px 10px;font-size:13px;color:#F9F6F0;outline:none;" />' +
+        '</div>' +
+        '<div style="flex:1;display:flex;min-height:0;overflow:hidden;">' +
+          '<div style="width:190px;flex-shrink:0;background:#15110f;border-right:1px solid rgba(197,155,72,0.22);padding:10px 8px;display:flex;flex-direction:column;gap:5px;overflow-y:auto;">' +
+            '<div style="font-size:11px;font-weight:800;color:#C59B48;padding:4px 8px;text-transform:uppercase;">Szybki dostęp</div>' +
+            '<button type="button" class="jgExpPlace" data-start="pictures" style="text-align:left;padding:8px 10px;border-radius:8px;background:#211b17;border:1px solid rgba(197,155,72,0.25);color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;">🖼️ Obrazy</button>' +
+            '<button type="button" class="jgExpPlace" data-start="desktop" style="text-align:left;padding:8px 10px;border-radius:8px;background:#211b17;border:1px solid rgba(197,155,72,0.25);color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;">🖥️ Pulpit</button>' +
+            '<button type="button" class="jgExpPlace" data-start="downloads" style="text-align:left;padding:8px 10px;border-radius:8px;background:#211b17;border:1px solid rgba(197,155,72,0.25);color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;">📥 Pobrane</button>' +
+            '<button type="button" class="jgExpPlace" data-start="documents" style="text-align:left;padding:8px 10px;border-radius:8px;background:#211b17;border:1px solid rgba(197,155,72,0.25);color:#F9F6F0;font-size:13px;font-weight:700;cursor:pointer;">📄 Dokumenty</button>' +
+            '<div style="height:1px;background:rgba(197,155,72,0.2);margin:6px 4px;"></div>' +
+            '<button type="button" id="jgExpClassicBtn" style="text-align:left;padding:8px 10px;border-radius:8px;background:rgba(197,155,72,0.14);border:1px solid #C59B48;color:#facc15;font-size:12px;font-weight:800;cursor:pointer;">📂 Okno systemowe...</button>' +
+          '</div>' +
+          '<div id="jgExpGrid" style="flex:1;padding:14px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:12px;align-content:start;background:#1a1512;">' +
+            '<div style="grid-column:1/-1;text-align:center;padding:48px 16px;border:1.5px dashed rgba(197,155,72,0.4);border-radius:12px;color:#d6cbbd;">' +
+              '<div style="font-size:32px;margin-bottom:8px;">📂</div>' +
+              '<div style="font-size:14px;font-weight:700;color:#facc15;margin-bottom:4px;">Kliknij lokalizację po lewej (np. Obrazy lub Pulpit)</div>' +
+              '<div style="font-size:12px;color:#aaa;">lub przeciągnij i upuść zdjęcia / folder bezpośrednio w to okno</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 16px;background:#14100e;border-top:1px solid rgba(197,155,72,0.3);">' +
+          '<span style="font-size:13px;color:#ccc;font-weight:700;">Nazwa pliku:</span>' +
+          '<input type="text" id="jgExpSelectedName" readonly value="" placeholder="Nie wybrano plików" style="flex:1;min-width:180px;background:#1e1916;border:1px solid rgba(197,155,72,0.35);border-radius:7px;padding:7px 10px;font-size:13px;color:#facc15;font-weight:700;" />' +
+          '<button type="button" id="jgExpOpenBtn" style="padding:8px 20px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:13px;cursor:pointer;">Otwórz</button>' +
+          '<button type="button" id="jgExpCancelBtn" style="padding:8px 18px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;font-size:13px;cursor:pointer;">Anuluj</button>' +
+        '</div>';
+      ov.appendChild(win); document.body.appendChild(ov);
+      const grid = document.getElementById('jgExpGrid');
+      const crumbs = document.getElementById('jgExpBreadcrumbs');
+      const selNameInp = document.getElementById('jgExpSelectedName');
+      const searchInp = document.getElementById('jgExpSearch');
+      let dirStack = new Array(), currentEntries = new Array(), selectedFiles = new Array();
+      const previewUrls = new Array();
+
+      const cleanup = () => { previewUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch(e){} }); document.removeEventListener('keydown', onKey, true); ov.remove(); };
+      const finish = (files) => { cleanup(); resolve(files || new Array()); };
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); finish(new Array()); } };
+      document.addEventListener('keydown', onKey, true);
+
+      const updateSelectionBar = () => {
+        if (!selectedFiles.length) selNameInp.value = '';
+        else if (selectedFiles.length === 1) selNameInp.value = selectedFiles[0].name;
+        else selNameInp.value = 'Wybrano plików: ' + selectedFiles.length + ' (' + selectedFiles.slice(0, 3).map(f => f.name).join(', ') + ')';
+      };
+
+      const renderEntries = () => {
+        const q = (searchInp.value || '').trim().toLowerCase();
+        const list = currentEntries.filter(it => !q || it.name.toLowerCase().includes(q));
+        grid.innerHTML = '';
+        if (!list.length) { grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:36px;color:#999;">Brak pasujących folderów lub zdjęć.</div>'; return; }
+        list.forEach(item => {
+          const card = document.createElement('div');
+          const isSel = item.kind === 'file' && selectedFiles.includes(item.file);
+          card.style.cssText = 'background:' + (isSel ? 'rgba(197,155,72,0.22)' : '#211b17') + ';border:1.5px solid ' + (isSel ? '#facc15' : 'rgba(197,155,72,0.22)') + ';border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;user-select:none;';
+          if (item.kind === 'directory') {
+            card.innerHTML = '<div style="width:100%;height:84px;display:flex;align-items:center;justify-content:center;font-size:46px;">📁</div><div style="font-size:12px;font-weight:700;color:#facc15;margin-top:6px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(item.name) + '</div>';
+            card.ondblclick = () => openDirHandle(item.handle);
+            card.onclick = async () => {
+              if (mode === 'directory') {
+                const subFiles = new Array();
+                for await (const [, sub] of item.handle.entries()) { if (sub.kind === 'file' && isImgFile(sub.name)) subFiles.push(await sub.getFile()); }
+                selectedFiles = subFiles; selNameInp.value = 'Folder: ' + item.name + ' (' + subFiles.length + ' zdjęć)';
+              } else openDirHandle(item.handle);
+            };
+          } else {
+            const url = URL.createObjectURL(item.file); previewUrls.push(url);
+            const img = document.createElement('img'); img.src = url; img.style.cssText = 'width:100%;height:84px;object-fit:cover;border-radius:6px;';
+            const lbl = document.createElement('div'); lbl.textContent = item.name; lbl.style.cssText = 'font-size:11px;color:#F9F6F0;margin-top:6px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            card.appendChild(img); card.appendChild(lbl);
+            card.onclick = (e) => {
+              if (e.ctrlKey || e.metaKey || mode === 'directory') selectedFiles = selectedFiles.includes(item.file) ? selectedFiles.filter(f => f !== item.file) : [...selectedFiles, item.file];
+              else selectedFiles = [item.file];
+              updateSelectionBar(); renderEntries();
+            };
+            card.ondblclick = () => finish([item.file]);
+          }
+          grid.appendChild(card);
+        });
+      };
+      const openDirHandle = async (handle, resetStack) => {
+        if (resetStack) dirStack = [handle]; else if (dirStack[dirStack.length - 1] !== handle) dirStack.push(handle);
+        crumbs.textContent = '📂 ' + dirStack.map(h => h.name).join('  >  ');
+        currentEntries = new Array(); selectedFiles = new Array();
+        for await (const [, entry] of handle.entries()) {
+          if (entry.kind === 'directory') currentEntries.push({ kind: 'directory', name: entry.name, handle: entry });
+          else if (entry.kind === 'file' && isImgFile(entry.name)) { const f = await entry.getFile(); currentEntries.push({ kind: 'file', name: entry.name, file: f }); if (mode === 'directory') selectedFiles.push(f); }
+        }
+        currentEntries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, 'pl') : (a.kind === 'directory' ? -1 : 1)));
+        updateSelectionBar(); renderEntries();
+      };
+      document.getElementById('jgExpUpBtn').onclick = () => { if (dirStack.length > 1) { dirStack.pop(); openDirHandle(dirStack[dirStack.length - 1]); } };
+      searchInp.oninput = renderEntries;
+      win.querySelectorAll('.jgExpPlace').forEach(btn => {
+        btn.onclick = async () => {
+          const startIn = btn.getAttribute('data-start') || 'pictures';
+          if (window.showDirectoryPicker) { try { const h = await window.showDirectoryPicker({ startIn, mode: 'read' }); await openDirHandle(h, true); } catch (e) {} }
+          else document.getElementById('jgExpClassicBtn').click();
+        };
+      });
+      document.getElementById('jgExpClassicBtn').onclick = () => {
+        const tmp = document.createElement('input'); tmp.type = 'file'; tmp.accept = 'image/*'; tmp.multiple = true;
+        if (mode === 'directory') tmp.setAttribute('webkitdirectory', '');
+        tmp.onchange = () => finish(Array.from(tmp.files || new Array()).filter(f => isImgFile(f.name)));
+        tmp.click();
+      };
+      grid.ondragover = (e) => { e.preventDefault(); grid.style.outline = '2px dashed #facc15'; };
+      grid.ondragleave = () => { grid.style.outline = 'none'; };
+      grid.ondrop = (e) => {
+        e.preventDefault(); grid.style.outline = 'none';
+        const dropped = Array.from(e.dataTransfer?.files || new Array()).filter(f => isImgFile(f.name));
+        if (dropped.length) { currentEntries = dropped.map(f => ({ kind: 'file', name: f.name, file: f })); selectedFiles = dropped; crumbs.textContent = '📥 Upuszczone pliki (' + dropped.length + ')'; updateSelectionBar(); renderEntries(); }
+      };
+      document.getElementById('jgExpOpenBtn').onclick = () => { if (selectedFiles.length) finish(selectedFiles); };
+      document.getElementById('jgExpCancelBtn').onclick = () => finish(new Array());
+      document.getElementById('jgExpCloseX').onclick = () => finish(new Array());
+    });
+  };
+  const origUp177 = window.uploadDirectToFolder;
+  window.uploadDirectToFolder = async function(folderName, isDirectory) {
+    if (!document.documentElement.classList.contains('is-desktop')) { if (typeof origUp177 === 'function') return origUp177(folderName, isDirectory); return; }
+    const target = folderName || 'Ogólny';
+    const picked = await window.openJagaFileExplorer({ mode: isDirectory ? 'directory' : 'files', targetFolder: target });
+    if (!picked || !picked.length) return;
+    window._jagaActiveUploadTargetFolder = target;
+    const sel = document.getElementById('albumSelect') || document.getElementById('admAlbumSelect');
+    const inp = document.getElementById('newAlbumName') || document.getElementById('admNewAlbumInput');
+    if (sel) { if (!Array.from(sel.options).some(o => o.value === target)) sel.add(new Option(target, target)); sel.value = target; }
+    if (inp) { inp.value = target; inp.style.display = 'none'; }
+    const fInp = document.getElementById('newPhotoFiles') || document.getElementById('admPhotoFile');
+    if (fInp && typeof window.uploadAdminPhotos === 'function') {
+      const dt = new DataTransfer(); picked.forEach(f => dt.items.add(f)); fInp.files = dt.files;
+      await window.uploadAdminPhotos(); window._admExpandedFolders?.add?.(target); window.renderPhotosAndCollagesHub?.();
+    }
+  };
+})();
