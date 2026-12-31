@@ -6615,3 +6615,54 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     };
   }
 })();
+// === MODUL V187: PELNE USUWANIE FOLDEROW (PUSTYCH I ZE ZDJECIAMI) + STOS STRZALKI ===
+(function(){
+  if (window._jagaDelModalUnifiedV187) return; window._jagaDelModalUnifiedV187 = true;
+
+  const origOpenDel187 = window.openDeleteGroupDialog;
+  window.openDeleteGroupDialog = function(groupName, isCollage) {
+    if (isCollage) {
+      if (typeof origOpenDel187 === 'function') origOpenDel187(groupName, true);
+      return;
+    }
+    const clean = String(groupName || '').trim();
+    if (!clean || clean === 'Ogólny') return alert('Album systemowy "Ogólny" nie może zostać usunięty.');
+
+    document.getElementById('jagaDelGroupModal')?.remove();
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []).filter(p => {
+      const a = String(p.album_name || '').trim();
+      return a === clean || a.startsWith(clean + ' / ');
+    });
+
+    const ov = document.createElement('div');
+    ov.id = 'jagaDelGroupModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+
+    const btnsHtml = list.length === 0
+      ? '<button type="button" id="btnDelEmptyFolder" style="width:100%;padding:12px;margin-bottom:10px;border-radius:8px;background:#991b1b;color:#fff;border:1px solid #ef4444;font-weight:800;font-size:14px;cursor:pointer;">🗑️ Usuń pusty folder</button>'
+      : '<button type="button" id="btnDelFolderOnly" style="width:100%;padding:11px;margin-bottom:8px;border-radius:8px;background:#C59B48;color:#141110;border:none;font-weight:800;font-size:13px;cursor:pointer;">📁 Usuń tylko folder (zdjęcia pozostają w Ogólny)</button>' +
+        '<button type="button" id="btnDelFolderAndPhotos" style="width:100%;padding:11px;margin-bottom:10px;border-radius:8px;background:#991b1b;color:#fff;border:1px solid #ef4444;font-weight:800;font-size:13px;cursor:pointer;">🔥 Usuń folder WRAZ ZE ZDJĘCIAMI (' + list.length + ')</button>';
+
+    ov.innerHTML =
+      '<div style="background:#1e1916;border:1.5px solid #C59B48;border-radius:14px;padding:18px;width:100%;max-width:390px;color:#F9F6F0;box-shadow:0 12px 35px rgba(0,0,0,0.85);margin:auto;">' +
+        '<h4 style="color:#facc15;margin:0 0 8px 0;font-size:16px;">🗑️ Usuń folder: ' + String(clean).replace(/</g, '&lt;') + '</h4>' +
+        '<p style="font-size:13px;color:#C8BFB6;margin-bottom:14px;">Liczba zdjęć w folderze: <strong>' + list.length + '</strong>.</p>' +
+        btnsHtml +
+        '<button type="button" id="btnDelGroupCancel" style="width:100%;padding:9px;border-radius:8px;background:transparent;border:1px solid #666;color:#ccc;font-weight:700;cursor:pointer;">Anuluj</button>' +
+      '</div>';
+
+    document.body.appendChild(ov);
+    const closeM = () => ov.remove();
+    document.getElementById('btnDelGroupCancel').onclick = closeM;
+    ov.onclick = (e) => { if (e.target === ov) closeM(); };
+
+    const emptyBtn = document.getElementById('btnDelEmptyFolder');
+    if (emptyBtn) emptyBtn.onclick = async () => { closeM(); await window.jagaDeleteFolderClean?.(clean, false); };
+
+    const onlyBtn = document.getElementById('btnDelFolderOnly');
+    if (onlyBtn) onlyBtn.onclick = async () => { closeM(); await window.jagaDeleteFolderClean?.(clean, false); };
+
+    const allBtn = document.getElementById('btnDelFolderAndPhotos');
+    if (allBtn) allBtn.onclick = async () => { closeM(); await window.jagaDeleteFolderClean?.(clean, true); };
+  };
+})();
