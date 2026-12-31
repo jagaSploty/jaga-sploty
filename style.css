@@ -1030,3 +1030,15 @@ html.is-phone header #btnBackTop {
 
 /* jaga-hide-hub-btn */
 #adminPanelBox .admin-tabs #admBtn-hub { display: none !important; visibility: hidden !important; }
+
+/* jaga-center-del-modal */
+#jagaDelGroupModal {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  box-sizing: border-box !important;
+}
+#jagaDelGroupModal > div {
+  margin: auto !important;
+}

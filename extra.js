@@ -1,4 +1,4 @@
-﻿window.currentAlbum = 'Ogólny';
+window.currentAlbum = 'Ogólny';
 
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
@@ -5827,15 +5827,27 @@ window._renderCollageStudioPanels = function(flipDir) {
   };
 
   window.uploadDirectToFolder = function(folderName, isDirectory) {
-    const sel = document.getElementById('admAlbumSelect');
-    const inp = document.getElementById('admNewAlbumInput');
-    if (inp) inp.value = folderName;
+    const target = folderName || 'Ogólny';
+    window._jagaActiveUploadTargetFolder = target;
+    const sel = document.getElementById('albumSelect') || document.getElementById('admAlbumSelect');
+    const inp = document.getElementById('newAlbumName') || document.getElementById('admNewAlbumInput');
     if (sel) {
-      if (!Array.from(sel.options).some(o => o.value === folderName)) sel.add(new Option(folderName, folderName));
-      sel.value = folderName;
+      if (!Array.from(sel.options).some(o => o.value === target)) sel.add(new Option(target, target));
+      sel.value = target;
     }
-    if (isDirectory) document.getElementById('folderPhotoInput')?.click();
-    else document.getElementById('admPhotoFile')?.click();
+    if (inp) { inp.value = target; inp.style.display = 'none'; }
+    if (isDirectory) { window.triggerDirectPhotosFromDir?.(target); return; }
+    const fInp = document.getElementById('newPhotoFiles') || document.getElementById('admPhotoFile');
+    if (fInp) {
+      fInp.onchange = async () => {
+        if (fInp.files && fInp.files.length && typeof window.uploadAdminPhotos === 'function') {
+          await window.uploadAdminPhotos();
+          window._admExpandedFolders?.add?.(target);
+          window.renderPhotosAndCollagesHub?.();
+        }
+      };
+      fInp.click();
+    }
   };
 })();
 
