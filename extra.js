@@ -6108,3 +6108,66 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     else { window.showPage?.(prev); }
   }, true);
 })();
+// === MODUL V168: STABILNA STRZALKA + BRAK SKOKOW RAMEK + STOS COFANIA ===
+(function(){
+  if (window._jagaV168) return; window._jagaV168 = true;
+  window._jagaBackStack = ['home'];
+  const pushS = s => { if (s && window._jagaBackStack[window._jagaBackStack.length - 1] !== s) window._jagaBackStack.push(s); };
+  const getC = () => String(document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
+
+  const paintArrow = () => {
+    const b = document.getElementById('btnBackTop'); if (!b) return;
+    b.removeAttribute('onclick');
+    const isH = (getC() === 'home' && window._jagaBackStack.length <= 1);
+    b.style.setProperty('display', isH ? 'none' : 'inline-flex', 'important');
+    b.style.setProperty('position', 'fixed', 'important');
+    b.style.setProperty('top', '82px', 'important');
+    b.style.setProperty('left', '12px', 'important');
+    b.style.setProperty('z-index', '2147483000', 'important');
+  };
+  window.syncTopBackButton = paintArrow;
+  setInterval(paintArrow, 200);
+
+  const origHub = window.renderPhotosAndCollagesHub;
+  window.renderPhotosAndCollagesHub = function() {
+    origHub?.();
+    const mode = window._admPhotosMainMode || 'closed';
+    const row = document.getElementById('btnTabAdmPhotos')?.parentElement;
+    if (row) row.style.display = (mode === 'closed') ? 'flex' : 'none';
+    if (mode === 'photos') pushS('adm:photos:list');
+    else if (mode === 'collages') pushS('adm:photos:col');
+    paintArrow();
+  };
+
+  document.addEventListener('click', e => {
+    const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
+    if (topL) { const p = (topL.id || '').replace('nav-', '') || 'home'; window._jagaBackStack = (p === 'home') ? ['home'] : ['home', p]; paintArrow(); return; }
+    const c = e.target.closest?.('[onclick*="showPage("]');
+    if (c && !c.closest('header')) { const m = (c.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/); if (m) { pushS(m[1]); paintArrow(); } }
+  }, true);
+
+  const oSw = window.switchAdmTab;
+  window.switchAdmTab = function(n, fp) { oSw?.(n, fp); if (!fp && n && n !== 'hub') pushS('adm:' + n); paintArrow(); };
+  window._toggleAdmFolder = function(f) {
+    if (window._admExpandedFolders.has(f)) window._admExpandedFolders.delete(f);
+    else { window._admExpandedFolders.add(f); pushS('adm:folder:' + f); }
+    window.renderPhotosAndCollagesHub?.();
+  };
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest?.('#btnBackTop')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type !== 'click') return;
+    if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
+    if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
+    if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
+    if (window._jagaBackStack.length > 1) window._jagaBackStack.pop();
+    const prev = window._jagaBackStack[window._jagaBackStack.length - 1] || 'home';
+    if (prev.startsWith('adm:folder:')) { const fn = prev.slice(11); window._admExpandedFolders.clear(); window._admExpandedFolders.add(fn); window._admPhotosMainMode = 'photos'; window.renderPhotosAndCollagesHub?.(); }
+    else if (prev === 'adm:photos:list') { window._admExpandedFolders.clear(); window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); }
+    else if (prev === 'adm:photos:col') { window._admPhotosMainMode = 'collages'; window._admCollageFolderOpen = true; window.renderPhotosAndCollagesHub?.(); }
+    else if (prev.startsWith('adm:')) { window._admPhotosMainMode = 'closed'; window._admCollageFolderOpen = false; oSw?.(prev.slice(4), true); }
+    else { window.showPage?.(prev); }
+    paintArrow();
+  }, true);
+})();
