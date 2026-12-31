@@ -6451,3 +6451,60 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (document.body.classList.contains('admin-mode') || localStorage.getItem('admin_session') === '1') autoRenameTestOnce();
   }, 1500);
 })();
+// === MODUL V183: SCISLA BLOKADA FOLDEROW ADMIN / ADMINISTRATOR W GALERII KLIENTA ===
+(function(){
+  if (window._jagaStrictAdminAlbumLockV183) return; window._jagaStrictAdminAlbumLockV183 = true;
+
+  const isProtected = (txt) => /admin/i.test(String(txt || ''));
+  window.isAdminProtectedFolder = isProtected;
+
+  const origRenderGal183 = window.renderGallery;
+  if (typeof origRenderGal183 === 'function') {
+    window.renderGallery = function(...args) {
+      if (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) {
+        const real = allPhotos;
+        try {
+          allPhotos = real.filter(ph => !isProtected(ph.album_name));
+          return origRenderGal183.apply(this, args);
+        } finally {
+          allPhotos = real;
+        }
+      }
+      return origRenderGal183.apply(this, args);
+    };
+  }
+
+  const purgeProtectedDom = () => {
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos : [];
+    const blockedUrls = new Set();
+    const blockedNums = new Set();
+    list.forEach(ph => {
+      if (isProtected(ph.album_name)) {
+        if (ph.image_url) blockedUrls.add(String(ph.image_url).split('?')[0]);
+        if (ph.url) blockedUrls.add(String(ph.url).split('?')[0]);
+        if (ph.photo_number) blockedNums.add('Nr ' + ph.photo_number);
+      }
+    });
+
+    const pubRoot = document.getElementById('gallerySection') || document.getElementById('publicGallery') || document.querySelector('main') || document.body;
+    pubRoot.querySelectorAll('#albumSelectPublic option, #albumFilter option, .album-pill, .album-btn, [data-album]').forEach(el => {
+      if (el.closest('#adminPanelBox')) return;
+      const v = el.value || el.getAttribute('data-album') || el.textContent || '';
+      if (isProtected(v)) el.remove();
+    });
+
+    if (!blockedUrls.size && !blockedNums.size) return;
+    pubRoot.querySelectorAll('.gallery-card, .photo-card, .collage-slide, [data-photo-id]').forEach(card => {
+      if (card.closest('#adminPanelBox')) return;
+      const img = card.querySelector('img');
+      const src = img ? String(img.getAttribute('src') || img.src || '').split('?')[0] : '';
+      const txt = card.textContent || '';
+      const hitUrl = src && Array.from(blockedUrls).some(u => u && src.includes(u.slice(-36)));
+      const hitNum = Array.from(blockedNums).some(n => txt.includes(n));
+      if (hitUrl || hitNum) card.remove();
+    });
+  };
+
+  new MutationObserver(purgeProtectedDom).observe(document.body, { childList: true, subtree: true });
+  setInterval(purgeProtectedDom, 800);
+})();
