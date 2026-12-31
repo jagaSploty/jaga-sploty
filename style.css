@@ -1027,3 +1027,6 @@ html.is-phone header #btnBackTop {
     filter: brightness(1.07) !important;
   }
 }
+
+/* jaga-hide-hub-btn */
+#adminPanelBox .admin-tabs #admBtn-hub { display: none !important; visibility: hidden !important; }
