@@ -4404,7 +4404,7 @@ window.addEventListener('hashchange', () => window.syncActiveNavLink());
             '</div>' +
           '</div></div>';
       }).join('');
-      mgr.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><h4 style="color:#38bdf8;margin:0;font-size:16px;">🧩 Folder: Kolaże (' + collages.length + ')</h4><button type="button" onclick="closeCollageFolderView()" class="btn-card btn-card-gold" style="padding:7px 14px;font-size:13px;cursor:pointer;">← Wróć do Zdjęć i Albumów</button></div><div class="admin-photo-grid">' + cardsHtml + '</div>';
+      mgr.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><h4 style="color:#38bdf8;margin:0;font-size:16px;">🧩 Folder: Kolaże (' + collages.length + ')</h4></div><div class="admin-photo-grid">' + cardsHtml + '</div>';
       return;
     }
 
