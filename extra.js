@@ -1,4 +1,4 @@
-﻿window.currentAlbum = 'Ogólny';
+window.currentAlbum = 'Ogólny';
 
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
@@ -3028,46 +3028,13 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
   };
 
   window.renderDynamicAdminNav = function(activeTab) {
+    window._currentAdmSubTab = activeTab;
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
-    const hubBox  = document.getElementById('admTab-hub');
-    const badge   = window.getNewVisitsBadgeHtml();
-
     if (tabsBar) {
-      if (activeTab === 'hub') {
-        tabsBar.style.display = 'none';
-      } else {
-        tabsBar.style.display = 'flex';
-        tabsBar.style.flexWrap = 'wrap';
-        tabsBar.style.gap = '8px';
-        const others = SECTIONS.filter(s => s.id !== activeTab);
-        tabsBar.innerHTML = others.map(s =>
-          '<button type="button" id="admBtn-' + s.id + '" class="btn-card' + (s.id === 'hub' ? ' btn-card-gold' : '') + '" onclick="switchAdmTab(\'' + s.id + '\')" style="cursor:pointer;">' +
-            s.icon + ' ' + s.title + (s.id === 'stats' ? badge : '') +
-          '</button>'
-        ).join('') +
-        '<button type="button" class="btn-card" onclick="adminLogout()" style="cursor:pointer;border-color:#ef4444;color:#fca5a5;">🚪 Wyloguj</button>';
-      }
+      tabsBar.innerHTML = '';
+      tabsBar.style.setProperty('display', 'none', 'important');
     }
-
-    if (hubBox) {
-      const cards = SECTIONS.filter(s => s.id !== 'hub').map(s =>
-        '<button type="button" onclick="switchAdmTab(\'' + s.id + '\')" style="text-align:left;background:#1e1916;border:1.5px solid #C59B48;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
-          '<div style="font-size:24px;display:flex;align-items:center;">' + s.icon + (s.id === 'stats' ? badge : '') + '</div>' +
-          '<strong style="color:#facc15;font-size:15px;display:flex;align-items:center;">' + s.title + (s.id === 'stats' ? badge : '') + '</strong>' +
-          '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">' + s.desc + '</span>' +
-        '</button>'
-      ).join('') +
-      '<button type="button" onclick="adminLogout()" style="text-align:left;background:#261414;border:1.5px solid #ef4444;border-radius:12px;padding:16px;color:#F9F6F0;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
-        '<div style="font-size:24px;">🚪</div>' +
-        '<strong style="color:#fca5a5;font-size:15px;">Wyloguj</strong>' +
-        '<span style="font-size:12px;color:#C8BFB6;line-height:1.35;">Bezpieczne wylogowanie z panelu administratora</span>' +
-      '</button>';
-
-      hubBox.innerHTML =
-        '<h3 style="color:#d4af37;margin-bottom:6px;">🎛️ Centrum Zarządzania (Panel Admina)</h3>' +
-        '<p style="font-size:13px;color:#C8BFB6;margin-bottom:16px;">Wybierz sekcję, którą chcesz zarządzać. Wszystkie zdjęcia znajdują się w zakładce „Zdjęcia i Albumy”.</p>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">' + cards + '</div>';
-    }
+    document.getElementById('admBtn-hub')?.remove();
   };
 
   const _origSwitchV32 = window.switchAdmTab;
@@ -3135,16 +3102,10 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
     window._currentAdmSubTab = activeTab;
     const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
     if (tabsBar) {
-      if (activeTab === 'hub') {
-        tabsBar.style.display = 'none';
-      } else {
-        tabsBar.style.display = 'flex';
-        tabsBar.style.justifyContent = 'flex-start';
-        tabsBar.style.marginBottom = '12px';
-        tabsBar.innerHTML =
-          '<button type="button" id="admBtn-hub" class="btn-card btn-card-gold" onclick="switchAdmTab(\'hub\')" style="cursor:pointer;">🎛️ Panel Admina</button>';
-      }
+      tabsBar.innerHTML = '';
+      tabsBar.style.setProperty('display', 'none', 'important');
     }
+    document.getElementById('admBtn-hub')?.remove();
   };
 
   const _origSwitchV33 = window.switchAdmTab;
@@ -3225,8 +3186,13 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
   const _origNavV34 = window.renderDynamicAdminNav;
   window.renderDynamicAdminNav = function(activeTab) {
-    if (typeof _origNavV34 === 'function') _origNavV34(activeTab);
-    ensureLogoutCardInHub();
+    window._currentAdmSubTab = activeTab;
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    if (tabsBar) {
+      tabsBar.innerHTML = '';
+      tabsBar.style.setProperty('display', 'none', 'important');
+    }
+    document.getElementById('admBtn-hub')?.remove();
   };
 
   const _origSwitchV34 = window.switchAdmTab;
@@ -3288,8 +3254,13 @@ window.likeReplyMessage = async function(revId, msgIdx, btnEl) {
 
   const _origNav37 = window.renderDynamicAdminNav;
   window.renderDynamicAdminNav = function(activeTab) {
-    if (typeof _origNav37 === 'function') _origNav37(activeTab);
-    cleanSubLogout();
+    window._currentAdmSubTab = activeTab;
+    const tabsBar = document.querySelector('#adminPanelBox .admin-tabs');
+    if (tabsBar) {
+      tabsBar.innerHTML = '';
+      tabsBar.style.setProperty('display', 'none', 'important');
+    }
+    document.getElementById('admBtn-hub')?.remove();
   };
 
   setInterval(cleanSubLogout, 250);
