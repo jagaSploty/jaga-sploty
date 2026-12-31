@@ -6698,3 +6698,29 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     };
   }
 })();
+// === MODUL V189: DOPISANIE NOWO UTWORZONEGO FOLDERU DO STOSU NAWIGACJI JAGANAV ===
+(function(){
+  if (window._jagaPushNewFolderV189) return; window._jagaPushNewFolderV189 = true;
+
+  const origHub189 = window.renderPhotosAndCollagesHub;
+  window.renderPhotosAndCollagesHub = function() {
+    if (typeof origHub189 === 'function') origHub189();
+    const addBtn = document.getElementById('btnActAddFolder');
+    if (addBtn && addBtn.dataset.v189 !== '1') {
+      addBtn.dataset.v189 = '1';
+      addBtn.onclick = () => {
+        window.openJagaInstantInput('Nazwa nowego folderu:', '', false, (n) => {
+          const clean = String(n || '').replace(/\//g, '-').trim();
+          if (!clean || clean === 'Ogólny') return;
+          window._admExpandedFolders.clear();
+          window._admExpandedFolders.add(clean);
+          window._lastOpenedAdmFolder = clean;
+          window._extraManualFolders = [...new Set([...(window._extraManualFolders || []), clean])];
+          try { localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(window._extraManualFolders)); } catch (e) {}
+          window.JagaNav?.PUSH?.({ tab: 'photos', sub: 'photos', folder: clean });
+          window.renderPhotosAndCollagesHub();
+        });
+      };
+    }
+  };
+})();
