@@ -6666,3 +6666,35 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (allBtn) allBtn.onclick = async () => { closeM(); await window.jagaDeleteFolderClean?.(clean, true); };
   };
 })();
+// === MODUL V188: CZYSZCZENIE USUNIETEGO FOLDERU ZE STOSU JAGANAV I PAMIECI ===
+(function(){
+  if (window._jagaPurgeDeletedFromStackV188) return; window._jagaPurgeDeletedFromStackV188 = true;
+
+  const purgeFolderFromNav = (folderName) => {
+    const clean = String(folderName || '').trim();
+    if (!clean) return;
+    if (window._lastOpenedAdmFolder === clean) window._lastOpenedAdmFolder = '';
+    if (window._admExpandedFolders) window._admExpandedFolders.delete(clean);
+    const navState = window.JagaNav && window.JagaNav.state;
+    if (navState && Array.isArray(navState.stack)) {
+      navState.stack = navState.stack.filter(item => !item || item.folder !== clean);
+      if (!navState.stack.length) navState.stack.push({ tab: 'hub', sub: '', folder: '' });
+    }
+    window.syncTopBackButton?.();
+  };
+
+  const origDel188 = window.jagaDeleteFolderClean;
+  if (typeof origDel188 === 'function') {
+    window.jagaDeleteFolderClean = async function(folderName, deletePhotosToo) {
+      await origDel188(folderName, deletePhotosToo);
+      purgeFolderFromNav(folderName);
+    };
+  }
+
+  const origRename188 = window.renameCustomAlbum;
+  if (typeof origRename188 === 'function') {
+    window.renameCustomAlbum = function(oldName) {
+      if (typeof origRename188 === 'function') origRename188(oldName);
+    };
+  }
+})();
