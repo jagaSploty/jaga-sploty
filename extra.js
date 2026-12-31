@@ -5937,7 +5937,8 @@ window.renderPhotosAndCollagesHub = function() {
 
   fMount.style.display = 'block';
   const customFolders = [...new Set(['TEST', ...(window._extraManualFolders || []), ...list.map(p => String(p.album_name || '').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))].sort((a, b) => a.localeCompare(b, 'pl'));
-  const allFolders = ['Ogólny', ...customFolders];
+  const expandedOne = (window._admExpandedFolders && window._admExpandedFolders.size > 0) ? Array.from(window._admExpandedFolders)[0] : '';
+  const allFolders = expandedOne ? [expandedOne] : ['Ogólny', ...customFolders];
   const fBtn = (oc, bg, col, brd, lbl) => '<button type="button" onclick="' + oc + '" style="padding:9px 10px;border-radius:0px;background:' + bg + ';color:' + col + ';border:' + brd + ';font-size:12px;font-weight:800;cursor:pointer;">' + lbl + '</button>';
 
   fMount.innerHTML = allFolders.map(f => {
