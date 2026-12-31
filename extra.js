@@ -5328,7 +5328,7 @@ window.renameCollageGroup = function(fullColName) {
   };
 
   new MutationObserver(() => {
-    const m = document.querySelector('#jagaInstantBox, #jagaDelGroupModal');
+    const m = document.querySelector('#jagaInstantBox');
     if (m && menuCtx) attachPreview(m);
   }).observe(document.body, { childList: true, subtree: true });
 
@@ -6172,4 +6172,14 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       setTimeout(restorePhotosModeView, 30);
     };
   }
+})();
+// === MODUL V175: CZYSTE OKNO USUWANIA FOLDERU BEZ POZOSTALOSCI PODGLADU ZDJECIA ===
+(function(){
+  if (window._jagaCleanPreviewV175) return; window._jagaCleanPreviewV175 = true;
+  new MutationObserver(() => {
+    const delM = document.getElementById('jagaDelGroupModal');
+    if (delM) {
+      delM.querySelectorAll('.admin-photo-card').forEach(el => el.remove());
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 })();
