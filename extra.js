@@ -6108,25 +6108,36 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     else { window.showPage?.(prev); }
   }, true);
 })();
-// === MODUL V168: STABILNA STRZALKA + BRAK SKOKOW RAMEK + STOS COFANIA ===
+
+// === MODUL V169: JEDYNA STRZALKA PONIZEJ GORNEGO MENU + PELNY STOS ===
 (function(){
-  if (window._jagaV168) return; window._jagaV168 = true;
-  window._jagaBackStack = ['home'];
-  const pushS = s => { if (s && window._jagaBackStack[window._jagaBackStack.length - 1] !== s) window._jagaBackStack.push(s); };
-  const getC = () => String(document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
+  if (window._jagaV169) return; window._jagaV169 = true;
+  const loadSt = () => { try { return JSON.parse(sessionStorage.getItem('jaga_bs') || '["home"]'); } catch(e){ return ['home']; } };
+  const saveSt = (a) => { window._jagaBackStack = a; try { sessionStorage.setItem('jaga_bs', JSON.stringify(a)); } catch(e){} };
+  if (!window._jagaBackStack) saveSt(loadSt());
+
+  const pushS = (s) => {
+    const st = loadSt();
+    if (s && st[st.length - 1] !== s) { st.push(s); saveSt(st); }
+  };
 
   const paintArrow = () => {
     const b = document.getElementById('btnBackTop'); if (!b) return;
     b.removeAttribute('onclick');
-    const isH = (getC() === 'home' && window._jagaBackStack.length <= 1);
-    b.style.setProperty('display', isH ? 'none' : 'inline-flex', 'important');
+    const st = loadSt();
+    const cur = String(document.querySelector('.page-view.active')?.id || 'page-home').replace('page-', '');
+    const hdr = document.querySelector('header');
+    const belowMenu = hdr ? (hdr.getBoundingClientRect().bottom <= 4) : (window.scrollY > 75);
+    const show = belowMenu && !(cur === 'home' && st.length <= 1);
+    b.style.setProperty('display', show ? 'inline-flex' : 'none', 'important');
     b.style.setProperty('position', 'fixed', 'important');
-    b.style.setProperty('top', '82px', 'important');
-    b.style.setProperty('left', '12px', 'important');
+    b.style.setProperty('top', '14px', 'important');
+    b.style.setProperty('left', '14px', 'important');
     b.style.setProperty('z-index', '2147483000', 'important');
   };
   window.syncTopBackButton = paintArrow;
-  setInterval(paintArrow, 200);
+  window.addEventListener('scroll', paintArrow, { passive: true });
+  setInterval(paintArrow, 250);
 
   const origHub = window.renderPhotosAndCollagesHub;
   window.renderPhotosAndCollagesHub = function() {
@@ -6139,9 +6150,9 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     paintArrow();
   };
 
-  document.addEventListener('click', e => {
+  document.addEventListener('click', (e) => {
     const topL = e.target.closest?.('header .nav-links a, header a[id^="nav-"]');
-    if (topL) { const p = (topL.id || '').replace('nav-', '') || 'home'; window._jagaBackStack = (p === 'home') ? ['home'] : ['home', p]; paintArrow(); return; }
+    if (topL) { const p = (topL.id || '').replace('nav-', '') || 'home'; saveSt(p === 'home' ? ['home'] : ['home', p]); paintArrow(); return; }
     const c = e.target.closest?.('[onclick*="showPage("]');
     if (c && !c.closest('header')) { const m = (c.getAttribute('onclick') || '').match(/showPage\(['"]([^'"]+)/); if (m) { pushS(m[1]); paintArrow(); } }
   }, true);
@@ -6154,15 +6165,16 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     window.renderPhotosAndCollagesHub?.();
   };
 
-  document.addEventListener('click', e => {
+  document.addEventListener('click', (e) => {
     if (!e.target.closest?.('#btnBackTop')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.type !== 'click') return;
     if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); return; }
     if (document.querySelector('#jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); return; }
     if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); return; }
-    if (window._jagaBackStack.length > 1) window._jagaBackStack.pop();
-    const prev = window._jagaBackStack[window._jagaBackStack.length - 1] || 'home';
+    const st = loadSt();
+    if (st.length > 1) st.pop();
+    saveSt(st);
+    const prev = st[st.length - 1] || 'home';
     if (prev.startsWith('adm:folder:')) { const fn = prev.slice(11); window._admExpandedFolders.clear(); window._admExpandedFolders.add(fn); window._admPhotosMainMode = 'photos'; window.renderPhotosAndCollagesHub?.(); }
     else if (prev === 'adm:photos:list') { window._admExpandedFolders.clear(); window._admPhotosMainMode = 'photos'; window._admCollageFolderOpen = false; window.renderPhotosAndCollagesHub?.(); }
     else if (prev === 'adm:photos:col') { window._admPhotosMainMode = 'collages'; window._admCollageFolderOpen = true; window.renderPhotosAndCollagesHub?.(); }
