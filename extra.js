@@ -1,4 +1,4 @@
-﻿window.currentAlbum = 'Ogólny';
+window.currentAlbum = 'Ogólny';
 
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
@@ -7453,20 +7453,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + sIdx + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.83rem;line-height:1.25;">' + lbl + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + dHtml + '</div></div>';
     }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (isSearchResult ? 'Brak takiego zdjęcia' : 'Brak zdjęć w wybranym albumie.') + '</p>';
   };
-  document.addEventListener('click', (e) => {
-    const page = document.getElementById('page-album'), btn = e.target.closest('button');
-    if (!page || !page.classList.contains('active') || !btn || !page.contains(btn) || btn.closest('#albumTabs') || btn.closest('#albumGrid') || !/szukaj|🔍/i.test(btn.textContent || '')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const inp = Array.from(page.querySelectorAll('input')).find(i => i.placeholder === 'wpisz nr. zdjęcia' || /szukaj|numer|nr|zdję/i.test(i.placeholder || ''));
-    if (!inp) return;
-    try { inp.blur(); } catch (err) {}
-    const digits = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '');
-    window.activeSearchQuery = digits; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
-    const res = window._jagaBuildAlbumData();
-    return;
-    window.renderAlbum();
-    if (digits) setTimeout(() => { const card = document.querySelector('#albumGrid .album-item'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '2.5px solid #facc15'; setTimeout(() => { if (card) card.style.outline = ''; }, 2200); } }, 80);
-  }, true);
+  
 })();
 
 // === MODUL V213-A: DYNAMICZNY PLACEHOLDER Z NAZWA FOLDERU + WYSRODKOWANY WYNIK ===
@@ -7690,3 +7677,39 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }, true);
 })();
+
+// === MODUL V224: CZYSTE WYSZUKIWANIE PO USUNIECIU STAREGO LISTENERA V212 ===
+window.executePhotoSearch = async function() {
+  const page = document.getElementById('page-album');
+  const allInps = page ? Array.from(page.querySelectorAll('input')).filter(i => !['hidden','file','checkbox','radio','submit','button'].includes((i.type || '').toLowerCase())) : [];
+  const visInp = allInps.find(i => i.offsetParent !== null && i.getBoundingClientRect().width > 0) || document.getElementById('photoSearchInput') || allInps[0];
+  const rawVal = (visInp && visInp.value ? visInp.value : '') || (allInps.find(i => i.value && i.value.trim())?.value || '');
+  const digits = String(rawVal).replace(/\D/g, '').replace(/^0+/, '');
+  try { visInp?.blur(); } catch (e) {}
+  if ((!allPhotos || !allPhotos.length) && typeof sb !== 'undefined') {
+    try { const { data } = await sb.from('photos').select('*').order('photo_number', { ascending: true }); if (Array.isArray(data)) allPhotos = data; } catch (e) {}
+  }
+  window.activeSearchQuery = digits;
+  if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+  window.updateSearchClearBtn?.();
+  const res = window._jagaBuildAlbumData?.();
+  if (digits && (!res || !res.cards || !res.cards.length)) {
+    allInps.forEach(i => { i.value = ''; });
+    window.activeSearchQuery = '';
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+    window.updateSearchClearBtn?.();
+    window.renderAlbum?.();
+    return alert('Brak takiego zdjęcia');
+  }
+  window.renderAlbum?.();
+  if (digits) {
+    setTimeout(() => {
+      const card = document.querySelector('#albumGrid .album-item');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.outline = '2.5px solid #facc15';
+        setTimeout(() => { if (card) card.style.outline = ''; }, 2200);
+      }
+    }, 90);
+  }
+};
