@@ -7265,3 +7265,42 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   new MutationObserver(enableTapCloseOnZoomed).observe(document.body, { childList: true, subtree: true });
 })();
+
+// === MODUL V210: BLOKADA ZOOMU CALYCH STRON + PEWNE PUKNIECIE W ZDJECIE COFA DO LISTY ===
+(function(){
+  if (window._jagaNoPageZoomAndTapBackV210) return; window._jagaNoPageZoomAndTapZoomV210 = true;
+  let vpMeta = document.querySelector('meta[name="viewport"]');
+  if (!vpMeta) { vpMeta = document.createElement('meta'); vpMeta.name = 'viewport'; document.head.appendChild(vpMeta); }
+  vpMeta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+  const st = document.createElement('style');
+  st.textContent = 'html, body { touch-action: pan-x pan-y !important; -ms-touch-action: pan-x pan-y !important; } #page-album, #albumGrid { touch-action: pan-y !important; } #jagaZoomOverlay, #jagaZoomViewport { touch-action: none !important; }';
+  document.head.appendChild(st);
+  document.addEventListener('gesturestart', (e) => { if (!e.target.closest('#jagaZoomOverlay')) e.preventDefault(); }, { passive: false, capture: true });
+  document.addEventListener('gesturechange', (e) => { if (!e.target.closest('#jagaZoomOverlay')) e.preventDefault(); }, { passive: false, capture: true });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !e.target.closest('#jagaZoomOverlay')) e.preventDefault(); }, { passive: false, capture: true });
+  let tapX = 0, tapY = 0, tapTime = 0, tapMoved = false, multiTouch = false;
+  document.addEventListener('touchstart', (e) => {
+    const ov = document.getElementById('jagaZoomOverlay');
+    if (!ov || !e.target.closest('#jagaZoomOverlay')) return;
+    if (e.touches.length > 1) { multiTouch = true; tapMoved = true; return; }
+    multiTouch = false; tapMoved = false;
+    tapX = e.touches[0].clientX; tapY = e.touches[0].clientY; tapTime = Date.now();
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', (e) => {
+    const ov = document.getElementById('jagaZoomOverlay');
+    if (!ov || !e.target.closest('#jagaZoomOverlay')) return;
+    if (e.touches.length > 1 || multiTouch) { tapMoved = true; return; }
+    if (Math.hypot(e.touches[0].clientX - tapX, e.touches[0].clientY - tapY) > 12) tapMoved = true;
+  }, { passive: true, capture: true });
+  document.addEventListener('touchend', (e) => {
+    const ov = document.getElementById('jagaZoomOverlay');
+    if (!ov || !e.target.closest('#jagaZoomOverlay')) return;
+    if (e.touches.length > 0) return;
+    if (e.target.closest('button, #jagaZoomFooter')) return;
+    if (!tapMoved && !multiTouch && (Date.now() - tapTime) < 350) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      window.closeJagaFeed?.(false);
+    }
+  }, { passive: false, capture: true });
+})();
