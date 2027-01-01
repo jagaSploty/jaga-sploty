@@ -7556,3 +7556,67 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   setTimeout(() => { if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 300);
 })();
+
+// === MODUL V215: OPISY ID JEDEN POD DRUGIM + NIEZAWODNE SZUKANIE NA TELEFONIE ===
+(function(){
+  if (window._jagaMultilineIdAndMobileSearchV215) return; window._jagaMultilineIdAndMobileSearchV215 = true;
+  const origRender215 = window.renderAlbum;
+  window.renderAlbum = function() {
+    if (typeof origRender215 === 'function') origRender215.apply(this, arguments);
+    document.querySelectorAll('#albumGrid .album-item').forEach(card => {
+      const descBox = card.lastElementChild;
+      if (descBox && descBox.innerHTML.includes(' • [ID ')) {
+        descBox.innerHTML = descBox.innerHTML.replace(/\s*•\s*(\[ID \d+\]:)/g, '<br>$1');
+        descBox.style.lineHeight = '1.45';
+      }
+    });
+  };
+  const executeAlbumSearchV215 = (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return false;
+    const inp = Array.from(page.querySelectorAll('input')).find(i => /wpisz nr|szukaj|numer|nr|zdję/i.test(i.placeholder || '') || i.id.toLowerCase().includes('search'));
+    if (!inp) return false;
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+    try { inp.blur(); } catch (err) {}
+    const digits = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '');
+    window.activeSearchQuery = digits;
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+    const res = window._jagaBuildAlbumData?.();
+    if (digits && (!res || !res.cards || !res.cards.length)) {
+      inp.value = '';
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.renderAlbum?.();
+      alert('Brak takiego zdjęcia');
+      return true;
+    }
+    window.renderAlbum?.();
+    if (digits) {
+      setTimeout(() => {
+        const card = document.querySelector('#albumGrid .album-item');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.outline = '2.5px solid #facc15';
+          setTimeout(() => { if (card) card.style.outline = ''; }, 2200);
+        }
+      }, 90);
+    }
+    return true;
+  };
+  document.addEventListener('submit', (e) => {
+    if (e.target && e.target.closest('#page-album')) executeAlbumSearchV215(e);
+  }, true);
+  document.addEventListener('click', (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    const btn = e.target.closest('button, input[type="submit"], a');
+    if (!btn || !page.contains(btn) || btn.closest('#albumTabs') || btn.closest('#albumGrid')) return;
+    const txt = (btn.textContent || btn.value || '').trim();
+    if (/szukaj|🔍/i.test(txt)) executeAlbumSearchV215(e);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    if ((e.key === 'Enter' || e.keyCode === 13) && e.target.tagName === 'INPUT' && page.contains(e.target)) executeAlbumSearchV215(e);
+  }, true);
+})();
