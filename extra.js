@@ -6968,3 +6968,38 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   setTimeout(cleanFolderCardCaptions, 200);
 })();
+
+
+// === MODUL V204: POZOSTAWIENIE RAMKI USTAWIENIA PRZY WYMIANIE ZDJECIA ===
+(function(){
+  if (window._jagaKeepSettingsOnReplaceV204) return; window._jagaKeepSettingsOnReplaceV204 = true;
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('#psS');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const hdr = document.querySelector('#jagaColSettingsSheet div')?.textContent || '';
+    const numMatch = hdr.match(/Nr\s*(\d+)/i);
+    const ph = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.photo_number) === Number(numMatch?.[1] || 0));
+    if (!ph) return;
+    if (typeof window.replacePhotoFile === 'function') {
+      window.replacePhotoFile(ph.id, ph.storage_path || '', ph.photo_number);
+    }
+  }, true);
+
+  const origLoad204 = window.loadPhotos;
+  if (typeof origLoad204 === 'function') {
+    window.loadPhotos = async function() {
+      const res = await origLoad204.apply(this, arguments);
+      const ov = document.getElementById('jagaColSettingsSheet');
+      const prevImg = ov?.querySelector('.jaga-float-preview img');
+      const hdr = ov?.querySelector('div')?.textContent || '';
+      const mNum = hdr.match(/Nr\s*(\d+)/i);
+      if (prevImg && mNum) {
+        const ph = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.photo_number) === Number(mNum[1]));
+        if (ph && ph.image_url) prevImg.src = ph.image_url + '?t=' + Date.now();
+      }
+      return res;
+    };
+  }
+})();

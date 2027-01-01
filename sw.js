@@ -1,4 +1,4 @@
-// Service worker v670: network-first
+// Service worker v671: network-first
 self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', event => {
