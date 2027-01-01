@@ -7519,3 +7519,40 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   };
 })();
+
+// === MODUL V214: PELNA LISTA WSZYSTKICH ZDJEC W FOLDERZE OGOLNY NA TELEFONIE I LAPTOPIE ===
+(function(){
+  if (window._jagaFullOgolnyPhotosV214) return; window._jagaFullOgolnyPhotosV214 = true;
+  const isSecretTab = (s) => /\b(test|admin(istrator[a-z]*)?|admina)\b/i.test(String(s || ''));
+  const isAdmNow = () => document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+  const origBuild214 = window._jagaBuildAlbumData;
+  window._jagaBuildAlbumData = function() {
+    const all = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos.slice() : [];
+    const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
+    const favTab = '\uD83D\uDC4D Ulubione';
+    const baseSet = [...new Set(all.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny' && (isAdmNow() || !isSecretTab(a))))];
+    const albums = ['Ogólny', favTab, ...baseSet];
+    if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
+    const q = String(window.activeSearchQuery || (typeof activeSearchQuery !== 'undefined' ? activeSearchQuery : '') || '').replace(/\D/g, '');
+    let flt = [];
+    if (currentAlbum === favTab) flt = all.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
+    else if (currentAlbum === 'Ogólny') flt = all.sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    else flt = all.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === currentAlbum).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    const cards = [], colMap = new Map();
+    flt.forEach(p => {
+      const raw = String(p.album_name || 'Ogólny').trim();
+      if (raw.includes(' / ') && currentAlbum !== favTab && currentAlbum !== 'Ogólny') {
+        if (!colMap.has(raw)) { const e = { isCollage: true, items: [], colRaw: raw }; colMap.set(raw, e); cards.push(e); }
+        colMap.get(raw).items.push(p);
+      } else cards.push({ isCollage: false, items: [p], colRaw: raw });
+    });
+    cards.forEach((c, idx) => { c.posNum = idx + 1; c.totalInView = cards.length; });
+    if (q.length > 0) {
+      const targetNum = Number(q), isGlobalTab = (currentAlbum === 'Ogólny' || currentAlbum === favTab);
+      const matched = isGlobalTab ? cards.filter(c => Number(c.items[0]?.photo_number) === targetNum) : cards.filter(c => c.posNum === targetNum);
+      return { albums, flt: matched.flatMap(c => c.items), cards: matched, liked, favTab, q, isSearchResult: true };
+    }
+    return { albums, flt, cards, liked, favTab, q: '', isSearchResult: false };
+  };
+  setTimeout(() => { if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 300);
+})();
