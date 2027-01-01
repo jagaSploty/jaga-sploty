@@ -7470,15 +7470,27 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   setTimeout(() => { syncLabel(); if (typeof allPhotos !== 'undefined' && allPhotos.length) window.renderAlbum(); }, 180);
 })();
 
-// === MODUL V228: TELEFON - WYSZUKIWARKA WYZEJ + STICKY + SZUFLADKA PONIZEJ WYSZUKIWARKI ===
+
+// === MODUL V229: TELEFON - STICKY 5PX OD SZCZYTU + PEWNE ZJEZDZANIE PRZYCISKOW PO CYFRZE ===
 (function(){
   if (!document.documentElement.classList.contains('is-phone')) return;
-  if (window._jagaPhoneAlbumLayoutV228) return; window._jagaPhoneAlbumLayoutV228 = true;
+  if (window._jagaPhoneAlbumLayoutV229) return; window._jagaPhoneAlbumLayoutV229 = true;
   const syncDockTop = () => {
     const dock = document.getElementById('jagaPhoneFoldersDock'), wrap = document.getElementById('jagaPhoneStickySearchWrap');
     if (!dock || !wrap) return;
     const rect = wrap.getBoundingClientRect();
-    dock.style.top = Math.max(122, Math.round(rect.bottom + 8)) + 'px';
+    dock.style.top = Math.max(66, Math.round(rect.bottom + 8)) + 'px';
+  };
+  const setActionsState = (open) => {
+    const act = document.getElementById('jagaPhoneSearchActions');
+    if (!act) return;
+    act.classList.toggle('is-open', open);
+    act.style.setProperty('max-height', open ? '56px' : '0px', 'important');
+    act.style.setProperty('opacity', open ? '1' : '0', 'important');
+    act.style.setProperty('transform', open ? 'translateY(0)' : 'translateY(-100%)', 'important');
+    act.style.setProperty('margin-top', open ? '6px' : '0px', 'important');
+    act.style.setProperty('pointer-events', open ? 'auto' : 'none', 'important');
+    setTimeout(syncDockTop, 60);
   };
   const setupPhoneAlbumUI = () => {
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
@@ -7492,22 +7504,17 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       else bar.parentNode.insertBefore(wrap, bar);
       wrap.appendChild(bar);
     }
-    if (bar && !document.getElementById('jagaPhoneSearchActions')) {
-      const act = document.createElement('div'); act.id = 'jagaPhoneSearchActions';
-      bar.querySelectorAll('button').forEach(b => act.appendChild(b));
+    let act = document.getElementById('jagaPhoneSearchActions');
+    if (!act && bar) {
+      act = document.createElement('div'); act.id = 'jagaPhoneSearchActions';
+      Array.from(page.querySelectorAll('button')).filter(b => !b.closest('#albumTabs') && !b.closest('#albumGrid') && !b.closest('#jagaPhoneFoldersDock') && /szukaj|wyczyść|reset/i.test(b.textContent || '')).forEach(b => act.appendChild(b));
       bar.appendChild(act);
     }
-    const toggleActions = () => {
-      const act = document.getElementById('jagaPhoneSearchActions');
-      if (act) act.classList.toggle('is-open', String(inp.value || '').trim().length > 0);
-      setTimeout(syncDockTop, 60);
-    };
-    if (!inp.dataset.v228Slide) {
-      inp.dataset.v228Slide = '1';
-      inp.addEventListener('input', toggleActions);
-      inp.addEventListener('change', toggleActions);
+    if (!inp.dataset.v229Slide) {
+      inp.dataset.v229Slide = '1';
+      ['input', 'keyup', 'change'].forEach(ev => inp.addEventListener(ev, () => setActionsState(String(inp.value || '').trim().length > 0)));
     }
-    toggleActions();
+    setActionsState(String(inp.value || '').trim().length > 0);
     if (!document.getElementById('jagaPhoneFoldersDock')) {
       const dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
@@ -7519,10 +7526,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
     syncDockTop();
   };
-  const oRender228 = window.renderAlbum;
-  window.renderAlbum = function() {
-    if (typeof oRender228 === 'function') oRender228.apply(this, arguments);
-    setupPhoneAlbumUI();
-  };
+  const oRender229 = window.renderAlbum;
+  window.renderAlbum = function() { if (typeof oRender229 === 'function') oRender229.apply(this, arguments); setupPhoneAlbumUI(); };
   setTimeout(setupPhoneAlbumUI, 200);
 })();
