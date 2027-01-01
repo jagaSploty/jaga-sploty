@@ -7083,3 +7083,41 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (await checkDbAlreadyLiked(geo?.ip || '', window.getJagaClientId?.() || '')) markLikedLocally();
   }, 1000));
 })();
+
+
+// === MODUL V207: NATYCHMIASTOWE ZIELONE PIGULKI PO ZALOGOWANIU ADMINA ===
+(function(){
+  if (window._jagaInstantGreenPillsV207) return; window._jagaInstantGreenPillsV207 = true;
+  let liveStarted = false;
+
+  const ensureAdminTopPills = async () => {
+    if (typeof sb === 'undefined') return;
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') && Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (!isAdm) return;
+    const card = document.querySelector('#page-home .business-card');
+    if (card && !document.getElementById('jagaLiveVisitorsBox')) {
+      card.insertAdjacentHTML('afterbegin',
+        '<div id="jagaLiveVisitorsBox" style="align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:rgba(21,128,61,0.22);border:1px solid #22c55e;color:#4ade80;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:4px;">' +
+          '<span style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 8px #22c55e;"></span>' +
+          '<span>Klienci aktywni teraz: <strong id="jagaLiveVisitorsCount" style="color:#fff;font-size:14px;">0</strong></span>' +
+        '</div>'
+      );
+    }
+    if (!liveStarted) {
+      liveStarted = true;
+      const cid = window.getJagaClientId?.() || ('adm-' + Date.now());
+      const ch = sb.channel('jaga-studio-live-users-v207', { config: { presence: { key: cid } } });
+      ch.on('presence', { event: 'sync' }, () => {
+        const st = ch.presenceState() || {};
+        const cnt = Object.values(st).flat().filter(u => !u.is_owner).length;
+        const n = document.getElementById('jagaLiveVisitorsCount');
+        if (n) n.textContent = String(cnt);
+      });
+      ch.subscribe(async (s) => { if (s === 'SUBSCRIBED') await ch.track({ is_owner: true, online_at: Date.now() }); });
+    }
+  };
+
+  window.addEventListener('hashchange', ensureAdminTopPills);
+  setInterval(ensureAdminTopPills, 700);
+  setTimeout(ensureAdminTopPills, 200);
+})();
