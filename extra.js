@@ -3450,7 +3450,7 @@ window._jagaBuildAlbumData = function() {
   const vis = (allPhotos || []).filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
   const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
   const favTab = '\uD83D\uDC4D Ulubione';
-  const baseSet = [...new Set([...(isAdm ? ['TEST'] : []), ...vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))];
+  const baseSet = [...new Set([...vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim())].filter(a => a && a !== 'Ogólny'))];
   const albums = ['Ogólny', favTab, ...baseSet];
   if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
   const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
@@ -3476,7 +3476,7 @@ window.renderAlbum = function() {
   if (!tabs || !grid || typeof allPhotos === 'undefined' || !window._jagaBuildAlbumData) return;
   grid.style.setProperty('align-items', 'stretch', 'important');
   const { albums, flt, cards, liked, favTab, q } = window._jagaBuildAlbumData();
-  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + (a === 'TEST' ? '🔒 TEST (Admin)' : a) + '</button>').join('');
+  tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + a + '</button>').join('');
   window.lbList = flt.map(p => p.image_url);
   const total = cards.length, flatBtn = 'background:transparent!important;border:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
   grid.innerHTML = cards.length ? cards.map((card, i) => {
