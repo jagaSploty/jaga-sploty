@@ -6900,3 +6900,28 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   };
 })();
+
+
+// === MODUL V202: PELNE OSTRZEZENIE PRZY USUWANIU KOLAZU WRAZ ZE ZDJECIAMI ===
+(function(){
+  if (window._jagaFullCollageDelWarnV202) return; window._jagaFullCollageDelWarnV202 = true;
+  new MutationObserver(() => {
+    const btnAll = document.getElementById('btnColDelAll');
+    if (!btnAll || btnAll.dataset.v202 === '1') return;
+    btnAll.dataset.v202 = '1';
+    const box = document.getElementById('jagaColDelBox');
+    const fullName = box?.querySelector('p strong')?.textContent?.trim() || '';
+    const origClick = btnAll.onclick;
+    btnAll.onclick = async function(e) {
+      const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []).filter(p => String(p.album_name || '').trim() === fullName);
+      if (!list.length && typeof origClick === 'function') return origClick.call(this, e);
+      const parts = fullName.split(' / '), base = parts[0].trim(), sub = parts.slice(1).join(' / ').trim() || fullName;
+      const details = list.map(ph => '• Zdjęcie ID ' + (ph.photo_number || ph.id) + ' (Ogólny, Folder: ' + base + ', Kolaż: ' + sub + ')').join('\n');
+      const msg = 'Czy na pewno TRWALE usunąć kolaż "' + sub + '" wraz ze wszystkimi zdjęciami (' + list.length + ')?\n\n' + details + '\n\n⚠️ UWAGA: Wszystkie powyższe zdjęcia zostaną usunięte WSZĘDZIE (z folderu Ogólny, z folderu "' + base + '" oraz z tego kolażu)!';
+      if (!(await window.jagaDialog(msg, true, '⚠️ Trwałe usunięcie ze wszystkich miejsc'))) return;
+      const origDlg = window.jagaDialog;
+      window.jagaDialog = async () => true;
+      try { if (typeof origClick === 'function') await origClick.call(this, e); } finally { window.jagaDialog = origDlg; }
+    };
+  }).observe(document.body, { childList: true, subtree: true });
+})();
