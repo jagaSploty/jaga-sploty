@@ -7170,3 +7170,98 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }, true);
 })();
+
+// === MODUL V209: DOMYSLNE WYKLUCZENIE ADMINA ZE STATYSTYK + PUKNIECIE COFA POWIEKSZONE ZDJECIE ===
+(function(){
+  if (window._jagaAdminStatsAndTapZoomV209) return; window._jagaAdminStatsAndTapZoomV209 = true;
+  if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-')) && localStorage.getItem('jaga_owner_device') !== '0') {
+    localStorage.setItem('jaga_owner_device', '1');
+  }
+  window.isOwnerDeviceExcluded = function() {
+    if (localStorage.getItem('jaga_owner_device') === '0') return false;
+    if (localStorage.getItem('jaga_owner_device') === '1') return true;
+    if (document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab) return true;
+    if (Object.keys(localStorage).some(k => k.includes('auth-token') || k.startsWith('sb-'))) return true;
+    return false;
+  };
+  const oAdminLogin = window.adminLogin;
+  if (typeof oAdminLogin === 'function') {
+    window.adminLogin = async function() {
+      const res = await oAdminLogin.apply(this, arguments);
+      if (localStorage.getItem('jaga_owner_device') !== '0') localStorage.setItem('jaga_owner_device', '1');
+      return res;
+    };
+  }
+  window.adminLogout = async function() {
+    try { if (typeof sb !== 'undefined' && sb.auth) await sb.auth.signOut(); } catch (e) {}
+    window._jagaAdminUnlockedInTab = false;
+    window._currentAdmSubTab = 'hub';
+    localStorage.removeItem('jaga_adm_dev');
+    if (localStorage.getItem('jaga_owner_device') !== '0') localStorage.setItem('jaga_owner_device', '1');
+    document.documentElement.classList.remove('jaga-adm-ok');
+    document.getElementById('jagaLiveVisitorsBox')?.remove();
+    if (typeof window.updateAdminUI === 'function') window.updateAdminUI(false);
+    if (typeof window.syncAdminNavVisibility === 'function') await window.syncAdminNavVisibility();
+    if (typeof window.cleanHeaderAndLayout === 'function') window.cleanHeaderAndLayout();
+    if (typeof window.showPage === 'function') window.showPage('home');
+  };
+  const syncStatsToggleInSettings = () => {
+    const lockTab = document.getElementById('admTab-lock');
+    if (!lockTab) return;
+    let box = document.getElementById('admSettingsStatsExcludeBox');
+    if (!box) {
+      lockTab.insertAdjacentHTML('afterbegin',
+        '<div id="admSettingsStatsExcludeBox" style="margin-bottom:18px;padding:14px;background:#141110;border:1px solid rgba(212,175,55,0.4);border-radius:10px;">' +
+          '<h3 style="color:#d4af37;margin:0 0 8px 0;font-size:15px;">📊 Udział tego urządzenia w statystykach</h3>' +
+          '<p id="admSettingsStatsDesc" style="font-size:12px;color:#C8BFB6;margin:0 0 10px 0;"></p>' +
+          '<button type="button" id="btnSettingsToggleStats" onclick="toggleOwnerDeviceExclude()" style="width:100%;padding:11px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;"></button>' +
+        '</div>'
+      );
+      box = document.getElementById('admSettingsStatsExcludeBox');
+    }
+    const isExcl = window.isOwnerDeviceExcluded();
+    const desc = document.getElementById('admSettingsStatsDesc');
+    const btn = document.getElementById('btnSettingsToggleStats');
+    if (desc) desc.textContent = isExcl
+      ? 'Domyślnie Twoje wejścia, kliknięcia i kontakt jako Admina NIE są zliczane do statystyk.'
+      : 'To urządzenie jest obecnie AKTYWNE w statystykach (Twoje ruchy są zliczane jak ruch klienta).';
+    if (btn) {
+      btn.style.background = isExcl ? 'rgba(21,128,61,0.22)' : 'rgba(197,155,72,0.2)';
+      btn.style.border = '1px solid ' + (isExcl ? '#22c55e' : '#C59B48');
+      btn.style.color = isExcl ? '#4ade80' : '#facc15';
+      btn.textContent = isExcl ? '📱 Wykluczony ze statystyk (Kliknij, aby aktywować udział)' : '📱 Aktywny w statystykach (Kliknij, aby wykluczyć)';
+    }
+  };
+  const oBuildSet = window.buildFullSettingsTab;
+  window.buildFullSettingsTab = async function() {
+    if (typeof oBuildSet === 'function') await oBuildSet();
+    syncStatsToggleInSettings();
+  };
+  const oToggleExcl = window.toggleOwnerDeviceExclude;
+  window.toggleOwnerDeviceExclude = function() {
+    if (typeof oToggleExcl === 'function') oToggleExcl();
+    syncStatsToggleInSettings();
+  };
+  const enableTapCloseOnZoomed = () => {
+    const vp = document.getElementById('jagaZoomViewport');
+    if (!vp || vp.dataset.tapCloseReady === '1') return;
+    vp.dataset.tapCloseReady = '1';
+    let sx = 0, sy = 0, st = 0, moved = false;
+    vp.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); moved = false; }
+      else moved = true;
+    }, { passive: true, capture: true });
+    vp.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1 || Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) moved = true;
+    }, { passive: true, capture: true });
+    vp.addEventListener('touchend', (e) => {
+      if (e.target.closest('button')) return;
+      if (!moved && e.touches.length === 0 && (Date.now() - st) < 320) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        window.closeJagaFeed?.(false);
+      }
+    }, { passive: false, capture: true });
+  };
+  new MutationObserver(enableTapCloseOnZoomed).observe(document.body, { childList: true, subtree: true });
+})();
