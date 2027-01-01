@@ -1,4 +1,4 @@
-(function(){
+﻿(function(){
   if (!document.documentElement.classList.contains('is-phone')) return;
   if (window._jagaPhoneModuleLoaded) return;
   window._jagaPhoneModuleLoaded = true;
@@ -33,6 +33,7 @@
   document.addEventListener('keydown', (e) => { if (isSingle(e.target) && (e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); e.target.blur(); } }, true);
   document.addEventListener('pointerdown', (e) => {
     const el = document.activeElement;
-    if (el?.matches?.('input,textarea') && !e.target.closest?.('input,textarea,select,label')) el.blur();
+    if (el?.matches?.('input,textarea') && !e.target.closest?.('input,textarea,select,label,button')) el.blur();
   }, true);
 })();
+

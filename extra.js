@@ -7612,3 +7612,34 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   setTimeout(syncSearchPlaceholderV221, 200);
 })();
+
+// === MODUL V222: PEWNE WYSZUKIWANIE NA TELEFONIE PRZED SCHOWANIEM KLAWIATURY ===
+(function(){
+  if (!document.documentElement.classList.contains('is-phone')) return;
+  if (window._jagaPhoneInstantSearchV222) return; window._jagaPhoneInstantSearchV222 = true;
+  document.addEventListener('pointerdown', (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    const btn = e.target.closest('button');
+    if (!btn || !page.contains(btn) || btn.closest('#albumTabs') || btn.closest('#albumGrid')) return;
+    const txt = (btn.textContent || '').trim();
+    if (/szukaj/i.test(txt)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const inp = document.getElementById('photoSearchInput');
+      const digits = String(inp?.value || '').replace(/\D/g, '').replace(/^0+/, '');
+      try { inp?.blur(); } catch (err) {}
+      window.activeSearchQuery = digits;
+      const res = window._jagaBuildAlbumData?.();
+      if (digits && (!res || !res.cards || !res.cards.length)) {
+        if (inp) inp.value = '';
+        window.activeSearchQuery = '';
+        window.updateSearchClearBtn?.();
+        window.renderAlbum?.();
+        return alert('Brak takiego zdjęcia');
+      }
+      window.updateSearchClearBtn?.();
+      window.renderAlbum?.();
+      if (digits) setTimeout(() => { document.querySelector('#albumGrid .album-item')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 90);
+    }
+  }, true);
+})();
