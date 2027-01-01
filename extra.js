@@ -7391,3 +7391,80 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }, true);
 })();
+
+// === MODUL V212-A: NUMERACJA POZYCYJNA W FOLDERACH I KOLAZACH + STALE ID ===
+(function(){
+  if (window._jagaPositionalAndIdSearchV212) return; window._jagaPositionalAndIdSearchV212 = true;
+  const isSecret = (s) => /\b(test|admin(istrator[a-z]*)?|admina)\b/i.test(String(s || ''));
+  const getVisiblePhotos = () => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    return (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []).filter(p => isAdm || !isSecret(p.album_name));
+  };
+  const buildFolderCards = (vis, folderName, liked, favTab) => {
+    let flt = [];
+    if (folderName === favTab) flt = vis.filter(p => liked.includes(p.id)).sort((a, b) => (Number(b.likes || 0) - Number(a.likes || 0)) || (Number(a.photo_number || 0) - Number(b.photo_number || 0)));
+    else if (folderName === 'Ogólny') flt = vis.slice().sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    else flt = vis.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === folderName).sort((a, b) => Number(a.photo_number || 0) - Number(b.photo_number || 0));
+    const cards = [], colMap = new Map();
+    flt.forEach(p => {
+      const raw = String(p.album_name || 'Ogólny').trim();
+      if (raw.includes(' / ') && folderName !== favTab && folderName !== 'Ogólny') {
+        if (!colMap.has(raw)) { const e = { isCollage: true, items: [], colRaw: raw }; colMap.set(raw, e); cards.push(e); }
+        colMap.get(raw).items.push(p);
+      } else cards.push({ isCollage: false, items: [p], colRaw: raw });
+    });
+    cards.forEach((c, idx) => { c.posNum = idx + 1; c.totalInView = cards.length; });
+    return { flt, cards };
+  };
+  window._jagaBuildAlbumData = function() {
+    const vis = getVisiblePhotos(), liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]'), favTab = '\uD83D\uDC4D Ulubione';
+    const baseSet = [...new Set(vis.map(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim()).filter(a => a && a !== 'Ogólny'))];
+    const albums = ['Ogólny', favTab, ...baseSet];
+    if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
+    const q = String(window.activeSearchQuery || (typeof activeSearchQuery !== 'undefined' ? activeSearchQuery : '') || '').replace(/\D/g, '');
+    const { flt, cards } = buildFolderCards(vis, currentAlbum, liked, favTab);
+    if (q.length > 0) {
+      const targetNum = Number(q), isGlobalTab = (currentAlbum === 'Ogólny' || currentAlbum === favTab);
+      const matched = isGlobalTab ? cards.filter(c => Number(c.items[0]?.photo_number) === targetNum) : cards.filter(c => c.posNum === targetNum);
+      return { albums, flt: matched.flatMap(c => c.items), cards: matched, liked, favTab, q, isSearchResult: true };
+    }
+    return { albums, flt, cards, liked, favTab, q: '', isSearchResult: false };
+  };
+  window.renderAlbum = function() {
+    const tabs = document.getElementById('albumTabs'), grid = document.getElementById('albumGrid');
+    if (!tabs || !grid || typeof allPhotos === 'undefined') return;
+    grid.style.setProperty('align-items', 'stretch', 'important');
+    const { albums, flt, cards, liked, favTab, isSearchResult } = window._jagaBuildAlbumData();
+    tabs.innerHTML = albums.map(a => '<button class="album-tab ' + (a === currentAlbum ? 'active' : '') + '" onclick="window.activeSearchQuery=\'\';if(typeof activeSearchQuery!==\'undefined\')activeSearchQuery=\'\';currentAlbum=\'' + a.replace(/'/g, "\\'") + '\';renderAlbum()">' + a + '</button>').join('');
+    window.lbList = flt.map(p => p.image_url);
+    const isGlobalTab = (currentAlbum === 'Ogólny' || currentAlbum === favTab), flatBtn = 'background:transparent!important;border:none!important;padding:4px 6px;cursor:pointer;font-weight:700;font-size:0.95rem;display:inline-flex;align-items:center;gap:6px;';
+    grid.innerHTML = cards.length ? cards.map(card => {
+      const list = card.items, p = list[0], baseName = String(p.album_name || 'Ogólny').split(' / ')[0].trim();
+      const isL = liked.includes(p.id), tc = isL ? '#facc15' : '#8a827a', nc = isL ? '#facc15' : '#C8BFB6';
+      const svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + tc + '" style="display:block;"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>';
+      if (card.isCollage && list.length >= 2) {
+        const itemsJson = escHtml(JSON.stringify(list.map(x => ({ id: x.id, url: x.image_url, num: x.photo_number, likes: x.likes || 0, desc: x.description || '' }))));
+        const sub = String(p.album_name || '').split(' / ')[1] || 'Kolaż', idsStr = list.map(x => x.photo_number).join(', '), lbl = 'Nr ' + card.posNum + ' z ' + card.totalInView + ' • ' + sub + ' (ID: ' + idsStr + ')';
+        const allDescs = list.map(x => (x.description && x.description.trim()) ? ('[ID ' + x.photo_number + ']: ' + escHtml(x.description.trim())) : '').filter(Boolean).join(' • ');
+        const med = list.length === 2 ? '<div style="display:grid;grid-template-columns:50% 50%;width:100%;height:220px;overflow:hidden;background:#141110;cursor:zoom-in;">' + list.map(x => '<img src="' + x.image_url + '" style="width:100%!important;height:220px!important;object-fit:cover!important;display:block!important;">').join('') + '</div>' : '<div style="display:grid;grid-template-columns:50% 50%;grid-template-rows:110px 110px;width:100%;height:220px;overflow:hidden;background:#141110;cursor:zoom-in;"><img src="' + list[0].image_url + '" style="grid-row:1/3;width:100%!important;height:220px!important;object-fit:cover!important;display:block!important;"><img src="' + list[1].image_url + '" style="width:100%!important;height:110px!important;object-fit:cover!important;display:block!important;"><img src="' + list[2].image_url + '" style="width:100%!important;height:110px!important;object-fit:cover!important;display:block!important;"></div>';
+        return '<div class="album-item" style="display:flex;flex-direction:column;position:relative;"><div class="photo-badge-corner">🧩 Kolaż (' + list.length + ')</div><div onclick="openCollageLightbox(' + itemsJson + ',0,\'' + lbl.replace(/'/g, "\\'") + '\')">' + med + '</div><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.82rem;line-height:1.25;">' + lbl + '</span><span style="color:#8a827a;font-size:0.74rem;white-space:nowrap;">Powiększ</span></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.82rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + allDescs + '</div></div>';
+      }
+      const sIdx = window.lbList.indexOf(p.image_url), dHtml = (p.description && p.description.trim()) ? escHtml(p.description.trim()) : '', lbl = isGlobalTab ? ('ID ' + p.photo_number + ' • ' + baseName) : ('Nr ' + card.posNum + ' z ' + card.totalInView + ' (ID ' + p.photo_number + ') • ' + baseName);
+      return '<div class="album-item" style="display:flex;flex-direction:column;"><img src="' + p.image_url + '" onclick="openLightbox(' + sIdx + ')"><div class="album-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#d4af37;font-weight:700;font-size:0.83rem;line-height:1.25;">' + lbl + '</span><button type="button" onfocus="this.blur()" style="' + flatBtn + 'color:' + nc + ';" onclick="likePhoto(' + p.id + ')">' + svg + '<span>' + p.likes + '</span></button></div><div style="height:46px;overflow-y:auto;padding:0 12px 8px;font-size:0.83rem;line-height:1.35;color:#ddd;scrollbar-width:thin;">' + dHtml + '</div></div>';
+    }).join('') : '<p style="text-align:center;padding:30px;grid-column:1/-1;font-size:1.1rem;color:#d4af37;">' + (isSearchResult ? 'Brak takiego zdjęcia' : 'Brak zdjęć w wybranym albumie.') + '</p>';
+  };
+  document.addEventListener('click', (e) => {
+    const page = document.getElementById('page-album'), btn = e.target.closest('button');
+    if (!page || !page.classList.contains('active') || !btn || !page.contains(btn) || btn.closest('#albumTabs') || btn.closest('#albumGrid') || !/szukaj|🔍/i.test(btn.textContent || '')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const inp = Array.from(page.querySelectorAll('input')).find(i => i.placeholder === 'wpisz nr. zdjęcia' || /szukaj|numer|nr|zdję/i.test(i.placeholder || ''));
+    if (!inp) return;
+    try { inp.blur(); } catch (err) {}
+    const digits = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '');
+    window.activeSearchQuery = digits; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+    const res = window._jagaBuildAlbumData();
+    if (digits && (!res || !res.cards || !res.cards.length)) { inp.value = ''; window.activeSearchQuery = ''; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = ''; window.renderAlbum(); return alert('Brak takiego zdjęcia'); }
+    window.renderAlbum();
+    if (digits) setTimeout(() => { const card = document.querySelector('#albumGrid .album-item'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '2.5px solid #facc15'; setTimeout(() => { if (card) card.style.outline = ''; }, 2200); } }, 80);
+  }, true);
+})();
