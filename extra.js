@@ -6856,3 +6856,70 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     window.renderPhotosAndCollagesHub?.();
   };
 })();
+
+
+// === MODUL V193-A: PORZADKOWANIE PO DACIE + SCALANIE DUPLIKATOW Z KOLAZE ADMIN ===
+(function(){
+  if (window._jagaSyncAndSortV193) return; window._jagaSyncAndSortV193 = true;
+  const imgSig = async (url) => {
+    try {
+      const r = await fetch(url); const b = await r.arrayBuffer();
+      const h = await crypto.subtle.digest('SHA-256', b);
+      return Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2,'0')).join('');
+    } catch (e) { return String(url || '').split('?')[0]; }
+  };
+  window.runFullPhotosDateAndMergeSync = async function() {
+    if (typeof sb === 'undefined' || !Array.isArray(allPhotos) || !allPhotos.length) return;
+    const { data: sess } = await sb.auth.getSession(); if (!sess?.session) return;
+    const srt = allPhotos.slice().sort((a,b) => (new Date(a.created_at||0) - new Date(b.created_at||0)) || (Number(a.id||0) - Number(b.id||0)));
+    const byHash = new Map(), dups = [];
+    for (const p of srt) {
+      const sig = await imgSig(p.image_url);
+      if (!byHash.has(sig)) { byHash.set(sig, p); continue; }
+      const m = byHash.get(sig);
+      const l1 = window.parsePhotoLocations(m.album_name), l2 = window.parsePhotoLocations(p.album_name);
+      const mergedAlb = window.buildPhotoAlbumString({ folders: [...l1.folders, ...l2.folders], collages: [...l1.collages, ...l2.collages] });
+      const d1 = String(m.description||'').trim(), d2 = String(p.description||'').trim();
+      const mergedDesc = d1 && d2 && d1 !== d2 ? (d1 + ' | ' + d2) : (d1 || d2);
+      m.album_name = mergedAlb; m.description = mergedDesc; m.likes = Number(m.likes||0) + Number(p.likes||0);
+      dups.push(p);
+    }
+    const cleanList = Array.from(byHash.values());
+    if (!(await window.jagaDialog('Wykryto ' + cleanList.length + ' unikalnych zdjęć oraz ' + dups.length + ' duplikatów do scalenia z zachowaniem lajków i opisów.\n\nUporządkować teraz zdjęcia po dacie dodania (Nr 1..' + cleanList.length + ')?', true, '🧹 Porządkowanie i scalanie zdjęć'))) return;
+    for (let i = 0; i < cleanList.length; i++) {
+      const p = cleanList[i], normAlb = window.buildPhotoAlbumString(window.parsePhotoLocations(p.album_name));
+      await sb.from('photos').update({ photo_number: i + 1, album_name: normAlb, description: p.description || '', likes: Number(p.likes || 0) }).eq('id', p.id);
+    }
+    for (const d of dups) { await sb.from('photos').delete().eq('id', d.id); }
+    localStorage.setItem('jaga_v193_sorted_done', '1');
+    if (typeof loadPhotos === 'function') await loadPhotos();
+    window.renderPhotosAndCollagesHub?.();
+    alert('✅ Gotowe! Uporządkowano ' + cleanList.length + ' zdjęć po dacie dodania i scalono ' + dups.length + ' duplikatów.');
+  };
+})();
+
+
+// === MODUL V193-B: ZAPIS KOLAZY PRZEZ TAGI + AUTO-URUCHOMIENIE PORZADKOWANIA ===
+(function(){
+  if (window._jagaCollageTagSaveV193B) return; window._jagaCollageTagSaveV193B = true;
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest?.('#jcsRightSaveBtn'); if (!btn || !window._jcsStudioCtx) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const ctx = window._jcsStudioCtx, m = document.getElementById('jagaMoveModal');
+    const sub = (m?.querySelector('input[placeholder*="Nazwa kolażu"]')?.value || '').replace(/\//g,'-').trim();
+    const b = (m?.querySelector('select')?.value || '').trim();
+    const sel = ctx.getSel().slice();
+    if (!sub) return alert('⚠️ Wpisz nazwę kolażu!');
+    if (!sel.length) return alert('⚠️ Wybierz przynajmniej 1 zdjęcie!');
+    btn.disabled = true; btn.textContent = '⏳ Zapisywanie...';
+    for (const ph of sel) {
+      if (b && b !== 'Ogólny') await window.assignPhotoToFolderTag?.(ph.id, b, true);
+      await window.assignPhotoToCollageTag?.(ph.id, sub, true);
+    }
+    if (typeof loadPhotos === 'function') await loadPhotos();
+    document.getElementById('jagaMoveCancelBtn')?.click();
+  }, true);
+  setTimeout(() => {
+    if (localStorage.getItem('jaga_v193_sorted_done') !== '1') window.runFullPhotosDateAndMergeSync?.();
+  }, 1800);
+})();
