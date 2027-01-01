@@ -7304,3 +7304,90 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }, { passive: false, capture: true });
 })();
+
+// === MODUL V211: NAPRAWA WYSZUKIWARKI ZDJEC ("wpisz nr. zdjęcia" + PRZENIESIENIE DO ZDJECIA) ===
+(function(){
+  if (window._jagaSearchPhotoFixV211) return; window._jagaSearchPhotoFixV211 = true;
+  const setSearchPlaceholder = () => {
+    const page = document.getElementById('page-album');
+    if (!page) return;
+    page.querySelectorAll('input').forEach(inp => {
+      if (inp.type === 'text' || inp.type === 'search' || inp.type === 'number' || !inp.type) {
+        if (/szukaj|numer|nr|zdję/i.test(inp.placeholder || '') || inp.id.toLowerCase().includes('search')) {
+          inp.placeholder = 'wpisz nr. zdjęcia';
+          inp.setAttribute('inputmode', 'numeric');
+        }
+      }
+    });
+  };
+  new MutationObserver(setSearchPlaceholder).observe(document.body, { childList: true, subtree: true });
+  setTimeout(setSearchPlaceholder, 200);
+  const runPhotoSearch = (e) => {
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const page = document.getElementById('page-album');
+    if (!page) return;
+    const inp = Array.from(page.querySelectorAll('input')).find(i => i.placeholder === 'wpisz nr. zdjęcia' || /szukaj|numer|nr|zdję/i.test(i.placeholder || ''));
+    if (!inp) return;
+    try { inp.blur(); } catch (err) {}
+    const digits = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (!digits) {
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.renderAlbum?.();
+      return;
+    }
+    const targetNum = Number(digits);
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    const vis = (typeof allPhotos !== 'undefined' ? allPhotos : []).filter(p => isAdm || !/\b(test|admin(istrator[a-z]*)?|admina)\b/i.test(String(p.album_name || 'Ogólny')));
+    const found = vis.find(p => Number(p.photo_number) === targetNum);
+    if (!found) {
+      inp.value = '';
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.renderAlbum?.();
+      return alert('Brak takiego zdjęcia');
+    }
+    window.activeSearchQuery = String(targetNum);
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = String(targetNum);
+    window.renderAlbum?.();
+    setTimeout(() => {
+      const card = document.querySelector('#albumGrid .album-item');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.outline = '2.5px solid #facc15';
+        card.style.boxShadow = '0 0 22px rgba(250,204,21,0.55)';
+        setTimeout(() => { if (card) { card.style.outline = ''; card.style.boxShadow = ''; } }, 2200);
+      }
+    }, 80);
+  };
+  const origBuild211 = window._jagaBuildAlbumData;
+  window._jagaBuildAlbumData = function() {
+    const qVal = String(window.activeSearchQuery || (typeof activeSearchQuery !== 'undefined' ? activeSearchQuery : '') || '').replace(/\D/g, '');
+    if (qVal.length > 0 && typeof allPhotos !== 'undefined') {
+      const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+      const vis = allPhotos.filter(p => isAdm || !/\b(test|admin(istrator[a-z]*)?|admina)\b/i.test(String(p.album_name || 'Ogólny')));
+      const exact = vis.filter(p => Number(p.photo_number) === Number(qVal));
+      const baseRes = origBuild211 ? origBuild211.apply(this, arguments) : { albums: ['Ogólny'], liked: [], favTab: '👍 Ulubione', q: qVal };
+      baseRes.q = qVal;
+      baseRes.flt = exact;
+      baseRes.cards = exact.map(p => ({ isCollage: false, items: [p] }));
+      return baseRes;
+    }
+    return origBuild211 ? origBuild211.apply(this, arguments) : null;
+  };
+  document.addEventListener('click', (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    const btn = e.target.closest('button');
+    if (btn && page.contains(btn) && !btn.closest('#albumTabs') && !btn.closest('#albumGrid') && /szukaj|🔍/i.test(btn.textContent || '')) {
+      runPhotoSearch(e);
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && page.contains(e.target)) {
+      runPhotoSearch(e);
+    }
+  }, true);
+})();
