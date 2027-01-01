@@ -7473,11 +7473,12 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 
 
 
-// === MODUL V231: TELEFON - PEWNE WYSUWANIE PRZYCISKOW SZUKAJ I WYCZYSC PO WPISANIU CYFRY ===
+
+// === MODUL V232: TELEFON - GWARANTOWANE PRZYCISKI SZUKAJ I WYCZYSC ZJEZDZAJACE PO CYFRZE ===
 (function(){
   if (!document.documentElement.classList.contains('is-phone')) return;
-  if (window._jagaPhoneAlbumLayoutV231) return; window._jagaPhoneAlbumLayoutV231 = true;
-  let lastVal = null;
+  if (window._jagaPhoneAlbumLayoutV232) return; window._jagaPhoneAlbumLayoutV232 = true;
+  let lastOpen = null;
   const updatePinnedBar = () => {
     const page = document.getElementById('page-album'), wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
     if (!page || !wrap || !ph) return;
@@ -7489,15 +7490,15 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   const syncSlideState = () => {
     const inp = document.getElementById('photoSearchInput'), act = document.getElementById('jagaPhoneSearchActions');
     if (!inp || !act) return;
-    const hasDigits = String(inp.value || '').trim().length > 0;
-    if (lastVal !== hasDigits) {
-      lastVal = hasDigits;
-      act.classList.toggle('is-open', hasDigits);
-      act.style.setProperty('height', hasDigits ? '46px' : '0px', 'important');
-      act.style.setProperty('opacity', hasDigits ? '1' : '0', 'important');
-      act.style.setProperty('transform', hasDigits ? 'translateY(0)' : 'translateY(-100%)', 'important');
-      act.style.setProperty('margin-top', hasDigits ? '6px' : '0px', 'important');
-      act.style.setProperty('pointer-events', hasDigits ? 'auto' : 'none', 'important');
+    const open = String(inp.value || '').trim().length > 0;
+    if (lastOpen !== open) {
+      lastOpen = open;
+      act.classList.toggle('is-open', open);
+      act.style.setProperty('height', open ? '46px' : '0px', 'important');
+      act.style.setProperty('opacity', open ? '1' : '0', 'important');
+      act.style.setProperty('transform', open ? 'translateY(0)' : 'translateY(-100%)', 'important');
+      act.style.setProperty('margin-top', open ? '6px' : '0px', 'important');
+      act.style.setProperty('pointer-events', open ? 'auto' : 'none', 'important');
       const wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
       if (wrap && wrap.classList.contains('is-pinned') && ph) setTimeout(() => { ph.style.height = wrap.offsetHeight + 'px'; }, 270);
     }
@@ -7515,18 +7516,22 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       else { bar.parentNode.insertBefore(ph, bar); bar.parentNode.insertBefore(wrap, bar); }
       wrap.appendChild(bar);
     }
+    Array.from(page.querySelectorAll('button, input[type="button"], input[type="submit"]')).forEach(b => {
+      if (b.closest('#albumTabs') || b.closest('#albumGrid') || b.closest('#jagaPhoneFoldersDock') || b.closest('#jagaPhoneSearchActions')) return;
+      if (/szukaj|wyczyść|reset/i.test(b.textContent || b.value || '') || /search|clear/i.test(b.id || '')) b.style.setProperty('display', 'none', 'important');
+    });
     let act = document.getElementById('jagaPhoneSearchActions');
-    if (!act && bar) { act = document.createElement('div'); act.id = 'jagaPhoneSearchActions'; bar.appendChild(act); }
-    if (act) {
-      Array.from(page.querySelectorAll('button')).forEach(b => {
-        if (b.closest('#albumTabs') || b.closest('#albumGrid') || b.closest('#jagaPhoneFoldersDock') || b.parentElement === act) return;
-        if (/szukaj|wyczyść|reset/i.test(b.textContent || '') || /search|clear/i.test(b.id || '')) act.appendChild(b);
-      });
+    if (!act && bar) {
+      act = document.createElement('div'); act.id = 'jagaPhoneSearchActions';
+      act.innerHTML = '<button type="button" id="jagaPhoneBtnSearch">🔍 Szukaj</button><button type="button" id="jagaPhoneBtnClear">✕ Wyczyść</button>';
+      bar.appendChild(act);
+      document.getElementById('jagaPhoneBtnSearch').onclick = () => { window.executePhotoSearch?.(); };
+      document.getElementById('jagaPhoneBtnClear').onclick = () => { inp.value = ''; window.activeSearchQuery = ''; try { if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = ''; } catch (e) {} syncSlideState(); window.renderAlbum?.(); };
     }
-    if (!inp.dataset.v231Slide) {
-      inp.dataset.v231Slide = '1';
+    if (!inp.dataset.v232Slide) {
+      inp.dataset.v232Slide = '1';
       ['input', 'keyup', 'change', 'focus'].forEach(ev => inp.addEventListener(ev, syncSlideState));
-      setInterval(syncSlideState, 150);
+      setInterval(syncSlideState, 120);
     }
     syncSlideState();
     if (!document.getElementById('jagaPhoneFoldersDock')) {
@@ -7540,7 +7545,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
     updatePinnedBar();
   };
-  const oRender231 = window.renderAlbum;
-  window.renderAlbum = function() { if (typeof oRender231 === 'function') oRender231.apply(this, arguments); setupPhoneAlbumUI(); };
-  setTimeout(setupPhoneAlbumUI, 180);
+  const oRender232 = window.renderAlbum;
+  window.renderAlbum = function() { if (typeof oRender232 === 'function') oRender232.apply(this, arguments); setupPhoneAlbumUI(); };
+  setTimeout(setupPhoneAlbumUI, 150);
 })();
