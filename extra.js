@@ -6987,3 +6987,78 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   new MutationObserver(hideOnlyAdminTabs).observe(document.body, { childList: true, subtree: true });
   setTimeout(() => { if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 300);
 })();
+
+
+// === MODUL V196-A: PELNY WIDOK KOLAZY Z TAGOW KOLAZ: (KARTY + USTAWIENIA) ===
+(function(){
+  if (window._jagaTagCollageCardsV196) return; window._jagaTagCollageCardsV196 = true;
+  window.getTagCollagesList = function() {
+    const map = new Map();
+    (typeof allPhotos !== 'undefined' ? allPhotos : []).forEach(p => {
+      const loc = window.parsePhotoLocations(p.album_name);
+      loc.collages.forEach(cn => {
+        if (!map.has(cn)) map.set(cn, { name: cn, items: [], folders: new Set() });
+        const g = map.get(cn); g.items.push(p);
+        loc.folders.forEach(f => g.folders.add(f));
+      });
+    });
+    return Array.from(map.values()).map(g => {
+      g.items.sort((a,b) => Number(a.photo_number||0) - Number(b.photo_number||0));
+      g.base = Array.from(g.folders)[0] || 'Ogólny';
+      g.likes = g.items.reduce((s,x) => s + Number(x.likes||0), 0);
+      g.desc = (g.items.find(x => x.description && x.description.trim())?.description || '').trim();
+      return g;
+    }).sort((a,b) => a.name.localeCompare(b.name, 'pl'));
+  };
+  const origMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (window._admPhotosMainMode === 'photos') { if (typeof origMgr === 'function') origMgr(); return; }
+    const mgr = document.getElementById('admCustomAlbumsBox'); if (!mgr) return;
+    const cols = window.getTagCollagesList();
+    mgr.style.cssText = 'margin:10px 0 22px;padding:14px;background:#141110;border:1px solid rgba(56,189,248,0.4);border-radius:10px;';
+    const cardsHtml = cols.length ? cols.map(c => {
+      const safe = c.name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+      const thumbs = c.items.slice(0,3).map(x => '<img src="'+x.image_url+'" style="width:100%;height:140px;object-fit:cover;border-radius:6px;">').join('');
+      const gridC = c.items.length === 1 ? '1fr' : (c.items.length === 2 ? '1fr 1fr' : '1fr 1fr 1fr');
+      const idsTxt = c.items.map(x => 'ID ' + x.photo_number).join(', ');
+      return '<div class="admin-photo-card" data-col-full="'+safe+'" style="display:flex;flex-direction:column;justify-content:space-between;border-color:#38bdf8;">' +
+        '<div style="display:grid;grid-template-columns:'+gridC+';gap:4px;margin-bottom:8px;">'+thumbs+'</div>' +
+        '<div style="height:54px;overflow-y:auto;font-size:0.84rem;"><strong style="color:#38bdf8;">🧩 '+escHtml(c.name)+'</strong> ('+escHtml(c.base)+' • '+idsTxt+') • ♥ '+c.likes+'</div>' +
+        '<div style="height:44px;overflow-y:auto;font-size:0.78rem;color:#ccc;">'+(c.desc?escHtml(c.desc):'<em>Brak opisu kolażu</em>')+'</div>' +
+        '<div style="display:block;margin-top:auto;"><button type="button" onclick="openCollageSettingsMenu(this,\''+safe+'\','+(c.items[0]?.id||0)+',false)" class="btn-card btn-card-gold" style="width:100%;justify-content:center;padding:8px 12px;font-size:13px;cursor:pointer;">⚙️ Ustawienia</button></div></div>';
+    }).join('') : '<p style="color:#8a827a;font-size:13px;margin:0;">Brak utworzonych kolaży.</p>';
+    mgr.innerHTML = '<h4 style="color:#38bdf8;margin:0 0 14px 0;font-size:16px;">🧩 Folder: Kolaże (' + cols.length + ')</h4><div class="admin-photo-grid">' + cardsHtml + '</div>';
+  };
+})();
+
+
+// === MODUL V196-B: EDYCJA, OPIS, PRZENOSZENIE I USUWANIE KOLAZY TAGOWYCH ===
+(function(){
+  if (window._jagaTagCollageActionsV196B) return; window._jagaTagCollageActionsV196B = true;
+  const getGrp = (name) => (window.getTagCollagesList?.() || []).find(g => g.name === String(name||'').trim());
+  window.renameCollageGroup = function(colName) {
+    const g = getGrp(colName); if (!g) return;
+    window.openJagaInstantInput('Nowa nazwa kolażu:', g.name, false, async (next) => {
+      const clean = String(next||'').replace(/[|/]/g,'-').trim(); if (!clean || clean === g.name) return;
+      for (const p of g.items) { await window.assignPhotoToCollageTag(p.id, g.name, false); await window.assignPhotoToCollageTag(p.id, clean, true); }
+      if (typeof loadPhotos === 'function') await loadPhotos();
+      window.renderCustomAlbumsManager?.();
+    });
+  };
+  window.editCollageDescription = function(colName) {
+    const g = getGrp(colName); if (!g) return;
+    window.openJagaInstantInput('Opis dla kolażu "' + g.name + '":', g.desc, true, async (clean) => {
+      for (const p of g.items) await sb.from('photos').update({ description: clean }).eq('id', p.id);
+      if (typeof loadPhotos === 'function') await loadPhotos();
+      window.renderCustomAlbumsManager?.();
+    });
+  };
+  window.openCollageDeleteWizard = async function(colName) {
+    const g = getGrp(colName); if (!g) return;
+    if (!(await window.jagaDialog('Usunąć kolaż "' + g.name + '"?\n\nZdjęcia (' + g.items.map(x=>'ID '+x.photo_number).join(', ') + ') pozostaną bezpiecznie w folderze Ogólny oraz swoich folderach.', true, '🗑️ Usuwanie kolażu'))) return;
+    for (const p of g.items) await window.assignPhotoToCollageTag(p.id, g.name, false);
+    if (typeof loadPhotos === 'function') await loadPhotos();
+    window.renderCustomAlbumsManager?.();
+    window.renderPhotosAndCollagesHub?.();
+  };
+})();
