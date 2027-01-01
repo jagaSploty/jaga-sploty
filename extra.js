@@ -7463,7 +7463,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     const digits = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '');
     window.activeSearchQuery = digits; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
     const res = window._jagaBuildAlbumData();
-    if (digits && (!res || !res.cards || !res.cards.length)) { inp.value = ''; window.activeSearchQuery = ''; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = ''; window.renderAlbum(); return alert('Brak takiego zdjęcia'); }
+    return;
     window.renderAlbum();
     if (digits) setTimeout(() => { const card = document.querySelector('#albumGrid .album-item'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '2.5px solid #facc15'; setTimeout(() => { if (card) card.style.outline = ''; }, 2200); } }, 80);
   }, true);
@@ -7640,6 +7640,53 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       window.updateSearchClearBtn?.();
       window.renderAlbum?.();
       if (digits) setTimeout(() => { document.querySelector('#albumGrid .album-item')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 90);
+    }
+  }, true);
+})();
+
+
+// === MODUL V223: UJEDNOLICONA WYSZUKIWARKA DLA WYLOGOWANEGO KLIENTA I ADMINA (TELEFON + LAPTOP) ===
+(function(){
+  if (window._jagaUnifiedSearchV223) return; window._jagaUnifiedSearchV223 = true;
+  window.executePhotoSearch = async function() {
+    const page = document.getElementById('page-album');
+    const allInps = page ? Array.from(page.querySelectorAll('input')).filter(i => !['hidden','file','checkbox','radio','submit','button'].includes((i.type || '').toLowerCase())) : [];
+    const visInp = allInps.find(i => i.offsetParent !== null && i.getBoundingClientRect().width > 0) || document.getElementById('photoSearchInput') || allInps[0];
+    const rawVal = (visInp && visInp.value ? visInp.value : '') || (allInps.find(i => i.value && i.value.trim())?.value || '');
+    const digits = String(rawVal).replace(/\D/g, '').replace(/^0+/, '');
+    try { visInp?.blur(); } catch (e) {}
+    if ((!allPhotos || !allPhotos.length) && typeof sb !== 'undefined') {
+      try { const { data } = await sb.from('photos').select('*').order('photo_number', { ascending: true }); if (Array.isArray(data)) allPhotos = data; } catch (e) {}
+    }
+    window.activeSearchQuery = digits;
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+    window.updateSearchClearBtn?.();
+    const res = window._jagaBuildAlbumData?.();
+    if (digits && (!res || !res.cards || !res.cards.length)) {
+      allInps.forEach(i => { i.value = ''; });
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.updateSearchClearBtn?.();
+      window.renderAlbum?.();
+      return alert('Brak takiego zdjęcia');
+    }
+    window.renderAlbum?.();
+    if (digits) {
+      setTimeout(() => {
+        const card = document.querySelector('#albumGrid .album-item');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.outline = '2.5px solid #facc15';
+          setTimeout(() => { if (card) card.style.outline = ''; }, 2200);
+        }
+      }, 90);
+    }
+  };
+  document.addEventListener('keydown', (e) => {
+    const page = document.getElementById('page-album');
+    if (page && page.classList.contains('active') && (e.key === 'Enter' || e.keyCode === 13) && e.target.tagName === 'INPUT' && page.contains(e.target)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.executePhotoSearch();
     }
   }, true);
 })();
