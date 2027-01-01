@@ -7121,3 +7121,52 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   setInterval(ensureAdminTopPills, 700);
   setTimeout(ensureAdminTopPills, 200);
 })();
+// === MODUL V208: TELEFON BEZ PRZYCISKU ZAMKNIJ + STALA RAMKA + BRAK SAMOZAMYKANIA ZOOMU ===
+(function(){
+  if (window._jagaMobileLightboxFixV208) return; window._jagaMobileLightboxFixV208 = true;
+  const st = document.createElement('style');
+  st.textContent = 'html.is-phone #jagaCloseZoomBtn, html.is-phone #jagaCloseSingleZoom { display: none !important; }';
+  document.head.appendChild(st);
+  const fixOverlayLayout = () => {
+    const ov = document.getElementById('jagaZoomOverlay');
+    if (!ov) return;
+    ov.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;max-height:100dvh;background:rgba(10,9,8,0.98);z-index:2147483647;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;box-sizing:border-box;';
+    const vp = document.getElementById('jagaZoomViewport');
+    if (vp) vp.style.cssText = 'flex:1 1 auto;min-height:0;width:100%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;';
+    const ft = document.getElementById('jagaZoomFooter') || ov.lastElementChild;
+    if (ft && ft !== vp) {
+      ft.id = 'jagaZoomFooter';
+      ft.style.cssText = 'flex:0 0 auto;width:100%;background:#1e1916;border-top:2px solid #d4af37;padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px));color:#eee;z-index:30;touch-action:auto;box-sizing:border-box;opacity:1!important;visibility:visible!important;display:block!important;';
+    }
+    if (vp && !vp.dataset.zoomGuard) {
+      vp.dataset.zoomGuard = '1';
+      vp.addEventListener('touchend', function(e) {
+        const img = document.getElementById('jagaZoomTarget');
+        const tr = img?.style?.transform || '';
+        const m = tr.match(/scale\(([\d.]+)/);
+        const sc = m ? parseFloat(m[1]) : 1;
+        if (sc > 1.03 || document.documentElement.classList.contains('is-phone')) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    }
+  };
+  const oOpen = window.openLightbox;
+  window.openLightbox = function(i) { oOpen?.(i); fixOverlayLayout(); setTimeout(fixOverlayLayout, 50); };
+  const oCol = window.openCollageLightbox;
+  window.openCollageLightbox = function(items, idx, title) { oCol?.(items, idx, title); fixOverlayLayout(); setTimeout(fixOverlayLayout, 50); };
+  window.addEventListener('resize', fixOverlayLayout);
+  window.addEventListener('popstate', function(e) {
+    const ov = document.getElementById('jagaZoomOverlay');
+    if (ov) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (typeof window.closeJagaFeed === 'function') window.closeJagaFeed(true);
+      else { ov.remove(); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; }
+      if (location.hash !== '#album') {
+        try { history.replaceState({ page: 'album' }, '', '#album'); } catch (err) {}
+      }
+    }
+  }, true);
+})();
