@@ -7468,3 +7468,54 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (digits) setTimeout(() => { const card = document.querySelector('#albumGrid .album-item'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '2.5px solid #facc15'; setTimeout(() => { if (card) card.style.outline = ''; }, 2200); } }, 80);
   }, true);
 })();
+
+// === MODUL V213-A: DYNAMICZNY PLACEHOLDER Z NAZWA FOLDERU + WYSRODKOWANY WYNIK ===
+(function(){
+  if (window._jagaSearchCenterAndLabelV213) return; window._jagaSearchCenterAndLabelV213 = true;
+  window._updateSearchInputLabelV213 = function() {
+    const page = document.getElementById('page-album');
+    if (!page) return;
+    const inp = Array.from(page.querySelectorAll('input')).find(i => /wpisz nr|szukaj|numer|nr|zdję/i.test(i.placeholder || '') || i.id.toLowerCase().includes('search'));
+    if (!inp) return;
+    const cur = String(typeof currentAlbum !== 'undefined' ? currentAlbum : 'Ogólny').trim() || 'Ogólny';
+    const isGlobal = (cur === 'Ogólny' || cur.includes('Ulubione'));
+    inp.placeholder = isGlobal ? 'wpisz nr. zdjęcia' : ('wpisz nr. pozycji (' + cur + ')');
+  };
+  new MutationObserver(() => window._updateSearchInputLabelV213()).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => window._updateSearchInputLabelV213(), 150);
+  const origRender213 = window.renderAlbum;
+  window.renderAlbum = function() {
+    if (typeof origRender213 === 'function') origRender213.apply(this, arguments);
+    window._updateSearchInputLabelV213?.();
+    const grid = document.getElementById('albumGrid');
+    if (!grid) return;
+    const q = String(window.activeSearchQuery || (typeof activeSearchQuery !== 'undefined' ? activeSearchQuery : '') || '').replace(/\D/g, '');
+    const cards = grid.querySelectorAll('.album-item');
+    if (q.length > 0 && cards.length > 0) {
+      grid.style.setProperty('display', 'flex', 'important');
+      grid.style.setProperty('flex-wrap', 'wrap', 'important');
+      grid.style.setProperty('justify-content', 'center', 'important');
+      grid.style.setProperty('align-items', 'flex-start', 'important');
+      cards.forEach(c => {
+        c.style.setProperty('width', '100%', 'important');
+        c.style.setProperty('max-width', '430px', 'important');
+        c.style.setProperty('margin', '8px auto', 'important');
+        const descBox = c.lastElementChild;
+        if (descBox && descBox !== c.firstElementChild) {
+          descBox.style.setProperty('height', 'auto', 'important');
+          descBox.style.setProperty('min-height', '88px', 'important');
+          descBox.style.setProperty('max-height', '230px', 'important');
+          descBox.style.setProperty('padding', '8px 14px 14px', 'important');
+          descBox.style.setProperty('font-size', '0.92rem', 'important');
+          descBox.style.setProperty('line-height', '1.45', 'important');
+          descBox.style.setProperty('white-space', 'pre-line', 'important');
+        }
+      });
+    } else {
+      grid.style.removeProperty('display');
+      grid.style.removeProperty('flex-wrap');
+      grid.style.removeProperty('justify-content');
+      grid.style.setProperty('align-items', 'stretch', 'important');
+    }
+  };
+})();
