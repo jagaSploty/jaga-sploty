@@ -6820,3 +6820,32 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   new MutationObserver(cleanSecretDom).observe(document.body, { childList: true, subtree: true });
   setTimeout(() => { cleanSecretDom(); if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 250);
 })();
+
+
+// === MODUL V200: PELNE OSTRZEZENIE O MIEJSCACH ZDJEC PRZY USUWANIU FOLDERU ===
+(function(){
+  if (window._jagaFullFolderDelWarnV200) return; window._jagaFullFolderDelWarnV200 = true;
+  const origDel = window.jagaDeleteFolderClean;
+  if (typeof origDel !== 'function') return;
+  window.jagaDeleteFolderClean = async function(folderName, deletePhotosToo) {
+    if (!deletePhotosToo) return origDel.apply(this, arguments);
+    const clean = String(folderName || '').trim();
+    const list = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []).filter(ph => {
+      const a = String(ph.album_name || '').trim();
+      return a === clean || a.startsWith(clean + ' / ');
+    });
+    const details = list.map(ph => {
+      const a = String(ph.album_name || '').trim();
+      const places = ['Ogólny', 'Folder: ' + clean];
+      if (a.includes(' / ')) places.push('Kolaż: ' + a.split(' / ').slice(1).join(' / ').trim());
+      return '• Zdjęcie ID ' + (ph.photo_number || ph.id) + ' (' + places.join(', ') + ')';
+    }).join('\n');
+    const msg = 'Czy na pewno TRWALE usunąć folder "' + clean + '" wraz ze wszystkimi zdjęciami (' + list.length + ')?\n\n' +
+      (details ? (details + '\n\n') : '') +
+      '⚠️ UWAGA: Wszystkie powyższe zdjęcia zostaną usunięte WSZĘDZIE (z folderu Ogólny, z folderu "' + clean + '" oraz z powiązanych kolaży)!';
+    if (!(await window.jagaDialog(msg, true, '⚠️ Trwałe usunięcie ze wszystkich miejsc'))) return;
+    const origDlg = window.jagaDialog;
+    window.jagaDialog = async () => true;
+    try { return await origDel.apply(this, arguments); } finally { window.jagaDialog = origDlg; }
+  };
+})();
