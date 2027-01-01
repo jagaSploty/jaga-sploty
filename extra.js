@@ -7692,3 +7692,77 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   }, true);
   setTimeout(syncSearchPlaceholderV216, 200);
 })();
+
+// === MODUL V218: PELNE ODBLOKOWANIE WYSZUKIWARKI DLA WYLOGOWANEGO KLIENTA ===
+(function(){
+  if (window._jagaClientSearchUnlockV218) return; window._jagaClientSearchUnlockV218 = true;
+  const doCleanSearchV218 = async (e) => {
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const page = document.getElementById('page-album');
+    if (!page) return;
+    const inputs = Array.from(page.querySelectorAll('input')).filter(i => !['hidden','file','checkbox','radio','submit','button'].includes((i.type || '').toLowerCase()));
+    const vis = inputs.find(i => i.offsetParent !== null && i.getBoundingClientRect().width > 0) || inputs[0];
+    const rawVal = (vis && vis.value ? vis.value : '') || (inputs.find(i => i.value && i.value.trim())?.value || '');
+    const digits = String(rawVal).replace(/\D/g, '').replace(/^0+/, '');
+    try { vis?.blur(); } catch (err) {}
+    if ((!allPhotos || !allPhotos.length) && typeof sb !== 'undefined') {
+      try { const { data } = await sb.from('photos').select('*'); if (Array.isArray(data)) allPhotos = data; } catch (err) {}
+    }
+    window.activeSearchQuery = digits;
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+    const res = window._jagaBuildAlbumData?.();
+    if (digits && (!res || !res.cards || !res.cards.length)) {
+      inputs.forEach(i => { i.value = ''; });
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.renderAlbum?.();
+      alert('Brak takiego zdjęcia');
+      return;
+    }
+    window.renderAlbum?.();
+    if (digits) {
+      setTimeout(() => {
+        const card = document.querySelector('#albumGrid .album-item');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.outline = '2.5px solid #facc15';
+          setTimeout(() => { if (card) card.style.outline = ''; }, 2200);
+        }
+      }, 90);
+    }
+  };
+  const rebindAlbumControlsV218 = () => {
+    const page = document.getElementById('page-album');
+    if (!page) return;
+    page.querySelectorAll('button, input[type="button"], input[type="submit"]').forEach(btn => {
+      if (btn.closest('#albumTabs') || btn.closest('#albumGrid') || btn.dataset.v218Bound === '1') return;
+      const txt = (btn.textContent || btn.value || '').trim();
+      if (/szukaj|🔍/i.test(txt)) {
+        const cleanBtn = btn.cloneNode(true);
+        cleanBtn.removeAttribute('onclick');
+        cleanBtn.dataset.v218Bound = '1';
+        cleanBtn.addEventListener('click', doCleanSearchV218, true);
+        btn.parentNode.replaceChild(cleanBtn, btn);
+      } else if (/wyczyść|reset/i.test(txt)) {
+        const cleanClr = btn.cloneNode(true);
+        cleanClr.removeAttribute('onclick');
+        cleanClr.dataset.v218Bound = '1';
+        cleanClr.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopImmediatePropagation();
+          page.querySelectorAll('input').forEach(i => { if (!['button','submit'].includes(i.type)) i.value = ''; });
+          window.activeSearchQuery = ''; if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+          window.renderAlbum?.();
+        }, true);
+        btn.parentNode.replaceChild(cleanClr, btn);
+      }
+    });
+    page.querySelectorAll('input').forEach(inp => {
+      if (['hidden','file','checkbox','radio','submit','button'].includes((inp.type || '').toLowerCase()) || inp.dataset.v218Inp === '1') return;
+      inp.dataset.v218Inp = '1';
+      inp.removeAttribute('oninput'); inp.removeAttribute('onkeyup'); inp.removeAttribute('onkeydown');
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.keyCode === 13) doCleanSearchV218(e); }, true);
+    });
+  };
+  new MutationObserver(rebindAlbumControlsV218).observe(document.body, { childList: true, subtree: true });
+  setTimeout(rebindAlbumControlsV218, 200);
+})();
