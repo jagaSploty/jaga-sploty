@@ -6737,3 +6737,122 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     return origQuery(sel);
   };
 })();
+
+
+// === MODUL V192-A: WIELOKROTNE PRZYPISANIE ZDJECIA (OGOLNY + FOLDERY + KOLAZE) ===
+(function(){
+  if (window._jagaMultiAssignV192) return; window._jagaMultiAssignV192 = true;
+  window.parsePhotoLocations = function(raw) {
+    const s = String(raw || '').trim();
+    const folders = new Set(), collages = new Set();
+    if (s.includes(' | ') || s.startsWith('FOLDER:') || s.startsWith('KOLAZ:')) {
+      s.split('|').map(x => x.trim()).forEach(tok => {
+        if (tok.startsWith('FOLDER:')) { const v = tok.slice(7).trim(); if (v && v !== 'Ogólny') folders.add(v); }
+        else if (tok.startsWith('KOLAZ:')) { const v = tok.slice(6).trim(); if (v) collages.add(v); }
+      });
+    } else if (s.includes(' / ')) {
+      const p = s.split(' / '), b = p[0].trim(), sub = p.slice(1).join(' / ').trim();
+      if (b && b !== 'Ogólny') folders.add(b);
+      if (sub) collages.add(sub);
+    } else if (s && s !== 'Ogólny') { folders.add(s); }
+    return { folders: Array.from(folders), collages: Array.from(collages) };
+  };
+  window.buildPhotoAlbumString = function(loc) {
+    const parts = ['Ogólny'];
+    Array.from(new Set(loc.folders || [])).filter(x => x && x !== 'Ogólny').sort((a,b)=>a.localeCompare(b,'pl')).forEach(f => parts.push('FOLDER:' + f));
+    Array.from(new Set(loc.collages || [])).filter(Boolean).sort((a,b)=>a.localeCompare(b,'pl')).forEach(c => parts.push('KOLAZ:' + c));
+    return parts.join(' | ');
+  };
+  window.formatPhotoLocationsList = function(ph) {
+    const loc = window.parsePhotoLocations(ph?.album_name);
+    const out = ['🏠 Folder główny: Ogólny'];
+    loc.folders.forEach(f => out.push('📁 Folder: ' + f));
+    loc.collages.forEach(c => out.push('🧩 Kolaż: ' + c));
+    return out;
+  };
+  const origDel = window.deletePhoto;
+  window.deletePhoto = async function(id, path) {
+    const ph = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.id) === Number(id));
+    const places = window.formatPhotoLocationsList(ph).join('\n• ');
+    const msg = 'Zdjęcie Nr ' + (ph?.photo_number || id) + ' znajduje się w następujących miejscach:\n\n• ' + places + '\n\n⚠️ Usunięcie usunie je TRWALE ze wszystkich tych miejsc.\nCzy na pewno chcesz usunąć to zdjęcie?';
+    if (!(await window.jagaDialog(msg, true, '🗑️ Usuwanie zdjęcia z wszystkich miejsc'))) return;
+    const origConf = window.confirm; window.confirm = () => true;
+    try { if (typeof origDel === 'function') await origDel(id, path); } finally { window.confirm = origConf; }
+  };
+})();
+
+
+// === MODUL V192-B: INTEGRACJA FOLDEROW ADMINA I PUBLICZNEGO ALBUMU Z TAGAMI ===
+(function(){
+  if (window._jagaMultiFoldersV192B) return; window._jagaMultiFoldersV192B = true;
+  window._jagaBuildAlbumData = function() {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    const vis = (allPhotos || []).filter(p => isAdm || !window.isAdminProtectedFolder?.(p.album_name));
+    const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]'), favTab = '\uD83D\uDC4D Ulubione';
+    const fSet = new Set(); vis.forEach(p => window.parsePhotoLocations(p.album_name).folders.forEach(f => { if (isAdm || !window.isAdminProtectedFolder?.(f)) fSet.add(f); }));
+    const albums = ['Ogólny', favTab, ...Array.from(fSet).sort((a,b)=>a.localeCompare(b,'pl'))];
+    if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
+    const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
+    const srt = vis.slice().sort((a,b) => Number(a.photo_number||0) - Number(b.photo_number||0));
+    let flt = q.length > 0 ? srt.filter((p,i) => String(p.photo_number||'').replace(/\D/g,'') === q || String(i+1) === q)
+      : (currentAlbum === favTab ? vis.filter(p => liked.includes(p.id))
+      : (currentAlbum === 'Ogólny' ? srt : srt.filter(p => window.parsePhotoLocations(p.album_name).folders.includes(currentAlbum))));
+    const cards = [], colMap = new Map();
+    flt.forEach(p => {
+      const cols = window.parsePhotoLocations(p.album_name).collages;
+      if (cols.length && q.length === 0 && currentAlbum !== favTab && currentAlbum !== 'Ogólny') {
+        cols.forEach(cn => { if (!colMap.has(cn)) { const e = { isCollage: true, items: [], colTitle: cn }; colMap.set(cn, e); cards.push(e); } if (!colMap.get(cn).items.some(x=>x.id===p.id)) colMap.get(cn).items.push(p); });
+      } else cards.push({ isCollage: false, items: [p] });
+    });
+    return { albums, flt, cards, liked, favTab, q };
+  };
+  window.assignPhotoToFolderTag = async function(pid, folderName, addMode) {
+    const ph = (allPhotos || []).find(x => Number(x.id) === Number(pid)); if (!ph) return;
+    const loc = window.parsePhotoLocations(ph.album_name);
+    if (addMode) { if (!loc.folders.includes(folderName)) loc.folders.push(folderName); }
+    else loc.folders = loc.folders.filter(x => x !== folderName);
+    const nextStr = window.buildPhotoAlbumString(loc);
+    await sb.from('photos').update({ album_name: nextStr }).eq('id', ph.id);
+    ph.album_name = nextStr;
+  };
+})();
+
+
+// === MODUL V192-C: KOLAZE Z WIELOKROTNYM PRZYPISANIEM (STALY NR ZDJECIA) ===
+(function(){
+  if (window._jagaMultiCollagesV192C) return; window._jagaMultiCollagesV192C = true;
+  window.assignPhotoToCollageTag = async function(pid, colName, addMode) {
+    const ph = (allPhotos || []).find(x => Number(x.id) === Number(pid)); if (!ph) return;
+    const loc = window.parsePhotoLocations(ph.album_name);
+    if (addMode) { if (!loc.collages.includes(colName)) loc.collages.push(colName); }
+    else loc.collages = loc.collages.filter(x => x !== colName);
+    const nextStr = window.buildPhotoAlbumString(loc);
+    await sb.from('photos').update({ album_name: nextStr }).eq('id', ph.id);
+    ph.album_name = nextStr;
+  };
+  const origHub = window.renderPhotosAndCollagesHub;
+  window.renderPhotosAndCollagesHub = function() {
+    const list = typeof allPhotos !== 'undefined' ? allPhotos : [];
+    const colSet = new Set(); list.forEach(p => window.parsePhotoLocations(p.album_name).collages.forEach(c => colSet.add(c)));
+    const fSet = new Set(window._extraManualFolders || []); list.forEach(p => window.parsePhotoLocations(p.album_name).folders.forEach(f => fSet.add(f)));
+    window._extraManualFolders = Array.from(fSet);
+    if (typeof origHub === 'function') origHub();
+    const bC = document.getElementById('btnTabAdmCollages');
+    if (bC) bC.textContent = '🧩 Ustawienia Kolaże (' + colSet.size + ')';
+  };
+  window.jagaDeleteFolderClean = async function(folderName, deletePhotosToo) {
+    const clean = String(folderName || '').trim(); if (!clean || clean === 'Ogólny') return;
+    const matching = (allPhotos || []).filter(p => window.parsePhotoLocations(p.album_name).folders.includes(clean));
+    if (deletePhotosToo) {
+      if (!(await window.jagaDialog('Czy na pewno TRWALE usunąć folder "' + clean + '" wraz ze wszystkimi zdjęciami (' + matching.length + ') ze wszystkich miejsc?', true))) return;
+      for (const ph of matching) { if (ph.storage_path) try { await sb.storage.from('album-photos').remove([ph.storage_path]); } catch(e){} await sb.from('photos').delete().eq('id', ph.id); }
+    } else {
+      for (const ph of matching) await window.assignPhotoToFolderTag(ph.id, clean, false);
+    }
+    window._extraManualFolders = (window._extraManualFolders || []).filter(x => x !== clean);
+    try { localStorage.setItem('jaga_custom_albums_v1', JSON.stringify(window._extraManualFolders)); } catch(e){}
+    window._admExpandedFolders?.delete?.(clean);
+    if (typeof loadPhotos === 'function') await loadPhotos();
+    window.renderPhotosAndCollagesHub?.();
+  };
+})();
