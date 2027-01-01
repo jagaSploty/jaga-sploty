@@ -6396,7 +6396,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 })();
 // === MODUL V182: OCHRONA FOLDEROW ADMINA (SLOWA KLUCZOWE: ADMIN / ADMINISTRATOR) ===
 (function(){
-  if (window._jagaAdminOnlyFolderGuardV182) return; window._jagaAdminOnlyFolderGuardV182 = true;
+  return; if (window._jagaAdminOnlyFolderGuardV182) return; window._jagaAdminOnlyFolderGuardV182 = true;
 
   window.isAdminProtectedFolder = function(albumName) {
     return /\badmin(istrator[a-z]*)?\b|admina/i.test(String(albumName || ''));
@@ -6453,7 +6453,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 })();
 // === MODUL V183: SCISLA BLOKADA FOLDEROW ADMIN / ADMINISTRATOR W GALERII KLIENTA ===
 (function(){
-  if (window._jagaStrictAdminAlbumLockV183) return; window._jagaStrictAdminAlbumLockV183 = true;
+  return; if (window._jagaStrictAdminAlbumLockV183) return; window._jagaStrictAdminAlbumLockV183 = true;
 
   const isProtected = (txt) => /admin/i.test(String(txt || ''));
   window.isAdminProtectedFolder = isProtected;
@@ -6510,7 +6510,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 })();
 // === MODUL V184: UKRYCIE PRZYCISKOW I ZDJEC ADMIN W PUBLICZNYM ALBUMIE KLIENTA ===
 (function(){
-  if (window._jagaHideAdminAlbumBtnsV184) return; window._jagaHideAdminAlbumBtnsV184 = true;
+  return; if (window._jagaHideAdminAlbumBtnsV184) return; window._jagaHideAdminAlbumBtnsV184 = true;
   const hasAdminWord = (s) => /\badmin(istrator[a-z]*)?\b|admina/i.test(String(s || ''));
 
   const cleanClientAlbumUI = () => {
@@ -6970,4 +6970,20 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     });
   };
   new MutationObserver(syncCardNumbers).observe(document.body, { childList: true, subtree: true });
+})();
+
+
+// === MODUL V195: PELNA WIDOCZNOSC WSZYSTKICH 64 ZDJEC W OGOLNY DLA KLIENTA ===
+(function(){
+  if (window._jagaFullOgolnyClientV195) return; window._jagaFullOgolnyClientV195 = true;
+  const hasAdm = (s) => /\badmin(istrator[a-z]*)?\b|admina/i.test(String(s || ''));
+  const hideOnlyAdminTabs = () => {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    if (isAdm) return;
+    document.querySelectorAll('#albumTabs .album-tab, #albumFilter option').forEach(el => {
+      if (hasAdm(el.textContent || el.value || '')) el.remove();
+    });
+  };
+  new MutationObserver(hideOnlyAdminTabs).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => { if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 300);
 })();
