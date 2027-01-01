@@ -7766,3 +7766,57 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   new MutationObserver(rebindAlbumControlsV218).observe(document.body, { childList: true, subtree: true });
   setTimeout(rebindAlbumControlsV218, 200);
 })();
+
+// === MODUL V219: PEWNE SZUKANIE MOBILE (DOTYK + OSTATNIO WPISYWANY INPUT) ===
+(function(){
+  if (window._jagaMobileTouchSearchV219) return; window._jagaMobileTouchSearchV219 = true;
+  let lastAlbumInput = null;
+  document.addEventListener('input', (e) => {
+    const page = document.getElementById('page-album');
+    if (page && page.contains(e.target) && e.target.tagName === 'INPUT') lastAlbumInput = e.target;
+  }, true);
+  const runMobileSearchV219 = async (e) => {
+    const page = document.getElementById('page-album');
+    if (!page || !page.classList.contains('active')) return;
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const allInps = Array.from(page.querySelectorAll('input')).filter(i => !['hidden','file','checkbox','radio','submit','button'].includes((i.type || '').toLowerCase()));
+    const inp = (lastAlbumInput && page.contains(lastAlbumInput)) ? lastAlbumInput : (allInps.find(i => i.value && i.value.trim()) || allInps.find(i => i.offsetParent !== null) || allInps[0]);
+    const digits = String(inp?.value || '').replace(/\D/g, '').replace(/^0+/, '');
+    try { inp?.blur(); } catch (err) {}
+    if ((!allPhotos || !allPhotos.length) && typeof sb !== 'undefined') {
+      try { const { data } = await sb.from('photos').select('*'); if (Array.isArray(data)) allPhotos = data; } catch (err) {}
+    }
+    window.activeSearchQuery = digits;
+    if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = digits;
+    const res = window._jagaBuildAlbumData?.();
+    if (digits && (!res || !res.cards || !res.cards.length)) {
+      allInps.forEach(i => { i.value = ''; });
+      window.activeSearchQuery = '';
+      if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = '';
+      window.renderAlbum?.();
+      alert('Brak takiego zdjęcia');
+      return;
+    }
+    window.renderAlbum?.();
+    if (digits) {
+      setTimeout(() => {
+        const card = document.querySelector('#albumGrid .album-item');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.outline = '2.5px solid #facc15';
+          setTimeout(() => { if (card) card.style.outline = ''; }, 2200);
+        }
+      }, 90);
+    }
+  };
+  ['touchstart', 'pointerdown', 'click'].forEach(ev => {
+    document.addEventListener(ev, (e) => {
+      const page = document.getElementById('page-album');
+      if (!page || !page.classList.contains('active')) return;
+      const btn = e.target.closest('button, input[type="button"], input[type="submit"], a');
+      if (!btn || !page.contains(btn) || btn.closest('#albumTabs') || btn.closest('#albumGrid')) return;
+      const txt = (btn.textContent || btn.value || '').trim();
+      if (/szukaj|🔍/i.test(txt)) runMobileSearchV219(e);
+    }, true);
+  });
+})();
