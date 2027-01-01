@@ -6923,3 +6923,51 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (localStorage.getItem('jaga_v193_sorted_done') !== '1') window.runFullPhotosDateAndMergeSync?.();
   }, 1800);
 })();
+
+
+// === MODUL V194: JEDNOLITY ID ZDJECIA DLA WSZYSTKICH + WIDOCZNOSC W OGOLNY ===
+(function(){
+  if (window._jagaUnifiedIdAndOgolnyV194) return; window._jagaUnifiedIdAndOgolnyV194 = true;
+  const hasAdm = (s) => /\badmin(istrator[a-z]*)?\b|admina/i.test(String(s || ''));
+  window.isAdminProtectedFolder = function(txt) {
+    const raw = String(txt || '').trim();
+    if (!raw || raw === 'Ogólny') return false;
+    if (raw.includes(' | ') || raw.startsWith('FOLDER:') || raw.startsWith('KOLAZ:')) return false;
+    return hasAdm(raw);
+  };
+  window._jagaBuildAlbumData = function() {
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+    const all = Array.isArray(allPhotos) ? allPhotos : [];
+    const liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]'), favTab = '\uD83D\uDC4D Ulubione';
+    const fSet = new Set();
+    all.forEach(p => window.parsePhotoLocations(p.album_name).folders.forEach(f => { if (isAdm || !hasAdm(f)) fSet.add(f); }));
+    const albums = ['Ogólny', favTab, ...Array.from(fSet).sort((a,b)=>a.localeCompare(b,'pl'))];
+    if (!currentAlbum || currentAlbum === 'Wszystkie' || !albums.includes(currentAlbum)) currentAlbum = 'Ogólny';
+    const q = (typeof activeSearchQuery !== 'undefined') ? activeSearchQuery : '';
+    const srt = all.slice().sort((a,b) => Number(a.photo_number||0) - Number(b.photo_number||0));
+    const flt = q.length > 0 ? srt.filter(p => String(p.photo_number||'').replace(/\D/g,'') === q)
+      : (currentAlbum === favTab ? srt.filter(p => liked.includes(p.id))
+      : (currentAlbum === 'Ogólny' ? srt : srt.filter(p => window.parsePhotoLocations(p.album_name).folders.includes(currentAlbum))));
+    const cards = [], colMap = new Map();
+    flt.forEach(p => {
+      const cols = window.parsePhotoLocations(p.album_name).collages.filter(cn => isAdm || !hasAdm(cn));
+      if (cols.length && q.length === 0 && currentAlbum !== favTab && currentAlbum !== 'Ogólny') {
+        cols.forEach(cn => { if (!colMap.has(cn)) { const e = { isCollage: true, items: [], colTitle: cn }; colMap.set(cn, e); cards.push(e); } if (!colMap.get(cn).items.some(x=>x.id===p.id)) colMap.get(cn).items.push(p); });
+      } else cards.push({ isCollage: false, items: [p] });
+    });
+    return { albums, flt, cards, liked, favTab, q };
+  };
+  const syncCardNumbers = () => {
+    const grid = document.getElementById('albumGrid'); if (!grid || !Array.isArray(allPhotos)) return;
+    grid.querySelectorAll('.album-item').forEach(card => {
+      const img = card.querySelector('img'); if (!img) return;
+      const src = String(img.getAttribute('src') || '').split('?')[0];
+      const ph = allPhotos.find(x => String(x.image_url || '').split('?')[0] === src);
+      const lbl = card.querySelector('.album-meta span');
+      if (ph && lbl && /^Nr\s*\d+\s*z\s*\d+/i.test(lbl.textContent || '')) {
+        lbl.textContent = 'ID ' + ph.photo_number + ' • ' + (currentAlbum || 'Ogólny');
+      }
+    });
+  };
+  new MutationObserver(syncCardNumbers).observe(document.body, { childList: true, subtree: true });
+})();
