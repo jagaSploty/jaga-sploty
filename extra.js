@@ -6925,3 +6925,46 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     };
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+
+// === MODUL V203: BLOKADA PRZEWIJANIA POD DIALOGIEM + CZYSTY OPIS POD ZDJECIAMI ===
+(function(){
+  if (window._jagaCleanCardCaptionV203) return; window._jagaCleanCardCaptionV203 = true;
+  const lockAlertScroll = (e) => {
+    if (document.getElementById('jagaStyledAlertOverlay')) e.preventDefault();
+  };
+  document.addEventListener('wheel', lockAlertScroll, { passive: false, capture: true });
+  document.addEventListener('touchmove', lockAlertScroll, { passive: false, capture: true });
+  new MutationObserver(() => {
+    const hasDlg = !!document.getElementById('jagaStyledAlertOverlay');
+    if (hasDlg) {
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+    }
+  }).observe(document.body, { childList: true });
+
+  const cleanFolderCardCaptions = () => {
+    const mount = document.getElementById('jagaCustomFoldersMount');
+    if (!mount || !Array.isArray(allPhotos)) return;
+    const totalAll = allPhotos.length;
+    mount.querySelectorAll('div[style*="border:1.5px solid"]').forEach(box => {
+      const hdr = box.querySelector('div strong')?.textContent || '';
+      const fName = hdr.replace(/^[^\w\p{L}]+/u, '').replace(/\s*\(\d+\).*$/, '').trim() || 'Ogólny';
+      const cards = box.querySelectorAll('.admin-photo-card');
+      const totalInView = fName === 'Ogólny' ? totalAll : cards.length;
+      cards.forEach(c => {
+        const pid = Number(c.getAttribute('data-photo-id') || 0);
+        const ph = allPhotos.find(x => Number(x.id) === pid);
+        const meta = c.children[1];
+        if (!ph || !meta) return;
+        meta.innerHTML = '<strong>ID ' + ph.photo_number + '</strong> z ' + totalInView + ' • ' + escHtml(fName) + ' • ♥ ' + (ph.likes || 0);
+      });
+    });
+  };
+  const origHub203 = window.renderPhotosAndCollagesHub;
+  window.renderPhotosAndCollagesHub = function() {
+    if (typeof origHub203 === 'function') origHub203();
+    cleanFolderCardCaptions();
+  };
+  setTimeout(cleanFolderCardCaptions, 200);
+})();
