@@ -6790,3 +6790,33 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   }, true);
 })();
+
+
+// === MODUL V199: BLOKADA ZAKLADEK TEST / ADMIN / ADMINISTRATOR DLA KLIENTA ===
+(function(){
+  if (window._jagaBlockAdminTestTabsV199) return; window._jagaBlockAdminTestTabsV199 = true;
+  const isSecretName = (s) => /\b(test|admin(istrator[a-z]*)?|admina)\b/i.test(String(s || ''));
+  const isAdmNow = () => document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab || Object.keys(localStorage).some(k => k.includes('auth-token'));
+
+  const origBuild = window._jagaBuildAlbumData;
+  window._jagaBuildAlbumData = function() {
+    const res = origBuild ? origBuild.apply(this, arguments) : null;
+    if (!res || isAdmNow()) return res;
+    res.albums = (res.albums || []).filter(a => a === 'Ogólny' || !isSecretName(a));
+    if (isSecretName(currentAlbum)) {
+      currentAlbum = 'Ogólny';
+      return origBuild ? origBuild.apply(this, arguments) : res;
+    }
+    res.cards = (res.cards || []).filter(c => !c.isCollage || !isSecretName(c.items?.[0]?.album_name));
+    return res;
+  };
+
+  const cleanSecretDom = () => {
+    if (isAdmNow()) return;
+    document.querySelectorAll('#albumTabs .album-tab, #albumFilter option').forEach(el => {
+      if (isSecretName(el.textContent || el.value || '')) el.remove();
+    });
+  };
+  new MutationObserver(cleanSecretDom).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => { cleanSecretDom(); if (typeof window.renderAlbum === 'function') window.renderAlbum(); }, 250);
+})();
