@@ -6724,3 +6724,23 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     }
   };
 })();
+// === MODUL V190: PODGLAD ZDJECIA OBOK RAMKI USTAWIEN W FOLDERACH (LAPTOP) ===
+(function(){
+  if (window._jagaFolderCardPreviewV190) return; window._jagaFolderCardPreviewV190 = true;
+  const origOpenPhoto = window.openPhotoSettingsMenu;
+  window.openPhotoSettingsMenu = function(btn, pid, fromRet) {
+    if (typeof origOpenPhoto === 'function') origOpenPhoto(btn, pid, fromRet);
+    if (window.innerWidth < 769) return;
+    const ov = document.getElementById('jagaColSettingsSheet');
+    const prev = ov?.querySelector('.jaga-float-preview');
+    const p = (typeof allPhotos !== 'undefined' ? allPhotos : []).find(x => Number(x.id) === Number(pid));
+    if (!prev || !p) return;
+    const sub = String(p.album_name || '').includes(' / ') ? (' • 🧩 ' + String(p.album_name).split(' / ')[1]) : '';
+    const alb = String(p.album_name || 'Ogólny').split(' / ')[0];
+    const descHtml = (p.description && p.description.trim()) ? String(p.description).replace(/</g, '&lt;') : '<em style="color:#9ca3af;">Brak opisu</em>';
+    prev.innerHTML =
+      '<img src="' + p.image_url + '" style="width:100%;height:220px;object-fit:cover;border-radius:10px;border:1px solid #C59B48;margin-bottom:10px;display:block;">' +
+      '<div style="font-size:14px;color:#facc15;font-weight:800;margin-bottom:4px;">Nr ' + p.photo_number + ' <span style="color:#F9F6F0;font-weight:600;">(' + alb + sub + ')</span> • ♥ ' + (p.likes || 0) + '</div>' +
+      '<div style="font-size:13px;color:#e5e7eb;line-height:1.4;max-height:90px;overflow-y:auto;">' + descHtml + '</div>';
+  };
+})();
