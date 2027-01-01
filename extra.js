@@ -6766,3 +6766,27 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   setTimeout(restoreDbOnce, 1200);
 })();
+
+
+// === MODUL V198: STABILNY WIDOK USTAWIENIA KOLAZE (BRAK ZNIKANIA KART) ===
+(function(){
+  if (window._jagaStableCollagesViewV198) return; window._jagaStableCollagesViewV198 = true;
+  const origMgr = window.renderCustomAlbumsManager;
+  window.renderCustomAlbumsManager = function() {
+    if (window._admPhotosMainMode === 'collages') window._admCollageFolderOpen = true;
+    if (typeof origMgr === 'function') origMgr();
+    const mgr = document.getElementById('admCustomAlbumsBox');
+    if (mgr && window._admPhotosMainMode === 'collages') {
+      mgr.style.display = 'block';
+      const mount = document.getElementById('jagaCustomFoldersMount');
+      if (mount) mount.style.display = 'none';
+    }
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest?.('#btnTabAdmCollages')) {
+      window._admPhotosMainMode = 'collages';
+      window._admCollageFolderOpen = true;
+      setTimeout(() => window.renderCustomAlbumsManager?.(), 20);
+    }
+  }, true);
+})();
