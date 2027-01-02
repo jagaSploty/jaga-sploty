@@ -7005,83 +7005,61 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 })();
 
 
-// === MODUL V205: TRWALA BLOKADA WIELOKROTNEGO POLUBIENIA APLIKACJI (IP + ID W BAZIE) ===
+// === MODUL V205: TWARDA BLOKADA 1 POLUBIENIA STRONY NA KLIENTA (IP + URZADZENIE + BAZA) ===
 (function(){
   if (window._jagaStrictSingleSiteLikeV205) return; window._jagaStrictSingleSiteLikeV205 = true;
   let busyLike = false;
-
-  const markLikedLocally = () => {
-    try { localStorage.setItem('jaga_site_liked', '1'); } catch (e) {}
-    try { document.cookie = 'jaga_site_liked=1; max-age=315360000; path=/; SameSite=Lax'; } catch (e) {}
-    window._syncSiteLikeVisual?.();
-  };
-
-  const checkDbAlreadyLiked = async (ip, cid) => {
-    if (typeof sb === 'undefined') return false;
+  const getDeviceFp = () => {
     try {
-      const { data: logs } = await sb.rpc('jaga_get_visitor_logs');
-      if (Array.isArray(logs)) {
-        const hit = logs.some(v => {
-          const sameUser = (ip && v.ip_address === ip) || (cid && v.client_id === cid);
-          const acts = Array.isArray(v.actions) ? v.actions : [];
-          return sameUser && acts.some(a => /Polubił\(a\) aplikację/i.test(String(a.txt || '')));
-        });
-        if (hit) return true;
-      }
-      const keys = [ip ? ('IP:' + ip) : '', cid ? ('CID:' + cid) : ''].filter(Boolean);
-      if (keys.length) {
-        const { data: rows } = await sb.from('visitor_logs').select('actions').in('visitor_key', keys);
-        if (Array.isArray(rows) && rows.some(r => JSON.stringify(r.actions || []).includes('Polubił(a) aplikację'))) return true;
-      }
-    } catch (e) {}
+      const raw = [navigator.userAgent, navigator.language, screen.width + 'x' + screen.height, screen.colorDepth, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0].join('|');
+      let h = 2166136261;
+      for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return 'fp_' + (h >>> 0).toString(16);
+    } catch (e) { return ''; }
+  };
+  const readDeepFlag = async () => {
+    try { if (localStorage.getItem('jaga_site_liked') === '1') return true; } catch (e) {}
+    try { if (document.cookie.split(';').some(c => c.trim().startsWith('jaga_site_liked=1'))) return true; } catch (e) {}
+    try { if ('caches' in window) { const c = await caches.open('jaga-like-guard-v1'); if (await c.match('/__jaga_liked__')) return true; } } catch (e) {}
     return false;
   };
-
-  const saveSiteLikeToDb = async (ip, cid, geo) => {
-    if (typeof sb === 'undefined') return;
-    const key = ip ? ('IP:' + ip) : ('CID:' + cid);
-    const nowIso = new Date().toISOString();
-    const act = { txt: '❤️ Polubił(a) aplikację', at: new Date().toLocaleString('pl-PL') };
-    try {
-      const { data: ex } = await sb.from('visitor_logs').select('id, actions').eq('visitor_key', key).maybeSingle();
-      if (ex?.id) {
-        const nextActs = Array.isArray(ex.actions) ? [...ex.actions, act] : [act];
-        await sb.from('visitor_logs').update({ actions: nextActs, last_seen: nowIso }).eq('id', ex.id);
-      } else {
-        await sb.from('visitor_logs').insert({ visitor_key: key, ip_address: ip || '', client_id: cid || '', country: geo?.country || '', city: geo?.city || '', visit_count: 1, actions: [act], first_seen: nowIso, last_seen: nowIso });
-      }
-    } catch (e) {}
+  const markLikedLocally = async () => {
+    try { localStorage.setItem('jaga_site_liked', '1'); } catch (e) {}
+    try { document.cookie = 'jaga_site_liked=1; max-age=315360000; path=/; SameSite=Lax'; } catch (e) {}
+    try { if ('caches' in window) { const c = await caches.open('jaga-like-guard-v1'); await c.put('/__jaga_liked__', new Response('1')); } } catch (e) {}
+    window._syncSiteLikeVisual?.();
   };
-
   window.toggleWholeSiteLike = async function() {
     if (busyLike || typeof sb === 'undefined') return;
-    if (localStorage.getItem('jaga_site_liked') === '1' || document.cookie.includes('jaga_site_liked=1')) {
-      markLikedLocally();
-      return alert('Dziękujemy! Już polubiłeś(aś) naszą aplikację (1 polubienie na osobę).');
-    }
+    if (await readDeepFlag()) { await markLikedLocally(); return alert('Dziękujemy! Już polubiłeś(aś) naszą aplikację (1 polubienie na osobę).'); }
     busyLike = true;
     try {
       const geo = await (window.getVisitorGeoInfo?.() || Promise.resolve({ ip: '' }));
-      const ip = String(geo?.ip || '').trim();
-      const cid = String(window.getJagaClientId?.() || '').trim();
-      if (await checkDbAlreadyLiked(ip, cid)) {
-        markLikedLocally();
-        return alert('Dziękujemy! Twoje polubienie jest już zapisane.');
-      }
-      markLikedLocally();
-      await saveSiteLikeToDb(ip, cid, geo);
+      const ip = String(geo?.ip || '').trim(), cid = String(window.getJagaClientId?.() || '').trim(), fp = getDeviceFp();
       const cntEl = document.getElementById('siteLikeCount');
-      const { data, error } = await sb.rpc('jaga_toggle_site_like', { p_delta: 1 });
-      if (!error && cntEl && typeof data === 'number') cntEl.textContent = String(Math.max(1, data));
-    } finally {
-      setTimeout(() => { busyLike = false; }, 500);
-    }
+      const { data, error } = await sb.rpc('jaga_like_site_once', { p_ip: ip, p_cid: cid, p_fp: fp });
+      if (!error && data && typeof data === 'object') {
+        await markLikedLocally();
+        if (cntEl && typeof data.likes === 'number') cntEl.textContent = String(Math.max(1, data.likes));
+        if (data.already) return alert('Dziękujemy! Twoje polubienie z tego urządzenia/sieci jest już zapisane.');
+        await window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
+        return;
+      }
+      await markLikedLocally();
+      const { data: d2, error: e2 } = await sb.rpc('jaga_toggle_site_like', { p_delta: 1 });
+      if (!e2 && cntEl && typeof d2 === 'number') cntEl.textContent = String(Math.max(1, d2));
+      await window.recordVisitorActivity?.('❤️ Polubił(a) aplikację');
+    } finally { setTimeout(() => { busyLike = false; }, 500); }
   };
-
   window.addEventListener('load', () => setTimeout(async () => {
-    const geo = await (window.getVisitorGeoInfo?.() || Promise.resolve({ ip: '' }));
-    if (await checkDbAlreadyLiked(geo?.ip || '', window.getJagaClientId?.() || '')) markLikedLocally();
-  }, 1000));
+    if (await readDeepFlag()) { window._syncSiteLikeVisual?.(); return; }
+    if (typeof sb === 'undefined') return;
+    try {
+      const geo = await (window.getVisitorGeoInfo?.() || Promise.resolve({ ip: '' }));
+      const { data } = await sb.rpc('jaga_check_site_liked', { p_ip: String(geo?.ip || '').trim(), p_cid: String(window.getJagaClientId?.() || '').trim(), p_fp: getDeviceFp() });
+      if (data === true) await markLikedLocally();
+    } catch (e) {}
+  }, 800));
 })();
 
 
