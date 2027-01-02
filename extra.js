@@ -7491,6 +7491,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (!page || !inp || !tabs) return;
     const bar = inp.closest('.album-search-bar') || inp.parentElement;
     if (!bar) return;
+    bar.classList.add('album-search-bar');
     let wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
     if (!wrap) {
       ph = document.createElement('div'); ph.id = 'jagaPhoneSearchSpacer'; ph.style.height = '0px';
@@ -7500,20 +7501,18 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       else { bar.parentNode.insertBefore(ph, bar); bar.parentNode.insertBefore(wrap, bar); }
       wrap.appendChild(bar);
     }
-    Array.from(page.querySelectorAll('button, input[type="button"], input[type="submit"]')).forEach(b => {
-      if (b.closest('#albumTabs, #albumGrid, #jagaPhoneFoldersDock, #jagaPhoneSearchActions')) return;
-      if (/szukaj|wyczyść|reset/i.test(b.textContent || b.value || '') || /search|clear/i.test(b.id || '')) b.style.setProperty('display', 'none', 'important');
-    });
-    const oldActs = document.querySelectorAll('#jagaPhoneSearchActions');
-    if (oldActs.length > 1) oldActs.forEach((el, idx) => { if (idx > 0) el.remove(); });
-    let act = document.getElementById('jagaPhoneSearchActions');
-    if (!act) {
-      act = document.createElement('div'); act.id = 'jagaPhoneSearchActions';
-      act.innerHTML = '<button type="button" id="jagaPhoneBtnSearch">🔍 Szukaj</button><button type="button" id="jagaPhoneBtnClear">✕ Wyczyść</button>';
-      bar.appendChild(act);
+    let btnRow = bar.querySelector('.jaga-search-btn-row');
+    if (!btnRow) {
+      const origBtns = Array.from(bar.querySelectorAll('button'));
+      if (origBtns.length >= 2) {
+        btnRow = document.createElement('div');
+        btnRow.className = 'jaga-search-btn-row';
+        origBtns.forEach(b => { b.disabled = false; btnRow.appendChild(b); });
+        bar.appendChild(btnRow);
+      }
     }
-    document.getElementById('jagaPhoneBtnSearch').onclick = () => { window.executePhotoSearch?.(); };
-    document.getElementById('jagaPhoneBtnClear').onclick = () => { inp.value = ''; window.activeSearchQuery = ''; try { if (typeof activeSearchQuery !== 'undefined') activeSearchQuery = ''; } catch (e) {} window.renderAlbum?.(); };
+    const clrBtn = document.getElementById('clearSearchBtn');
+    if (clrBtn) clrBtn.disabled = false;
     if (!document.getElementById('jagaPhoneFoldersDock')) {
       const dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
