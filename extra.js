@@ -7481,20 +7481,32 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   let dragOffset = 0, edgePull = 0, touchY = null, touchMoved = false;
   const STEP = 46, EDGE_THRESHOLD = 68;
   const getFolderCount = (name) => {
-    const photos = Array.isArray(window.allPhotos) ? window.allPhotos : (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []);
+    const raw = Array.isArray(window.allPhotos) ? window.allPhotos : (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos) ? allPhotos : []);
+    const isAdm = document.documentElement.classList.contains('jaga-adm-ok') || !!window._jagaAdminUnlockedInTab;
+    const photos = raw.filter(p => isAdm || String(p.album_name || 'Ogólny').split(' / ')[0].trim().toUpperCase() !== 'TEST');
     const n = String(name || '').trim();
     if (n === 'Ogólny') return photos.length;
-    if (n.includes('Ulubione')) { const liked = typeof getLikedSet === 'function' ? getLikedSet() : new Set(); return photos.filter(p => liked.has(String(p.id))).length; }
-    return photos.filter(p => String(p.album_name || 'Ogólny').trim() === n).length;
+    if (n.includes('Ulubione')) {
+      let liked = [];
+      try { liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]').map(String); } catch (e) {}
+      return photos.filter(p => liked.includes(String(p.id))).length;
+    }
+    return photos.filter(p => String(p.album_name || 'Ogólny').split(' / ')[0].trim() === n).length;
   };
   const decorateTabs = () => {
     const tabs = document.getElementById('albumTabs'); if (!tabs) return;
     tabs.querySelectorAll('.album-tab').forEach((btn, idx) => {
       if (!btn.dataset.origIdx) btn.dataset.origIdx = String(idx);
-      if (btn.querySelector('.jaga-tab-cnt')) return;
-      const rawName = btn.textContent.trim();
-      btn.innerHTML = '<span class="jaga-tab-lbl"></span><span class="jaga-tab-cnt">' + getFolderCount(rawName) + '</span>';
-      btn.querySelector('.jaga-tab-lbl').textContent = rawName;
+      const lblEl = btn.querySelector('.jaga-tab-lbl');
+      const rawName = lblEl ? lblEl.textContent.trim() : btn.textContent.trim();
+      const cnt = getFolderCount(rawName);
+      if (!lblEl) {
+        btn.innerHTML = '<span class="jaga-tab-lbl"></span><span class="jaga-tab-cnt">' + cnt + '</span>';
+        btn.querySelector('.jaga-tab-lbl').textContent = rawName;
+      } else {
+        const cntEl = btn.querySelector('.jaga-tab-cnt');
+        if (cntEl) cntEl.textContent = String(cnt);
+      }
     });
   };
   const updateScrollbar = () => {
