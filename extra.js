@@ -7504,10 +7504,10 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (items.length <= 5) { track.style.display = 'none'; return; }
     track.style.display = 'block';
     const topIdx = Number(items[0].dataset.origIdx || 0), trackH = track.clientHeight || 223;
-    const thumbH = Math.max(28, Math.round(trackH * Math.min(1, 5 / items.length)));
+    const thumbH = 14;
     const progress = items.length > 1 ? (topIdx / (items.length - 1)) : 0;
     thumb.style.height = thumbH + 'px';
-    thumb.style.top = Math.round(Math.max(1, trackH - thumbH) * progress) + 'px';
+    thumb.style.top = Math.round(Math.max(0, trackH - thumbH) * progress) + 'px';
   };
   const applyVisualOffset = (px, smooth) => {
     const tabs = document.getElementById('albumTabs'); if (!tabs) return;
