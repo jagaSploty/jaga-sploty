@@ -7488,10 +7488,13 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     } else if (wrap.classList.contains('is-pinned')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; }
   };
   const syncSlideState = () => {
+    const inp = document.getElementById('photoSearchInput');
     const act = document.getElementById('jagaPhoneSearchActions');
-    if (!act) return;
+    if (!inp || !act) return;
+    const h = Math.round(inp.getBoundingClientRect().height) || 46;
     act.classList.add('is-open');
-    act.style.cssText = 'display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;width:100%!important;height:44px!important;opacity:1!important;transform:none!important;margin-top:6px!important;pointer-events:auto!important;overflow:visible!important;';
+    act.style.cssText = 'display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;width:100%!important;height:' + h + 'px!important;opacity:1!important;transform:none!important;margin-top:6px!important;pointer-events:auto!important;overflow:visible!important;';
+    act.querySelectorAll('button').forEach(b => { b.style.setProperty('height', h + 'px', 'important'); });
   };
   const setupPhoneAlbumUI = () => {
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
