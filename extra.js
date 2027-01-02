@@ -6087,7 +6087,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     paint();
   };
   window._toggleAdmFolder = function(f) { const op = !window._admExpandedFolders?.has(f); if (op) window._admExpandedFolders.add(f); else window._admExpandedFolders.delete(f); window.JagaNav.PUSH({ tab: 'photos', sub: 'photos', folder: op ? f : '' }); window.renderPhotosAndCollagesHub(); };
-  document.addEventListener('click', e => { const tl = e.target.closest?.('header a, .nav-links a'); if (tl) { const raw = (tl.id || '').replace('nav-', '') || 'home'; if (raw === 'admin') window.JagaNav.RESET_ADMIN(); else { st.stack = [{ tab: 'hub', sub: '', folder: '' }]; setTimeout(paint, 40); } } if (!st.busy && isAdm()) { if (e.target.closest?.('#jagaVisitorsSubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); if (e.target.closest?.('#jagaSummarySubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); } }, true);
+  document.addEventListener('click', e => { const tl = e.target.closest?.('header a, .nav-links a'); if (tl) { const raw = (tl.id || '').replace('nav-', '') || 'home'; window.JagaNav.RESET_ADMIN(); setTimeout(paint, 40); } if (!st.busy && isAdm()) { if (e.target.closest?.('#jagaVisitorsSubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'history' }); if (e.target.closest?.('#jagaDesktopAnalyticsBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'full' }); if (e.target.closest?.('#jagaSummarySubTabBtn')) window.JagaNav.PUSH({ tab: 'stats', sub: 'summary' }); } }, true);
   setTimeout(() => { hideOld(); paint(); }, 120);
 })();
 // === MODUL V173: WLASNE RAMKI INFORMACYJNE I POTWIERDZENIA W STYLU JAGA-STUDIO ===
