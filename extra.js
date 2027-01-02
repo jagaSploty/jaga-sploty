@@ -5222,7 +5222,7 @@ window.renameCollageGroup = function(fullColName) {
     if (typeof origSwitch === 'function') origSwitch(target, true);
   };
 
-  window.addEventListener('popstate', function(e) {
+  window.addEventListener('popstate', function(e) { if (document.documentElement.classList.contains('is-phone') && document.getElementById('page-admin')?.classList.contains('active') && window.JagaNav?.state?.stack?.length > 1) { e.stopImmediatePropagation(); window.JagaNav.BACK(); return; }
     if (window.JagaRouter.isIgnoringPop()) { window.JagaRouter.clearIgnorePop(); e.stopImmediatePropagation(); return; }
     if (window.JagaRouter.closeActiveModalFromPop()) { e.stopImmediatePropagation(); return; }
     const h = location.hash || '#home';
@@ -6072,7 +6072,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window.JagaNav = {
     get state() { return st; },
     RESET_ADMIN() { document.querySelectorAll('#jagaColSettingsSheet,#jagaInstantBox,#jagaMoveModal,#jagaDelGroupModal,#jagaFbConfirmModal').forEach(e => e.remove()); st.stack = [{ tab: 'hub', sub: '', folder: '' }]; apply(st.stack[0]); },
-    PUSH(v) { if (st.busy || !isAdm()) return; const top = st.stack[st.stack.length - 1], nx = Object.assign({ tab: top.tab, sub: '', folder: '' }, v); if (top.tab !== nx.tab || top.sub !== nx.sub || top.folder !== nx.folder) st.stack.push(nx); paint(); },
+    PUSH(v) { if (st.busy || !isAdm()) return; const top = st.stack[st.stack.length - 1], nx = Object.assign({ tab: top.tab, sub: '', folder: '' }, v); if (top.tab !== nx.tab || top.sub !== nx.sub || top.folder !== nx.folder) { st.stack.push(nx); if (document.documentElement.classList.contains('is-phone')) { try { history.pushState({ jagaNavStep: st.stack.length }, '', location.href); } catch(e) {} } } paint(); },
     BACK() { if (!isAdm()) return; if (document.getElementById('jagaFbConfirmModal')) { document.getElementById('jagaFbConfirmModal').remove(); window._reopenSettingsAfterAction?.(); paint(); return; } if (document.querySelector('#jagaInstantBox,#jagaMoveModal,#jagaDelGroupModal')) { window.closeJagaAdminModal?.(false); window._closeInstantFromRouter?.(); paint(); return; } if (document.getElementById('jagaColSettingsSheet')) { window.closeCollageSettingsMenu?.(false, true); paint(); return; } if (st.stack.length <= 1) { paint(); return; } st.stack.pop(); apply(st.stack[st.stack.length - 1]); }
   };
   window.switchAdmTab = function(n, fp) { const t = ['hub','photos','blacklist','lock','stats','offer'].includes(n) ? n : 'hub'; oSw?.(t, true); if (!st.busy) { if (t === 'hub') st.stack = [{ tab: 'hub', sub: '', folder: '' }]; else window.JagaNav.PUSH({ tab: t, sub: t === 'photos' ? 'closed' : '' }); } hideOld(); paint(); };
