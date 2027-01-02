@@ -7486,6 +7486,15 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       if (!wrap.classList.contains('is-pinned')) { ph.style.height = wrap.offsetHeight + 'px'; wrap.classList.add('is-pinned'); }
     } else if (wrap.classList.contains('is-pinned')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; }
   };
+  const syncSearchRow = () => {
+    const inp = document.getElementById('photoSearchInput');
+    const btnRow = document.querySelector('#jagaPhoneStickySearchWrap .jaga-search-btn-row');
+    if (!inp || !btnRow) return;
+    const hasVal = String(inp.value || '').trim().length > 0;
+    btnRow.classList.toggle('is-open', hasVal);
+    const wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
+    if (wrap && wrap.classList.contains('is-pinned') && ph) setTimeout(() => { ph.style.height = wrap.offsetHeight + 'px'; }, 290);
+  };
   const setupPhoneAlbumUI = () => {
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
     if (!page || !inp || !tabs) return;
@@ -7512,7 +7521,19 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       }
     }
     const clrBtn = document.getElementById('clearSearchBtn');
-    if (clrBtn) clrBtn.disabled = false;
+    if (clrBtn) {
+      clrBtn.disabled = false;
+      if (!clrBtn.dataset.v232Hide) {
+        clrBtn.dataset.v232Hide = '1';
+        clrBtn.addEventListener('click', () => setTimeout(syncSearchRow, 10));
+      }
+    }
+    if (!inp.dataset.v232Input) {
+      inp.dataset.v232Input = '1';
+      inp.addEventListener('input', syncSearchRow);
+      inp.addEventListener('change', syncSearchRow);
+    }
+    syncSearchRow();
     if (!document.getElementById('jagaPhoneFoldersDock')) {
       const dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
