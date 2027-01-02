@@ -360,7 +360,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     const latest = String(inp.value ?? liveText).trim();
     const didChange = saveWanted && (allowEmpty || latest) && latest !== orig.trim();
     inp.blur(); document.activeElement?.blur?.(); ov.style.opacity = '0'; ov.style.pointerEvents = 'none'; setTimeout(() => ov.remove(), 80);
-    if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
+    
     if (!document.querySelector('#jagaColSettingsSheet, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')) {
       document.documentElement.style.overflow = ''; document.body.style.overflow = '';
     }
@@ -386,7 +386,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     setTimeout(() => { if (!done && !saveClicked && document.activeElement !== inp) closeBox('kbd'); }, 90);
   });
   window._closeInstantFromRouter = () => closeBox('pop');
-  window.JagaRouter?.registerModalOpen?.('instant');
+  
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; closeBox('save'); });
