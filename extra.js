@@ -5324,7 +5324,7 @@ window.renameCollageGroup = function(fullColName) {
 
   const blockBg = (e) => {
     const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaDelGroupModal, #jagaFbConfirmModal')).find(x => getComputedStyle(x).display !== 'none'); if (!mVis) return;
-    if (e.target.closest?.('#jagaInstantForm, #jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
+    if (e.target.closest?.('#jagaInstantBox, #jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
     e.preventDefault();
   };
   document.addEventListener('touchmove', blockBg, { passive: false, capture: true });

@@ -50,7 +50,7 @@ window.updateSearchClearBtn = function() {
 };
 window.clearPhotoSearch = function() {
   const inp = document.getElementById('photoSearchInput');
-  if (inp) { inp.value = ''; inp.focus(); }
+  if (inp) { inp.value = ''; inp.focus(); const openedAt = Date.now(); inp.addEventListener('blur', () => { if (!done && !saveClicked && (Date.now() - openedAt) < 450) { setTimeout(() => { if (!done && !saveClicked) inp.focus(); }, 20); } }); }
   window.activeSearchQuery = ''; updateSearchClearBtn(); visibleCount = 24; renderAlbum();
 };
 window.updateAdminUI = function(isA) {
@@ -151,7 +151,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave) { 
   inp.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); finishWithDelay(true); } });
   inp.addEventListener('blur', () => finishWithDelay(true));
   ov.addEventListener('pointerdown', (e) => { if (e.target === ov) { e.preventDefault(); finishWithDelay(true); } });
-  inp.focus();
+  inp.focus(); const openedAt = Date.now(); inp.addEventListener('blur', () => { if (!done && !saveClicked && (Date.now() - openedAt) < 450) { setTimeout(() => { if (!done && !saveClicked) inp.focus(); }, 20); } });
   if (orig.length > 0) inp.setSelectionRange(orig.length, orig.length);
 };
 
@@ -362,22 +362,22 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
     const latest = String(inp.value ?? liveText).trim();
     ov.style.display = 'none'; inp.blur(); ov.remove();
-    if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
+    
     if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest);
     if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction(); else restorePos();
   };
 
   const onVp = () => {};
   window._closeInstantFromRouter = () => closeBox(false, true);
-  window.JagaRouter?.registerModalOpen?.('instant');
+  
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
   frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; closeBox(true, false); });
   document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
   inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox(true, false); } else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); } });
   ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
-  inp.focus();
+  inp.focus(); const openedAt = Date.now(); inp.addEventListener('blur', () => { if (!done && !saveClicked && (Date.now() - openedAt) < 450) { setTimeout(() => { if (!done && !saveClicked) inp.focus(); }, 20); } });
   if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} }
-  setTimeout(() => { if (!done && document.activeElement !== inp) { inp.focus(); if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} } } }, 60);
+  setTimeout(() => { if (!done && document.activeElement !== inp) { inp.focus(); const openedAt = Date.now(); inp.addEventListener('blur', () => { if (!done && !saveClicked && (Date.now() - openedAt) < 450) { setTimeout(() => { if (!done && !saveClicked) inp.focus(); }, 20); } }); if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} } } }, 60);
 };
 
