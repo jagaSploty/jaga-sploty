@@ -5324,7 +5324,7 @@ window.renameCollageGroup = function(fullColName) {
 
   const blockBg = (e) => {
     const mVis = Array.from(document.querySelectorAll('#jagaColSettingsSheet, #jagaInstantBox, #jagaDelGroupModal, #jagaFbConfirmModal')).find(x => getComputedStyle(x).display !== 'none'); if (!mVis) return;
-    if (e.target.closest?.('#jagaInstantBox, #jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
+    if (e.target.closest?.('#jagaMoveModal div[style*="overflow-y"], #jagaDelGroupModal div[style*="overflow-y"]')) return;
     e.preventDefault();
   };
   document.addEventListener('touchmove', blockBg, { passive: false, capture: true });
@@ -5390,7 +5390,7 @@ window.renameCollageGroup = function(fullColName) {
     document.body.appendChild(ov);
     if (fromRet) { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; requestAnimationFrame(() => { panel.style.opacity = '1'; panel.style.transform = 'scale(1)'; }); }
     window.JagaRouter?.registerModalOpen?.('colSettings');
-    const runOpt = (fn) => { window.closeCollageSettingsMenu(true, false); fn(); };
+    const runOpt = (fn) => { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; setTimeout(() => { window.closeCollageSettingsMenu(true, false); fn(); }, 160); };
     wireFn(runOpt, itemBtn);
     document.getElementById('csActCancel').onclick = () => window.closeCollageSettingsMenu(false, true);
     ov.onclick = (e) => { if (e.target === ov) window.closeCollageSettingsMenu(false, true); };
@@ -7578,19 +7578,39 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window.renderAlbum = function() { if (typeof oRender232 === 'function') oRender232.apply(this, arguments); setupPhoneAlbumUI(); };
   setupPhoneAlbumUI();
 })();
-// === MODUL V233: BEZPIECZNE ZAMYKANIE OKNA EDYCJI NAZWY KOLAZU I POWROT NA LISTE ===
+// === MODUL V233: EDYCJA NAZWY KOLAZU - STABILNA KLAWIATURA I POWROT NA LISTE ===
 (function(){
-  if (window._jagaInstantCloseV233) return;
-  window._jagaInstantCloseV233 = true;
-  const forceCleanupInstant = () => {
-    setTimeout(() => {
+  if (window._jagaInstantFixV233) return; window._jagaInstantFixV233 = true;
+  const origOpenInstant = window.openJagaInstantInput;
+  if (typeof origOpenInstant === 'function') {
+    window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
+      window._reopenSettingsAfterAction = () => {};
+      const res = origOpenInstant.apply(this, arguments);
+      window._reopenSettingsAfterAction = () => {};
+      const inp = document.getElementById('jagaInstantInp');
       const box = document.getElementById('jagaInstantBox');
-      if (box && getComputedStyle(box).display === 'none') box.remove();
+      if (inp) {
+        inp.focus();
+        const len = String(inp.value || '').length;
+        if (len > 0) { try { inp.setSelectionRange(len, len); } catch (e) {} }
+      }
+      if (box) {
+        box.addEventListener('touchmove', (e) => { if (e.target === inp) e.stopPropagation(); }, { passive: true });
+      }
+      return res;
+    };
+  }
+  const finishNow = () => {
+    const inp = document.getElementById('jagaInstantInp');
+    if (inp) inp.blur();
+    document.activeElement?.blur?.();
+    setTimeout(() => {
+      document.querySelectorAll('#jagaInstantBox, #jagaColSettingsSheet').forEach(el => el.remove());
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       if (window._admCollageFolderOpen) window.renderCustomAlbumsManager?.();
-    }, 120);
+    }, 110);
   };
-  document.addEventListener('submit', (e) => { if (e.target?.id === 'jagaInstantForm') forceCleanupInstant(); }, true);
-  document.addEventListener('click', (e) => { if (e.target?.closest?.('#jagaInstantSubmit, #jagaInstantCancel')) forceCleanupInstant(); }, true);
+  document.addEventListener('submit', (e) => { if (e.target?.id === 'jagaInstantForm') finishNow(); }, true);
+  document.addEventListener('click', (e) => { if (e.target?.closest?.('#jagaInstantSubmit, #jagaInstantCancel')) finishNow(); }, true);
 })();
