@@ -7320,7 +7320,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   const syncLabel = () => {
     const inp = getSearchInp(); if (!inp) return;
     const cur = String(typeof currentAlbum !== 'undefined' ? currentAlbum : 'Ogólny').trim() || 'Ogólny';
-    inp.placeholder = (cur === 'Ogólny' || cur.includes('Ulubione')) ? 'wpisz nr. zdjęcia' : ('wpisz nr. pozycji (' + cur + ')');
+    inp.placeholder = ((cur === 'Ogólny' || cur.includes('Ulubione')) ? 'wpisz nr. zdjęcia (' : 'wpisz nr. pozycji (') + cur + ')';
   };
   window._jagaBuildAlbumData = function() {
     const all = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos.slice() : [];
@@ -7401,7 +7401,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   const syncLabel = () => {
     const inp = getSearchInp(); if (!inp) return;
     const cur = String(typeof currentAlbum !== 'undefined' ? currentAlbum : 'Ogólny').trim() || 'Ogólny';
-    inp.placeholder = (cur === 'Ogólny' || cur.includes('Ulubione')) ? 'wpisz nr. zdjęcia' : ('wpisz nr. pozycji (' + cur + ')');
+    inp.placeholder = ((cur === 'Ogólny' || cur.includes('Ulubione')) ? 'wpisz nr. zdjęcia (' : 'wpisz nr. pozycji (') + cur + ')';
   };
   window._jagaBuildAlbumData = function() {
     const all = (typeof allPhotos !== 'undefined' && Array.isArray(allPhotos)) ? allPhotos.slice() : [];
@@ -7478,28 +7478,20 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
 (function(){
   if (!document.documentElement.classList.contains('is-phone')) return;
   if (window._jagaPhoneAlbumLayoutV232) return; window._jagaPhoneAlbumLayoutV232 = true;
-  const syncDockTop = () => {
-    const page = document.getElementById('page-album'), wrap = document.getElementById('jagaPhoneStickySearchWrap'), dock = document.getElementById('jagaPhoneFoldersDock');
-    if (!dock) return;
-    if (!page || !page.classList.contains('active')) { dock.style.display = 'none'; return; }
-    dock.style.removeProperty('display');
-    if (wrap) dock.style.top = Math.max(66, Math.round(wrap.getBoundingClientRect().bottom + 8)) + 'px';
-  };
   const updatePinnedBar = () => {
     const page = document.getElementById('page-album'), wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
-    if (!page || !wrap || !ph) { syncDockTop(); return; }
-    if (!page.classList.contains('active')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; syncDockTop(); return; }
+    if (!page || !wrap || !ph) return;
+    if (!page.classList.contains('active')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; return; }
     if (ph.getBoundingClientRect().top <= 5) {
       if (!wrap.classList.contains('is-pinned')) { ph.style.height = wrap.offsetHeight + 'px'; wrap.classList.add('is-pinned'); }
     } else if (wrap.classList.contains('is-pinned')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; }
-    syncDockTop();
   };
   const syncSearchRow = () => {
     const inp = document.getElementById('photoSearchInput'), btnRow = document.querySelector('#jagaPhoneStickySearchWrap .jaga-search-btn-row');
     if (!inp || !btnRow) return;
     btnRow.classList.toggle('is-open', String(inp.value || '').trim().length > 0);
     const wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
-    setTimeout(() => { if (wrap && wrap.classList.contains('is-pinned') && ph) ph.style.height = wrap.offsetHeight + 'px'; syncDockTop(); }, 560);
+    setTimeout(() => { if (wrap && wrap.classList.contains('is-pinned') && ph) ph.style.height = wrap.offsetHeight + 'px'; }, 560);
   };
   const setupPhoneAlbumUI = () => {
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
@@ -7525,10 +7517,11 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     if (clrBtn) { clrBtn.disabled = false; if (!clrBtn.dataset.v232Hide) { clrBtn.dataset.v232Hide = '1'; clrBtn.addEventListener('click', () => setTimeout(syncSearchRow, 10)); } }
     if (!inp.dataset.v232Input) { inp.dataset.v232Input = '1'; inp.addEventListener('input', syncSearchRow); inp.addEventListener('change', syncSearchRow); }
     syncSearchRow();
-    if (!document.getElementById('jagaPhoneFoldersDock')) {
-      const dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
+    let dock = document.getElementById('jagaPhoneFoldersDock');
+    if (!dock) {
+      dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
-      tabs.parentNode.insertBefore(dock, tabs); dock.appendChild(tabs); dock.appendChild(handle);
+      wrap.appendChild(dock); dock.appendChild(tabs); dock.appendChild(handle);
       handle.addEventListener('click', (e) => { e.stopPropagation(); dock.classList.toggle('is-open'); });
       tabs.addEventListener('click', (e) => { if (e.target.closest('.album-tab')) setTimeout(() => dock.classList.remove('is-open'), 150); });
       document.addEventListener('pointerdown', (e) => { if (dock.classList.contains('is-open') && !dock.contains(e.target)) dock.classList.remove('is-open'); }, true);
@@ -7540,5 +7533,5 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   };
   const oRender232 = window.renderAlbum;
   window.renderAlbum = function() { if (typeof oRender232 === 'function') oRender232.apply(this, arguments); setupPhoneAlbumUI(); };
-  setTimeout(setupPhoneAlbumUI, 150);
+  setupPhoneAlbumUI();
 })();
