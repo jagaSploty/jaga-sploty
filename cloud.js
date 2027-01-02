@@ -365,15 +365,9 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
       document.documentElement.style.overflow = ''; document.body.style.overflow = '';
     }
     lockExactScroll();
-    if (didChange) await onSave(latest);
-    if (isColRename) {
-      window._clearJagaMenuCtx?.();
-      window._admCollageFolderOpen = true;
-      if (didChange) window.renderCustomAlbumsManager?.();
-      requestAnimationFrame(lockExactScroll);
-      setTimeout(lockExactScroll, 60);
-      setTimeout(lockExactScroll, 180);
-      return;
+    if (didChange) {
+      if (isColRename) window._updateJagaMenuCtxName?.(latest);
+      await onSave(latest);
     }
     if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction();
     else { requestAnimationFrame(lockExactScroll); setTimeout(lockExactScroll, 80); }

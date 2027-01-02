@@ -5345,7 +5345,7 @@ window.renameCollageGroup = function(fullColName) {
     if (m && menuCtx) attachPreview(m);
   }).observe(document.body, { childList: true, subtree: true });
 
-  window._clearJagaMenuCtx = () => { menuCtx = null; }; window._reopenSettingsAfterAction = () => {
+  window._clearJagaMenuCtx = () => { menuCtx = null; }; window._updateJagaMenuCtxName = (newSub) => { if (menuCtx && menuCtx.type === 'col' && newSub) { const b = String(menuCtx.full || '').split(' / ')[0].trim(); menuCtx.full = b + ' / ' + String(newSub).replace(/\//g, '-').trim(); } }; window._reopenSettingsAfterAction = () => {
     if (!menuCtx) return;
     const c = menuCtx; menuCtx = null;
     setTimeout(() => {
@@ -5405,7 +5405,7 @@ window.renameCollageGroup = function(fullColName) {
     const card = btn?.closest?.('.admin-photo-card') || Array.from(document.querySelectorAll('#admCustomAlbumsBox .admin-photo-card')).find(c => c.dataset.colFull === full);
     const rows = ib('csE','#d4af37','#141110','none','✏️ Edytuj nazwę kolażu',false) + ib('csD','#241F1C','#F9F6F0','1px solid #C59B48','📝 Opis / legenda kolażu',false) + ib('csM','#241F1C','#38bdf8','1px solid #38bdf8','📁 Przenieś do innego folderu',false) + ib('csX','#991b1b','#fff','1px solid #ef4444','🗑️ Usuń kolaż / zdjęcia',false) + ib('csFp','#1877F2','#fff','none','📢 Upublicznij FB',false) + ib('csFd',hasFb?'#dc2626':'#374151',hasFb?'#fff':'#9ca3af','1px solid #4b5563','🗑️ Usuń z FB',!hasFb);
     window._mountJagaSheet(card, { type: 'col', full, pid, hasFb }, '⚙️ Ustawienia kolażu', rows, (run) => {
-      document.getElementById('csE').onclick = () => { window._clearJagaMenuCtx?.(); window.closeCollageSettingsMenu(true, false); window.renameCollageGroup?.(full); };
+      document.getElementById('csE').onclick = () => run(() => window.renameCollageGroup?.(full));
       document.getElementById('csD').onclick = () => run(() => window.editCollageDescription?.(full));
       document.getElementById('csM').onclick = () => run(() => window.moveCollageGroup?.(full));
       document.getElementById('csX').onclick = () => run(() => window.openCollageDeleteWizard?.(full));
@@ -7584,9 +7584,9 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   const origOpenInstant = window.openJagaInstantInput;
   if (typeof origOpenInstant === 'function') {
     window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
-      window._clearJagaMenuCtx = () => { menuCtx = null; }; window._reopenSettingsAfterAction = () => {};
+      window._clearJagaMenuCtx = () => { menuCtx = null; }; window._updateJagaMenuCtxName = (newSub) => { if (menuCtx && menuCtx.type === 'col' && newSub) { const b = String(menuCtx.full || '').split(' / ')[0].trim(); menuCtx.full = b + ' / ' + String(newSub).replace(/\//g, '-').trim(); } }; window._reopenSettingsAfterAction = () => {};
       const res = origOpenInstant.apply(this, arguments);
-      window._clearJagaMenuCtx = () => { menuCtx = null; }; window._reopenSettingsAfterAction = () => {};
+      window._clearJagaMenuCtx = () => { menuCtx = null; }; window._updateJagaMenuCtxName = (newSub) => { if (menuCtx && menuCtx.type === 'col' && newSub) { const b = String(menuCtx.full || '').split(' / ')[0].trim(); menuCtx.full = b + ' / ' + String(newSub).replace(/\//g, '-').trim(); } }; window._reopenSettingsAfterAction = () => {};
       const inp = document.getElementById('jagaInstantInp');
       const box = document.getElementById('jagaInstantBox');
       if (inp) {
