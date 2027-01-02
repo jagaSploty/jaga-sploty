@@ -383,12 +383,12 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     if (!window.visualViewport || done || saveClicked) return;
     const h = window.visualViewport.height;
     if (h < minVpH) minVpH = h;
-    if (startVpH - minVpH > 50) kbdWasOpen = true;
+    if (startVpH - minVpH > 80 && (Date.now() - openedTs) > 250) kbdWasOpen = true;
     if (kbdWasOpen && h > minVpH + 45) closeBox('kbd');
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
   inp.addEventListener('blur', () => {
-    if ((Date.now() - openedTs) < 180) return;
+    if ((Date.now() - openedTs) < 450 || !kbdWasOpen) return;
     setTimeout(() => { if (!done && !saveClicked && document.activeElement !== inp) closeBox('kbd'); }, 90);
   });
   window._closeInstantFromRouter = () => closeBox('pop');
