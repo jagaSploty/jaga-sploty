@@ -1,4 +1,4 @@
-window.currentAlbum = 'Ogólny';
+﻿window.currentAlbum = 'Ogólny';
 
 window.likePhoto = async function(id) {
   let liked = JSON.parse(localStorage.getItem('jaga_likes') || '[]');
@@ -7488,20 +7488,10 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     } else if (wrap.classList.contains('is-pinned')) { wrap.classList.remove('is-pinned'); ph.style.height = '0px'; }
   };
   const syncSlideState = () => {
-    const inp = document.getElementById('photoSearchInput'), act = document.getElementById('jagaPhoneSearchActions');
-    if (!inp || !act) return;
-    const open = String(inp.value || '').trim().length > 0;
-    if (lastOpen !== open) {
-      lastOpen = open;
-      act.classList.toggle('is-open', open);
-      act.style.setProperty('height', open ? '46px' : '0px', 'important');
-      act.style.setProperty('opacity', open ? '1' : '0', 'important');
-      act.style.setProperty('transform', open ? 'translateY(0)' : 'translateY(-100%)', 'important');
-      act.style.setProperty('margin-top', open ? '6px' : '0px', 'important');
-      act.style.setProperty('pointer-events', open ? 'auto' : 'none', 'important');
-      const wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
-      if (wrap && wrap.classList.contains('is-pinned') && ph) setTimeout(() => { ph.style.height = wrap.offsetHeight + 'px'; }, 270);
-    }
+    const act = document.getElementById('jagaPhoneSearchActions');
+    if (!act) return;
+    act.classList.add('is-open');
+    act.style.cssText = 'display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;width:100%!important;height:44px!important;opacity:1!important;transform:none!important;margin-top:6px!important;pointer-events:auto!important;overflow:visible!important;';
   };
   const setupPhoneAlbumUI = () => {
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
