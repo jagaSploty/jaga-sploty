@@ -360,14 +360,20 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     const latest = String(inp.value ?? liveText).trim();
     const didChange = saveWanted && (allowEmpty || latest) && latest !== orig.trim();
     inp.blur(); document.activeElement?.blur?.(); ov.style.opacity = '0'; ov.style.pointerEvents = 'none'; setTimeout(() => ov.remove(), 80);
-    
+    if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
     if (!document.querySelector('#jagaColSettingsSheet, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')) {
       document.documentElement.style.overflow = ''; document.body.style.overflow = '';
     }
     lockExactScroll();
-    if (didChange) {
-      if (isColRename) window._updateJagaMenuCtxName?.(latest);
-      await onSave(latest);
+    if (didChange) await onSave(latest);
+    if (isColRename) {
+      window._clearJagaMenuCtx?.();
+      window._admCollageFolderOpen = true;
+      if (didChange) window.renderCustomAlbumsManager?.();
+      requestAnimationFrame(lockExactScroll);
+      setTimeout(lockExactScroll, 60);
+      setTimeout(lockExactScroll, 180);
+      return;
     }
     if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction();
     else { requestAnimationFrame(lockExactScroll); setTimeout(lockExactScroll, 80); }
@@ -386,6 +392,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     setTimeout(() => { if (!done && !saveClicked && document.activeElement !== inp) closeBox('kbd'); }, 90);
   });
   window._closeInstantFromRouter = () => closeBox('pop');
+  window.JagaRouter?.registerModalOpen?.('instant');
   
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
