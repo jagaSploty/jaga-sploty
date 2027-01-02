@@ -5119,7 +5119,7 @@ window.renameCollageGroup = function(fullColName) {
     const cleanSub = newSub.replace(/\//g, '-').trim();
     if (!cleanSub || cleanSub === oldSub) return;
     const nextFull = base + ' / ' + cleanSub;
-    for (const p of items) await sb.from('photos').update({ album_name: nextFull }).eq('id', p.id);
+    await sb.from('photos').update({ album_name: nextFull }).eq('album_name', fullColName);
     if (typeof loadPhotos === 'function') await loadPhotos(base);
     window._admCollageFolderOpen = true;
     window.renderCustomAlbumsManager?.();
@@ -5643,7 +5643,7 @@ window.moveCollageGroup = function(fullColName) {
     if (!cleanBase || cleanBase === base) { closeAndReturn(); return; }
     ov.remove();
     const nextFull = cleanBase + ' / ' + sub;
-    for (const p of items) await sb.from('photos').update({ album_name: nextFull }).eq('id', p.id);
+    await sb.from('photos').update({ album_name: nextFull }).eq('album_name', fullColName);
     if (typeof loadPhotos === 'function') await loadPhotos(cleanBase);
     window._admCollageFolderOpen = true;
     window.renderCustomAlbumsManager?.();
