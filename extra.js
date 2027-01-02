@@ -5390,7 +5390,7 @@ window.renameCollageGroup = function(fullColName) {
     document.body.appendChild(ov);
     if (fromRet) { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; requestAnimationFrame(() => { panel.style.opacity = '1'; panel.style.transform = 'scale(1)'; }); }
     window.JagaRouter?.registerModalOpen?.('colSettings');
-    const runOpt = (fn) => { panel.style.opacity = '0'; panel.style.transform = 'scale(0.93)'; setTimeout(() => { window.closeCollageSettingsMenu(true, false); fn(); }, 160); };
+    const runOpt = (fn) => { window.closeCollageSettingsMenu(true, false); fn(); };
     wireFn(runOpt, itemBtn);
     document.getElementById('csActCancel').onclick = () => window.closeCollageSettingsMenu(false, true);
     ov.onclick = (e) => { if (e.target === ov) window.closeCollageSettingsMenu(false, true); };
