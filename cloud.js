@@ -337,7 +337,8 @@ window._jagaBootScreenH = window._jagaBootScreenH || Math.max(window.innerHeight
 window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, returnSelector) {
   const triggerBtn = document.activeElement, savedScrollY = window.scrollY || 0;
   document.getElementById('jagaInstantBox')?.remove();
-  const orig = String(initialVal ?? ''); let liveText = orig, done = false, saveClicked = false, kbdWasOpen = false;
+  const orig = String(initialVal ?? ''), isColRename = /Nowa nazwa kolażu/i.test(String(title || ''));
+  let liveText = orig, done = false, saveClicked = false, kbdWasOpen = false;
   const fullH = Math.max(window._jagaBootScreenH || 0, window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
@@ -357,27 +358,44 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     });
   };
 
-  const closeBox = async (saveWanted, fromPop) => {
+  const closeBox = async (reason) => {
     if (done) return; done = true;
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', onVp);
+    const saveWanted = (reason === 'save'), fromPop = (reason === 'pop');
     const latest = String(inp.value ?? liveText).trim();
-    ov.style.display = 'none'; inp.blur(); ov.remove();
+    inp.blur(); ov.style.display = 'none'; ov.remove();
     if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
+    if (!document.querySelector('#jagaColSettingsSheet, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')) {
+      document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+    }
     if (saveWanted && (allowEmpty || latest) && latest !== orig.trim()) await onSave(latest);
+    if (isColRename) {
+      window._clearJagaMenuCtx?.();
+      window._admCollageFolderOpen = true;
+      window.renderCustomAlbumsManager?.();
+      restorePos();
+      return;
+    }
     if (typeof window._reopenSettingsAfterAction === 'function') window._reopenSettingsAfterAction(); else restorePos();
   };
 
-  const onVp = () => {};
-  window._closeInstantFromRouter = () => closeBox(false, true);
+  const onVp = () => {
+    if (!window.visualViewport || done || saveClicked) return;
+    const h = window.visualViewport.height;
+    if (h < fullH - 55) kbdWasOpen = true;
+    else if (kbdWasOpen && h >= fullH - 45) closeBox('kbd');
+  };
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
+  inp.addEventListener('blur', () => { setTimeout(() => { if (!done && !saveClicked && kbdWasOpen && document.activeElement !== inp) closeBox('kbd'); }, 140); });
+  window._closeInstantFromRouter = () => closeBox('pop');
   window.JagaRouter?.registerModalOpen?.('instant');
 
   document.getElementById('jagaInstantSubmit').addEventListener('pointerdown', () => { saveClicked = true; }, true);
-  frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; closeBox(true, false); });
-  document.getElementById('jagaInstantCancel').onclick = () => closeBox(false, false);
-  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox(true, false); } else if (e.key === 'Escape') { e.preventDefault(); closeBox(false, false); } });
-  ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox(false, false); } });
-  inp.focus();
-  if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} }
-  setTimeout(() => { if (!done && document.activeElement !== inp) { inp.focus(); if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} } } }, 60);
+  frm.addEventListener('submit', e => { e.preventDefault(); saveClicked = true; closeBox('save'); });
+  document.getElementById('jagaInstantCancel').onclick = () => closeBox('cancel');
+  inp.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); saveClicked = true; closeBox('save'); } else if (e.key === 'Escape') { e.preventDefault(); closeBox('cancel'); } });
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); closeBox('cancel'); } });
+  inp.focus(); if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} }
+  setTimeout(() => { if (!done && document.activeElement !== inp) { inp.focus(); if (orig.length > 0) { try { inp.setSelectionRange(orig.length, orig.length); } catch (e) {} } } }, 55);
 };
 
