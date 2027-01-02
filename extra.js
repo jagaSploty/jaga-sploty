@@ -7578,3 +7578,19 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   window.renderAlbum = function() { if (typeof oRender232 === 'function') oRender232.apply(this, arguments); setupPhoneAlbumUI(); };
   setupPhoneAlbumUI();
 })();
+// === MODUL V233: BEZPIECZNE ZAMYKANIE OKNA EDYCJI NAZWY KOLAZU I POWROT NA LISTE ===
+(function(){
+  if (window._jagaInstantCloseV233) return;
+  window._jagaInstantCloseV233 = true;
+  const forceCleanupInstant = () => {
+    setTimeout(() => {
+      const box = document.getElementById('jagaInstantBox');
+      if (box && getComputedStyle(box).display === 'none') box.remove();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      if (window._admCollageFolderOpen) window.renderCustomAlbumsManager?.();
+    }, 120);
+  };
+  document.addEventListener('submit', (e) => { if (e.target?.id === 'jagaInstantForm') forceCleanupInstant(); }, true);
+  document.addEventListener('click', (e) => { if (e.target?.closest?.('#jagaInstantSubmit, #jagaInstantCancel')) forceCleanupInstant(); }, true);
+})();
