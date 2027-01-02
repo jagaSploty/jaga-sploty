@@ -340,7 +340,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
   const orig = String(initialVal ?? ''), isColRename = /Nowa nazwa kolażu/i.test(String(title || ''));
   let liveText = orig, done = false, saveClicked = false, openedTs = Date.now();
   const startVpH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-  let minVpH = startVpH, kbdWasOpen = false;
+  let minVpH = startVpH, kbdWasOpen = false; setTimeout(() => { if (!done && document.activeElement === inp) kbdWasOpen = true; }, 350);
 
   const ov = document.createElement('div'); ov.id = 'jagaInstantBox';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,9,8,0.86);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;box-sizing:border-box;';
