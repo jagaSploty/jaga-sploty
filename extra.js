@@ -7479,10 +7479,25 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
   if (!document.documentElement.classList.contains('is-phone')) return;
   if (window._jagaPhoneAlbumLayoutV232) return; window._jagaPhoneAlbumLayoutV232 = true;
   const syncDockEdge = () => {
-    const wrap = document.getElementById('jagaPhoneStickySearchWrap'), dock = document.getElementById('jagaPhoneFoldersDock');
+    const wrap = document.getElementById('jagaPhoneStickySearchWrap'), dock = document.getElementById('jagaPhoneFoldersDock'), tabs = document.getElementById('albumTabs');
     if (!wrap || !dock) return;
     const leftOff = Math.round(wrap.getBoundingClientRect().left);
     dock.style.setProperty('left', (-leftOff) + 'px', 'important');
+    if (tabs) {
+      const cnt = tabs.querySelectorAll('.album-tab').length;
+      tabs.style.setProperty('overflow-y', cnt > 5 ? 'auto' : 'hidden', 'important');
+    }
+  };
+  const focusActiveTab = () => {
+    const tabs = document.getElementById('albumTabs');
+    if (!tabs) return;
+    const all = Array.from(tabs.querySelectorAll('.album-tab'));
+    tabs.style.setProperty('overflow-y', all.length > 5 ? 'auto' : 'hidden', 'important');
+    const act = tabs.querySelector('.album-tab.active') || all[0];
+    if (!act) return;
+    if (all.length <= 5 || act === all[0]) { tabs.scrollTop = 0; return; }
+    const targetTop = act.offsetTop - Math.floor((tabs.clientHeight - act.offsetHeight) / 2);
+    tabs.scrollTop = Math.max(0, targetTop);
   };
   const updatePinnedBar = () => {
     const page = document.getElementById('page-album'), wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
@@ -7529,7 +7544,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
       wrap.appendChild(dock); dock.appendChild(tabs); dock.appendChild(handle);
-      handle.addEventListener('click', (e) => { e.stopPropagation(); syncDockEdge(); const op = dock.classList.toggle('is-open'); if (op) tabs.scrollTop = 0; });
+      handle.addEventListener('click', (e) => { e.stopPropagation(); syncDockEdge(); const op = dock.classList.toggle('is-open'); if (op) { focusActiveTab(); requestAnimationFrame(focusActiveTab); } });
       tabs.addEventListener('click', (e) => {
         if (e.target.closest('.album-tab')) {
           if (String(inp.value || '').trim().length > 0) { inp.value = ''; window.activeSearchQuery = ''; window.updateSearchClearBtn?.(); syncSearchRow(); }
@@ -7541,6 +7556,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       window.addEventListener('resize', updatePinnedBar, { passive: true });
       window.addEventListener('hashchange', updatePinnedBar);
     }
+    syncDockEdge();
     updatePinnedBar();
   };
   const oRender232 = window.renderAlbum;
