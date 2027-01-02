@@ -359,7 +359,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     const saveWanted = (reason === 'save'), fromPop = (reason === 'pop');
     const latest = String(inp.value ?? liveText).trim();
     const didChange = saveWanted && (allowEmpty || latest) && latest !== orig.trim();
-    inp.blur(); ov.style.display = 'none'; ov.remove();
+    inp.blur(); document.activeElement?.blur?.(); ov.style.opacity = '0'; ov.style.pointerEvents = 'none'; setTimeout(() => ov.remove(), 80);
     if (!fromPop && window.JagaRouter?.consumeModalState) window.JagaRouter.consumeModalState('instant');
     if (!document.querySelector('#jagaColSettingsSheet, #jagaMoveModal, #jagaDelGroupModal, #jagaFbConfirmModal')) {
       document.documentElement.style.overflow = ''; document.body.style.overflow = '';
@@ -384,7 +384,7 @@ window.openJagaInstantInput = function(title, initialVal, allowEmpty, onSave, re
     const h = window.visualViewport.height;
     if (h < minVpH) minVpH = h;
     if (startVpH - minVpH > 80 && (Date.now() - openedTs) > 250) kbdWasOpen = true;
-    if (kbdWasOpen && h > minVpH + 45) closeBox('kbd');
+    if (kbdWasOpen && h >= startVpH - 35) closeBox('kbd');
   };
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onVp);
   inp.addEventListener('blur', () => {
