@@ -7503,8 +7503,8 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     const items = Array.from(tabs.querySelectorAll('.album-tab'));
     if (items.length <= 5) { track.style.display = 'none'; return; }
     track.style.display = 'block';
-    const topIdx = Number(items[0].dataset.origIdx || 0), trackH = track.clientHeight || 223;
-    const thumbH = 14;
+    const topIdx = Number(items[0].dataset.origIdx || 0), trackH = track.clientHeight || 219;
+    const thumbH = 15;
     const progress = items.length > 1 ? (topIdx / (items.length - 1)) : 0;
     thumb.style.height = thumbH + 'px';
     thumb.style.top = Math.round(Math.max(0, trackH - thumbH) * progress) + 'px';
@@ -7558,7 +7558,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     const page = document.getElementById('page-album'), inp = document.getElementById('photoSearchInput'), tabs = document.getElementById('albumTabs');
     if (!page || !inp || !tabs) return;
     decorateTabs();
-    if (!document.getElementById('jagaPhoneFoldersTrack')) { const tr = document.createElement('div'); tr.id = 'jagaPhoneFoldersTrack'; const th = document.createElement('div'); th.id = 'jagaPhoneFoldersThumb'; tr.appendChild(th); tabs.appendChild(tr); }
+    const oldTr = document.getElementById('jagaPhoneFoldersTrack'); if (oldTr && oldTr.parentElement === tabs) oldTr.remove();
     const bar = inp.closest('.album-search-bar') || inp.parentElement; if (!bar) return;
     bar.classList.add('album-search-bar');
     let wrap = document.getElementById('jagaPhoneStickySearchWrap'), ph = document.getElementById('jagaPhoneSearchSpacer');
@@ -7571,8 +7571,8 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     syncSearchRow();
     let dock = document.getElementById('jagaPhoneFoldersDock');
     if (!dock) {
-      dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock'; const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY'; wrap.appendChild(dock); dock.appendChild(tabs); dock.appendChild(handle);
-      handle.addEventListener('click', (e) => { e.stopPropagation(); syncDockEdge(); decorateTabs(); if (dock.classList.toggle('is-open')) focusActiveTab(); });
+      dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock'; const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY'; wrap.appendChild(dock); dock.appendChild(tabs); dock.appendChild(handle); const tr = document.createElement('div'); tr.id = 'jagaPhoneFoldersTrack'; const th = document.createElement('div'); th.id = 'jagaPhoneFoldersThumb'; tr.appendChild(th); dock.appendChild(tr); const scrubTo = (cy) => { const it = Array.from(tabs.querySelectorAll('.album-tab')); if (it.length <= 5) return; const r = tr.getBoundingClientRect(); const pct = Math.max(0, Math.min(1, (cy - r.top - 7) / Math.max(1, r.height - 15))); const wantIdx = Math.round(pct * (it.length - 1)); let g = it.length + 2; while (g-- > 0) { const c = Array.from(tabs.querySelectorAll('.album-tab')); const curI = Number(c[0].dataset.origIdx || 0); if (curI === wantIdx) break; if (curI < wantIdx) tabs.appendChild(c[0]); else tabs.insertBefore(c[c.length - 1], c[0]); } updateScrollbar(); }; tr.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); scrubTo(e.touches[0].clientY); }, { passive: false }); tr.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); scrubTo(e.touches[0].clientY); }, { passive: false });
+      handle.addEventListener('click', (e) => { e.stopPropagation(); syncDockEdge(); decorateTabs(); if (dock.classList.toggle('is-open')) { focusActiveTab(); requestAnimationFrame(updateScrollbar); } });
       tabs.addEventListener('touchstart', (e) => { if (tabs.querySelectorAll('.album-tab').length > 5) { touchY = e.touches[0].clientY; touchMoved = false; } }, { passive: true });
       tabs.addEventListener('touchmove', (e) => { const it = Array.from(tabs.querySelectorAll('.album-tab')); if (touchY === null || it.length <= 5) return; e.preventDefault(); const y = e.touches[0].clientY, dy = y - touchY; touchY = y; if (Math.abs(dy) > 3) touchMoved = true; const topI = Number(it[0].dataset.origIdx || 0), atT = (topI === 0 && dy > 0 && dragOffset >= 0), atB = (topI === it.length - 1 && dy < 0 && dragOffset <= 0); if (atT || atB) { edgePull += dy; if (Math.abs(edgePull) < EDGE_THRESHOLD) { applyVisualOffset(edgePull * 0.28, false); return; } stepLoop(edgePull < 0 ? 1 : -1); edgePull = 0; dragOffset = 0; applyVisualOffset(0, true); return; } edgePull = 0; dragOffset += dy; while (dragOffset <= -STEP) { stepLoop(1); dragOffset += STEP; } while (dragOffset >= STEP) { stepLoop(-1); dragOffset -= STEP; } applyVisualOffset(dragOffset, false); }, { passive: false });
       tabs.addEventListener('touchend', () => { touchY = null; edgePull = 0; dragOffset = 0; applyVisualOffset(0, true); setTimeout(() => { touchMoved = false; }, 70); }, { passive: true });
