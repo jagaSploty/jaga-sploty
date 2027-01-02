@@ -7650,9 +7650,13 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
     const hasModal = !!document.querySelector('#jagaFbConfirmModal, #jagaInstantBox, #jagaMoveModal, #jagaDelGroupModal, #jagaColSettingsSheet');
     const stackLen = Number(window.JagaNav?.state?.stack?.length || 1);
     const inSubView = hasModal || stackLen > 1 || !!window._admCollageFolderOpen || (window._admPhotosMainMode && window._admPhotosMainMode !== 'closed');
-    if (!inSubView) return;
     e.stopImmediatePropagation();
     e.preventDefault();
+    if (!inSubView) {
+      window.JagaNav?.RESET_ADMIN?.();
+      window.showPage?.('home');
+      return;
+    }
     try { history.pushState({ jagaAdminGuard: true }, '', '#admin'); } catch (err) {}
     if (document.getElementById('jagaInstantBox')) {
       window._closeInstantFromRouter?.();
