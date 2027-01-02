@@ -7522,7 +7522,7 @@ const _prevLd164 = window.loadPhotos; if (typeof _prevLd164 === 'function') wind
       dock = document.createElement('div'); dock.id = 'jagaPhoneFoldersDock';
       const handle = document.createElement('button'); handle.type = 'button'; handle.id = 'jagaPhoneFoldersHandle'; handle.textContent = 'FOLDERY';
       wrap.appendChild(dock); dock.appendChild(tabs); dock.appendChild(handle);
-      handle.addEventListener('click', (e) => { e.stopPropagation(); dock.classList.toggle('is-open'); });
+      handle.addEventListener('click', (e) => { e.stopPropagation(); const op = dock.classList.toggle('is-open'); if (op) tabs.scrollTop = 0; });
       tabs.addEventListener('click', (e) => { if (e.target.closest('.album-tab')) setTimeout(() => dock.classList.remove('is-open'), 150); });
       document.addEventListener('pointerdown', (e) => { if (dock.classList.contains('is-open') && !dock.contains(e.target)) dock.classList.remove('is-open'); }, true);
       window.addEventListener('scroll', () => { updatePinnedBar(); if (dock.classList.contains('is-open')) dock.classList.remove('is-open'); }, { passive: true });
